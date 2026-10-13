@@ -1,0 +1,108 @@
+<?php
+/** @var string $content */
+/** @var string $title */
+/** @var array $user */
+/** @var array $organization */
+/** @var string $displayName */
+/** @var array $breadcrumbs */
+/** @var array $toasts */
+
+$extraJs = $extraJs ?? null;
+$names = org_name_lines($organization);
+$initials = mb_strtoupper(mb_substr($names['en'] !== '' ? $names['en'] : ($names['ar'] !== '' ? $names['ar'] : 'C'), 0, 1));
+$userInitial = mb_strtoupper(mb_substr(trim((string) ($user['contact_person_name'] ?? 'U')) ?: 'U', 0, 1));
+$hasLogo = !empty($organization['logo_path']);
+$setupComplete = \App\Services\OrganizationService::isComplete($organization);
+?><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><?= e($title ?? 'Dashboard') ?> · Mash POS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="app-shell">
+    <div class="backdrop" data-backdrop data-toggle-sidebar></div>
+    <aside class="sidebar" data-sidebar>
+        <a class="sidebar-brand" href="<?= e($setupComplete ? url('/dashboard') : url('/settings/organization')) ?>">
+            <div class="brand-mark">MP</div>
+            <div>
+                <strong>Mash POS</strong>
+                <div style="font-size:12px;opacity:.7">Organization suite</div>
+            </div>
+        </a>
+        <nav aria-label="Primary">
+            <?php if ($setupComplete): ?>
+                <a href="<?= e(url('/dashboard')) ?>" class="<?= is_active_path('/dashboard') ? 'active' : '' ?>">Dashboard</a>
+                <a href="<?= e(url('/customers')) ?>" class="<?= is_active_path('/customers') ? 'active' : '' ?>">Customers</a>
+            <?php endif; ?>
+            <a href="<?= e(url('/settings')) ?>" class="<?= (is_active_path('/settings', true) || is_active_path('/settings/profile')) ? 'active' : '' ?>">Settings</a>
+            <a href="<?= e(url('/settings/organization')) ?>" class="<?= is_active_path('/settings/organization') ? 'active' : '' ?>">Organization</a>
+        </nav>
+        <div class="spacer"></div>
+        <form method="post" action="<?= e(url('/logout')) ?>">
+            <?= csrf_field() ?>
+            <button class="btn btn-ghost" type="submit" style="width:100%;color:#d7e3f5">Sign out</button>
+        </form>
+    </aside>
+
+    <div class="content-wrap">
+        <header class="topbar">
+            <div class="identity">
+                <button class="icon-btn menu-toggle" type="button" data-toggle-sidebar aria-label="Open menu">☰</button>
+                <div class="logo-slot" data-topbar-logo>
+                    <?php if ($hasLogo): ?>
+                        <img class="logo-chip" src="<?= e(url('/media/logo')) ?>" alt="Company logo">
+                    <?php else: ?>
+                        <div class="logo-placeholder" aria-hidden="true"><?= e($initials) ?></div>
+                    <?php endif; ?>
+                </div>
+                <div class="brand-names" data-topbar-names>
+                    <div class="name-ar" dir="rtl" data-name-ar <?= $names['ar'] === '' ? 'hidden' : '' ?>><?= e($names['ar']) ?></div>
+                    <div class="name-en" data-name-en <?= $names['en'] === '' ? 'hidden' : '' ?>><?= e($names['en']) ?></div>
+                </div>
+            </div>
+            <div class="menu" data-menu>
+                <button class="icon-btn avatar" type="button" data-menu-toggle aria-label="Profile menu"><?= e($userInitial) ?></button>
+                <div class="menu-panel" data-menu-panel>
+                    <div class="menu-user"><?= e($user['contact_person_name'] ?? '') ?></div>
+                    <a href="<?= e(url('/settings/profile')) ?>">Profile</a>
+                    <a href="<?= e(url('/settings/organization')) ?>">Organization settings</a>
+                    <form method="post" action="<?= e(url('/logout')) ?>">
+                        <?= csrf_field() ?>
+                        <button type="submit">Sign out</button>
+                    </form>
+                </div>
+            </div>
+        </header>
+
+        <main class="content" id="main">
+            <?php if (!empty($breadcrumbs)): ?>
+                <nav class="crumbs" aria-label="Breadcrumb">
+                    <?php foreach ($breadcrumbs as $i => $crumb): ?>
+                        <?php if ($i > 0): ?><span aria-hidden="true">/</span><?php endif; ?>
+                        <?php if (!empty($crumb['href'])): ?>
+                            <a href="<?= e($crumb['href']) ?>"><?= e($crumb['label']) ?></a>
+                        <?php else: ?>
+                            <span><?= e($crumb['label']) ?></span>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+                </nav>
+            <?php endif; ?>
+            <?= $content ?>
+        </main>
+    </div>
+</div>
+<div class="toasts" data-toasts></div>
+<script>window.__TOASTS = <?= json_encode($toasts ?? [], JSON_UNESCAPED_UNICODE) ?>;</script>
+<script src="<?= e(asset('js/app.js')) ?>"></script>
+<?php if (!empty($extraJs)): ?>
+    <script src="<?= e(asset($extraJs)) ?>"></script>
+<?php endif; ?>
+</body>
+</html>

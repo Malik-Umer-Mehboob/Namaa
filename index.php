@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/app/bootstrap.php';
+
+use App\Core\Request;
+use App\Core\Router;
+use App\Controllers\CustomerController;
+use App\Controllers\DashboardController;
+use App\Controllers\HomeController;
+use App\Controllers\LoginController;
+use App\Controllers\LogoutController;
+use App\Controllers\MediaController;
+use App\Controllers\OrganizationController;
+use App\Controllers\PasswordResetController;
+use App\Controllers\ProfileController;
+use App\Controllers\RegisterController;
+use App\Controllers\SettingsController;
+
+
+$router = new Router();
+
+$router->get('/', [HomeController::class, 'index']);
+$router->get('/register', [RegisterController::class, 'show']);
+$router->post('/register', [RegisterController::class, 'store']);
+$router->get('/login', [LoginController::class, 'show']);
+$router->post('/login', [LoginController::class, 'store']);
+$router->post('/logout', [LogoutController::class, 'store']);
+$router->get('/forgot-password', [PasswordResetController::class, 'requestForm']);
+$router->post('/forgot-password', [PasswordResetController::class, 'sendLink']);
+$router->get('/reset-password', [PasswordResetController::class, 'resetForm']);
+$router->post('/reset-password', [PasswordResetController::class, 'reset']);
+
+$router->get('/dashboard', [DashboardController::class, 'index']);
+$router->get('/customers', [CustomerController::class, 'index']);
+$router->get('/customers/create', [CustomerController::class, 'create']);
+$router->post('/customers', [CustomerController::class, 'store']);
+$router->get('/customers/edit', [CustomerController::class, 'edit']);      // ?id=5
+$router->post('/customers/update', [CustomerController::class, 'update']);
+$router->post('/customers/delete', [CustomerController::class, 'delete']);
+$router->get('/customers', [CustomerController::class, 'index']);
+$router->get('/customers/create', [CustomerController::class, 'create']);
+$router->post('/customers', [CustomerController::class, 'store']);
+$router->get('/customers/edit', [CustomerController::class, 'edit']);
+$router->post('/customers/update', [CustomerController::class, 'update']);
+$router->post('/customers/delete', [CustomerController::class, 'delete']);
+$router->get('/settings', [SettingsController::class, 'index']);
+$router->get('/settings/profile', [ProfileController::class, 'edit']);
+$router->post('/settings/profile', [ProfileController::class, 'update']);
+$router->get('/settings/organization', [OrganizationController::class, 'edit']);
+$router->post('/settings/organization', [OrganizationController::class, 'update']);
+$router->post('/settings/organization/logo/remove', [OrganizationController::class, 'removeLogo']);
+$router->get('/media/logo', [MediaController::class, 'logo']);
+
+$router->dispatch(Request::capture());

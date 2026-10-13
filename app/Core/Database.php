@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core;
+
+use PDO;
+use PDOException;
+use RuntimeException;
+
+final class Database
+{
+    private static ?PDO $pdo = null;
+
+    public static function pdo(): PDO
+    {
+        if (self::$pdo instanceof PDO) {
+            return self::$pdo;
+        }
+
+        $host = Env::get('DB_HOST', '127.0.0.1');
+        $port = Env::get('DB_PORT', '3306');
+        $db = Env::get('DB_DATABASE', 'pos_saas');
+        $user = Env::get('DB_USERNAME', 'root');
+        $pass = Env::get('DB_PASSWORD', '');
+
+        $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $host, $port, $db);
+
+        try {
+            self::$pdo = new PDO($dsn, $user, $pass, [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_EMULATE_PREPARES => false,
+            ]);
+        } catch (PDOException $e) {
+            throw new RuntimeException('Unable to connect to the database.');
+        }
+
+        return self::$pdo;
+    }
+
+    public static function migrate(): void
+    {
+        $pdo = self::pdo();
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS migrations (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                migration VARCHAR(191) NOT NULL UNIQUE,
+                applied_at DATETIME NOT NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+        );
+
+        $dir = BASE_PATH . '/database/migrations';
+        if (!is_dir($dir)) {
+            return;
+        }
+
+        $files = glob($dir . '/*.sql') ?: [];
+        sort($files);
+
+        $applied = $pdo->query('SELECT migration FROM migrations')->fetchAll(PDO::FETCH_COLUMN) ?: [];
+
+        foreach ($files as $file) {
+            $name = basename($file);
+            if (in_array($name, $applied, true)) {
+                continue;
+            }
+            $sql = file_get_contents($file);
+            if ($sql === false || trim($sql) === '') {
+                continue;
+            }
+            $pdo->exec($sql);
+            $stmt = $pdo->prepare('INSERT INTO migrations (migration, applied_at) VALUES (?, NOW())');
+            $stmt->execute([$name]);
+        }
+    }
+}

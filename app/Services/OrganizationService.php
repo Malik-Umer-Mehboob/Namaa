@@ -1,0 +1,190 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\Database;
+use App\Core\Uploader;
+use App\Core\Validator;
+use App\Models\AuditLog;
+use App\Models\Organization;
+use PDOException;
+
+final class OrganizationService
+{
+    public static function isComplete(?array $org): bool
+    {
+        if (!$org) {
+            return false;
+        }
+        $required = ['company_name_en', 'company_name_ar', 'street_address', 'building_number', 'district', 'city', 'country_code', 'postal_code', 'crn'];
+        foreach ($required as $key) {
+            if (trim((string) ($org[$key] ?? '')) === '') {
+                return false;
+            }
+        }
+        if (!preg_match('/^\d{4}$/', (string) $org['building_number'])) {
+            return false;
+        }
+        if (!preg_match('/^\d{5}$/', (string) $org['postal_code'])) {
+            return false;
+        }
+        if (!preg_match('/^\d{10}$/', (string) $org['crn'])) {
+            return false;
+        }
+        if ((int) $org['vat_registered'] === 1) {
+            return (bool) preg_match('/^3\d{13}3$/', (string) ($org['vat_number'] ?? ''));
+        }
+        return true;
+    }
+
+    public static function completionPercent(array $org): int
+    {
+        $checks = [
+            trim((string) ($org['company_name_en'] ?? '')) !== '',
+            trim((string) ($org['company_name_ar'] ?? '')) !== '',
+            trim((string) ($org['street_address'] ?? '')) !== '',
+            preg_match('/^\d{4}$/', (string) ($org['building_number'] ?? '')),
+            trim((string) ($org['district'] ?? '')) !== '',
+            trim((string) ($org['city'] ?? '')) !== '',
+            trim((string) ($org['country_code'] ?? '')) !== '',
+            preg_match('/^\d{5}$/', (string) ($org['postal_code'] ?? '')),
+            preg_match('/^\d{10}$/', (string) ($org['crn'] ?? '')),
+            (int) ($org['vat_registered'] ?? 0) !== 1 || preg_match('/^3\d{13}3$/', (string) ($org['vat_number'] ?? '')),
+        ];
+        $done = count(array_filter($checks));
+        return (int) round(($done / count($checks)) * 100);
+    }
+
+    public static function displayName(array $org): string
+    {
+        $en = trim((string) ($org['company_name_en'] ?? ''));
+        $ar = trim((string) ($org['company_name_ar'] ?? ''));
+        if ($en !== '' && $ar !== '') {
+            return $en . ' / ' . $ar;
+        }
+        if ($en !== '') {
+            return $en;
+        }
+        if ($ar !== '') {
+            return $ar;
+        }
+        return (string) ($org['signup_company_name'] ?? 'Your organization');
+    }
+
+    public static function validate(array $input, int $orgId): Validator
+    {
+        $vatRegistered = in_array($input['vat_registered'] ?? '0', ['1', 'on', true, 1], true);
+        $v = Validator::make($input);
+        $v->required('company_name_en', 'English company name')
+            ->max('company_name_en', 191, 'English company name')
+            ->englishCompanyName('company_name_en')
+            ->required('company_name_ar', 'Arabic company name')
+            ->max('company_name_ar', 191, 'Arabic company name')
+            ->arabicCompanyName('company_name_ar')
+            ->required('street_address', 'Street address')
+            ->max('street_address', 255, 'Street address')
+            ->addressText('street_address', 'Street address')
+            ->required('building_number', 'Building number')
+            ->digits('building_number', 4, 'Building number')
+            ->required('district', 'District')
+            ->max('district', 150, 'District')
+            ->addressText('district', 'District')
+            ->required('city', 'City')
+            ->max('city', 150, 'City')
+            ->addressText('city', 'City')
+            ->required('country_code', 'Country')
+            ->country('country_code')
+            ->required('postal_code', 'Postal code')
+            ->digits('postal_code', 5, 'Postal code')
+            ->required('crn', 'Commercial registration number')
+            ->digits('crn', 10, 'Commercial registration number')
+            ->vatNumber('vat_number', $vatRegistered);
+
+        $crn = $v->value('crn');
+        if ($crn !== '' && Organization::crnTaken($crn, $orgId)) {
+            $v->fail('crn', 'This commercial registration number is already registered.');
+        }
+        $vat = $v->value('vat_number');
+        if ($vat !== '' && Organization::vatTaken($vat, $orgId)) {
+            $v->fail('vat_number', 'This VAT registration number is already registered.');
+        }
+
+        return $v;
+    }
+
+    /** @return array{ok:true, organization:array}|array{ok:false, errors:array<string,string>} */
+    public static function save(int $orgId, int $userId, array $input, ?array $logoFile, string $ip): array
+    {
+        $org = Organization::find($orgId);
+        if (!$org || !Organization::userBelongs($orgId, $userId)) {
+            return ['ok' => false, 'errors' => ['_form' => 'You are not allowed to update this organization.']];
+        }
+
+        $v = self::validate($input, $orgId);
+        if ($v->fails()) {
+            return ['ok' => false, 'errors' => $v->errors()];
+        }
+
+        $vatRegistered = in_array($input['vat_registered'] ?? '0', ['1', 'on', true, 1], true);
+        $payload = [
+            'company_name_en' => $v->value('company_name_en'),
+            'company_name_ar' => $v->value('company_name_ar'),
+            'street_address' => $v->value('street_address'),
+            'building_number' => $v->value('building_number'),
+            'district' => $v->value('district'),
+            'city' => $v->value('city'),
+            'country_code' => $v->value('country_code') ?: 'SA',
+            'postal_code' => $v->value('postal_code'),
+            'crn' => $v->value('crn'),
+            'vat_registered' => $vatRegistered,
+            'vat_number' => $v->value('vat_number') !== '' ? $v->value('vat_number') : null,
+            'setup_completed_at' => null,
+        ];
+        $payload['setup_completed_at'] = self::isComplete($payload + ['id' => $orgId]) ? date('Y-m-d H:i:s') : null;
+
+        $pdo = Database::pdo();
+        try {
+            $pdo->beginTransaction();
+            Organization::updateProfile($orgId, $payload);
+
+            if ($logoFile && (int) ($logoFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                $stored = Uploader::storeLogo($logoFile, $orgId);
+                if (!$stored['ok']) {
+                    $pdo->rollBack();
+                    return ['ok' => false, 'errors' => ['logo' => $stored['error']]];
+                }
+                Uploader::deleteLogo($org['logo_path'] ?? null);
+                Organization::updateLogo($orgId, $stored['path'], $stored['mime']);
+            }
+
+            AuditLog::record($orgId, $userId, 'organization.updated', [
+                'fields' => array_keys($payload),
+            ], $ip);
+            $pdo->commit();
+        } catch (PDOException $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            if ((int) $e->errorInfo[1] === 1062) {
+                return ['ok' => false, 'errors' => ['crn' => 'A unique registration value is already in use.']];
+            }
+            return ['ok' => false, 'errors' => ['_form' => 'Unable to save organization settings.']];
+        }
+
+        return ['ok' => true, 'organization' => Organization::find($orgId)];
+    }
+
+    public static function removeLogo(int $orgId, int $userId, string $ip): bool
+    {
+        $org = Organization::find($orgId);
+        if (!$org || !Organization::userBelongs($orgId, $userId)) {
+            return false;
+        }
+        Uploader::deleteLogo($org['logo_path'] ?? null);
+        Organization::updateLogo($orgId, null, null);
+        AuditLog::record($orgId, $userId, 'organization.logo_removed', [], $ip);
+        return true;
+    }
+}

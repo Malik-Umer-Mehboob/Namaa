@@ -1,0 +1,36 @@
+<div class="page-head">
+    <div>
+        <h1>Dashboard</h1>
+        <p>Your organization workspace is ready. Company identity below is loaded from saved settings.</p>
+    </div>
+</div>
+
+<div class="stat-grid">
+    <article class="stat">
+        <small>Company identity</small>
+        <strong><?= e($organization['company_name_en']) ?></strong>
+        <p class="dir-ar" dir="rtl" style="margin:6px 0 0"><?= e($organization['company_name_ar']) ?></p>
+    </article>
+    <article class="stat">
+        <small>Commercial registration</small>
+        <strong><?= e($organization['crn']) ?></strong>
+        <p style="margin:6px 0 0"><?= e($organization['city']) ?>, <?= e($organization['country_code'] === 'SA' ? 'Kingdom of Saudi Arabia' : $organization['country_code']) ?></p>
+    </article>
+    <article class="stat">
+        <small>Tax status</small>
+        <strong><?= (int) $organization['vat_registered'] === 1 ? 'VAT registered' : 'Not VAT registered' ?></strong>
+        <p style="margin:6px 0 0"><?= $organization['vat_number'] ? e($organization['vat_number']) : 'VAT number not provided' ?></p>
+    </article>
+</div>
+
+<section class="card" style="margin-top:16px">
+    <h2>Business address</h2>
+    <p class="section-copy">
+        <?= e($organization['street_address']) ?>,
+        building <?= e($organization['building_number']) ?>,
+        <?= e($organization['district']) ?>,
+        <?= e($organization['city']) ?>
+        <?= e($organization['postal_code']) ?>
+    </p>
+    <a class="btn btn-secondary btn-sm" href="<?= e(url('/settings/organization')) ?>">Open organization settings</a>
+</section>

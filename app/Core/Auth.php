@@ -1,0 +1,156 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core;
+
+use App\Models\Organization;
+use App\Models\User;
+use App\Services\OrganizationService;
+
+final class Auth
+{
+    public static function check(): bool
+    {
+        return self::id() !== null;
+    }
+
+    public static function id(): ?int
+    {
+        $id = Session::get('user_id');
+        return is_int($id) || (is_string($id) && ctype_digit($id)) ? (int) $id : null;
+    }
+
+    public static function user(): ?array
+    {
+        $id = self::id();
+        return $id ? User::find($id) : null;
+    }
+
+    public static function organization(): ?array
+    {
+        $orgId = Session::get('organization_id');
+        if (is_int($orgId) || (is_string($orgId) && ctype_digit($orgId))) {
+            $org = Organization::find((int) $orgId);
+            if ($org && self::id() && Organization::userBelongs((int) $org['id'], (int) self::id())) {
+                return $org;
+            }
+        }
+        $userId = self::id();
+        return $userId ? Organization::forUser($userId) : null;
+    }
+
+    public static function login(array $user, int $organizationId, bool $remember = false): void
+    {
+        Session::regenerate();
+        Session::put('user_id', (int) $user['id']);
+        Session::put('organization_id', $organizationId);
+        User::markLogin((int) $user['id']);
+
+        if ($remember) {
+            self::queueRememberToken((int) $user['id']);
+        }
+    }
+
+    public static function logout(): void
+    {
+        $userId = self::id();
+        if ($userId) {
+            $stmt = Database::pdo()->prepare('DELETE FROM remember_tokens WHERE user_id = ?');
+            $stmt->execute([$userId]);
+        }
+        if (!empty($_COOKIE['pos_remember'])) {
+            setcookie('pos_remember', '', time() - 3600, '/', '', false, true);
+        }
+        Session::destroy();
+    }
+
+    public static function requireUser(): array
+    {
+        $user = self::user();
+        if (!$user) {
+            Session::toast('error', 'Please sign in to continue.');
+            redirect('/login');
+        }
+        return $user;
+    }
+
+    public static function requireOrganization(): array
+    {
+        $user = self::requireUser();
+        $org = self::organization();
+        if (!$org || !Organization::userBelongs((int) $org['id'], (int) $user['id'])) {
+            Session::toast('error', 'You do not have access to this organization.');
+            redirect('/login');
+        }
+        return $org;
+    }
+
+    public static function requireCompleteSetup(): array
+    {
+        $org = self::requireOrganization();
+        if (!OrganizationService::isComplete($org)) {
+            Session::toast('info', 'Complete your organization profile to continue.');
+            redirect('/settings/organization');
+        }
+        return $org;
+    }
+
+    public static function attemptRemember(): void
+    {
+        if (self::check() || empty($_COOKIE['pos_remember'])) {
+            return;
+        }
+        $raw = (string) $_COOKIE['pos_remember'];
+        $parts = explode(':', $raw, 2);
+        if (count($parts) !== 2) {
+            return;
+        }
+        [$selector, $token] = $parts;
+        $stmt = Database::pdo()->prepare(
+            'SELECT * FROM remember_tokens WHERE selector = ? AND expires_at > NOW() LIMIT 1'
+        );
+        $stmt->execute([$selector]);
+        $row = $stmt->fetch();
+        if (!$row || !hash_equals($row['token_hash'], hash('sha256', $token))) {
+            return;
+        }
+        $user = User::find((int) $row['user_id']);
+        $org = $user ? Organization::forUser((int) $user['id']) : null;
+        if (!$user || !$org) {
+            return;
+        }
+        self::login($user, (int) $org['id'], false);
+    }
+
+    public static function guestRedirectIfAuthenticated(): void
+    {
+        if (!self::check()) {
+            return;
+        }
+        $org = self::organization();
+        if ($org && !OrganizationService::isComplete($org)) {
+            redirect('/settings/organization');
+        }
+        redirect('/dashboard');
+    }
+
+    private static function queueRememberToken(int $userId): void
+    {
+        $selector = bin2hex(random_bytes(12));
+        $token = bin2hex(random_bytes(32));
+        $stmt = Database::pdo()->prepare(
+            'INSERT INTO remember_tokens (user_id, selector, token_hash, expires_at, created_at)
+             VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL 30 DAY), NOW())'
+        );
+        $stmt->execute([$userId, $selector, hash('sha256', $token)]);
+        $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+        setcookie('pos_remember', $selector . ':' . $token, [
+            'expires' => time() + 60 * 60 * 24 * 30,
+            'path' => '/',
+            'secure' => $secure,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+}

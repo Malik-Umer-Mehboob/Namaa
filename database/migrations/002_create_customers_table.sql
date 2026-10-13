@@ -1,0 +1,20 @@
+CREATE TABLE customers (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    organization_id BIGINT UNSIGNED NOT NULL,
+    contact_type ENUM('business', 'individual') NOT NULL DEFAULT 'business',
+    contact_name VARCHAR(191) NOT NULL,
+    country_code CHAR(2) NOT NULL DEFAULT 'SA',
+    vat_treatment ENUM('vat_registered', 'not_vat_registered') NOT NULL DEFAULT 'not_vat_registered',
+    city VARCHAR(150) NULL,
+    street_address VARCHAR(255) NULL,
+    building_number VARCHAR(10) NULL,
+    district VARCHAR(150) NULL,
+    address_additional_number VARCHAR(10) NULL,
+    postal_code VARCHAR(10) NULL,
+    deleted_at DATETIME NULL,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    KEY customers_org_name (organization_id, contact_name),
+    KEY customers_org_deleted (organization_id, deleted_at),
+    CONSTRAINT customers_org_fk FOREIGN KEY (organization_id) REFERENCES organizations (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

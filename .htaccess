@@ -1,0 +1,21 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /Pos/
+
+    RewriteRule (^|/)\. - [F]
+    RewriteRule ^(app|database|storage|tests)/ - [F]
+
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule ^ - [L]
+
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>
+
+<IfModule mod_php.c>
+    php_value upload_max_filesize 8M
+    php_value post_max_size 12M
+</IfModule>
+
+<FilesMatch "^\.env">
+    Require all denied
+</FilesMatch>

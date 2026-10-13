@@ -1,0 +1,105 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Csrf;
+use App\Core\Env;
+use App\Core\Session;
+
+function e(?string $value): string
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function url(string $path = ''): string
+{
+    $base = rtrim((string) Env::get('APP_URL', 'http://localhost/Pos'), '/');
+    $path = '/' . ltrim($path, '/');
+    if ($path === '/') {
+        return $base . '/';
+    }
+    return $base . $path;
+}
+
+function asset(string $path): string
+{
+    return url('assets/' . ltrim($path, '/'));
+}
+
+function redirect(string $path, int $code = 302): never
+{
+    header('Location: ' . url($path), true, $code);
+    exit;
+}
+
+function old(string $key, mixed $default = ''): mixed
+{
+    $old = Session::get('_old', []);
+    return $old[$key] ?? $default;
+}
+
+function error(string $key): ?string
+{
+    $errors = Session::get('_errors', []);
+    return $errors[$key] ?? null;
+}
+
+function csrf_field(): string
+{
+    return '<input type="hidden" name="_token" value="' . e(Csrf::token()) . '">';
+}
+
+function method_field(string $method): string
+{
+    return '<input type="hidden" name="_method" value="' . e($method) . '">';
+}
+
+function flash_toasts(): array
+{
+    $toasts = Session::get('_toasts', []);
+    Session::forget('_toasts');
+    return $toasts;
+}
+
+function is_active_path(string $path, bool $exact = false): bool
+{
+    $current = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+    $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
+    if ($base && str_starts_with($current, $base)) {
+        $current = substr($current, strlen($base)) ?: '/';
+    }
+    $current = '/' . ltrim($current, '/');
+    $current = $current === '/' ? '/' : rtrim($current, '/');
+    if ($path === '/dashboard') {
+        return $current === '/dashboard' || $current === '/';
+    }
+    if ($exact) {
+        return $current === $path;
+    }
+    return $current === $path || str_starts_with($current, rtrim($path, '/') . '/');
+}
+
+/**
+ * Company name split into two display lines: Arabic first, English below.
+ * Falls back to the sign-up company name when neither name is saved yet.
+ *
+ * @return array{ar:string,en:string}
+ */
+function org_name_lines(array $org): array
+{
+    $en = trim((string) ($org['company_name_en'] ?? ''));
+    $ar = trim((string) ($org['company_name_ar'] ?? ''));
+
+    if ($en === '' && $ar === '') {
+        $signup = trim((string) ($org['signup_company_name'] ?? ''));
+        if ($signup !== '') {
+            if (preg_match('/\p{Arabic}/u', $signup)) {
+                $ar = $signup;
+            } else {
+                $en = $signup;
+            }
+        }
+    }
+
+    return ['ar' => $ar, 'en' => $en];
+}
