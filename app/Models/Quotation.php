@@ -1,0 +1,165 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Core\Database;
+use App\Services\CounterService;
+
+final class Quotation
+{
+    public const PER_PAGE = 15;
+
+    public static function find(int $organizationId, int $id): ?array
+    {
+        $pdo = Database::pdo();
+        $stmt = $pdo->prepare(
+            'SELECT q.*, c.contact_name AS customer_name, c.contact_type AS customer_type,
+                    s.name AS salesman_name, s.code AS salesman_code
+             FROM quotations q
+             INNER JOIN customers c ON c.id = q.customer_id
+             INNER JOIN salesmen s ON s.id = q.salesman_id
+             WHERE q.id = ? AND q.organization_id = ? AND q.deleted_at IS NULL
+             LIMIT 1'
+        );
+        $stmt->execute([$id, $organizationId]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return null;
+        }
+
+        $items = $pdo->prepare('SELECT * FROM quotation_items WHERE quotation_id = ? ORDER BY position ASC, id ASC');
+        $items->execute([$id]);
+        $row['items'] = $items->fetchAll();
+        return $row;
+    }
+
+    /** @return array{rows:array<int,array>,total:int} */
+    public static function paginate(int $organizationId, string $search, int $salesmanId, int $page): array
+    {
+        $where = 'q.organization_id = ? AND q.deleted_at IS NULL';
+        $params = [$organizationId];
+
+        if ($search !== '') {
+            $where .= ' AND (q.quote_number LIKE ? OR c.contact_name LIKE ? OR q.project_name LIKE ? OR s.name LIKE ?)';
+            $like = '%' . addcslashes($search, '%_\\') . '%';
+            array_push($params, $like, $like, $like, $like);
+        }
+        if ($salesmanId > 0) {
+            $where .= ' AND q.salesman_id = ?';
+            $params[] = $salesmanId;
+        }
+
+        $from = 'FROM quotations q
+                 INNER JOIN customers c ON c.id = q.customer_id
+                 INNER JOIN salesmen s ON s.id = q.salesman_id';
+
+        $pdo = Database::pdo();
+        $count = $pdo->prepare("SELECT COUNT(*) $from WHERE $where");
+        $count->execute($params);
+        $total = (int) $count->fetchColumn();
+
+        $offset = max(0, ($page - 1) * self::PER_PAGE);
+        $stmt = $pdo->prepare(
+            "SELECT q.*, c.contact_name AS customer_name, s.name AS salesman_name, s.code AS salesman_code
+             $from
+             WHERE $where
+             ORDER BY q.quote_date DESC, q.id DESC
+             LIMIT " . self::PER_PAGE . " OFFSET $offset"
+        );
+        $stmt->execute($params);
+
+        return ['rows' => $stmt->fetchAll(), 'total' => $total];
+    }
+
+    /** Creates the quotation and gives it the next unique number (QUO-000001, ...). */
+    public static function create(int $organizationId, array $header, array $items): int
+    {
+        return (int) Database::transaction(static function (\PDO $pdo) use ($organizationId, $header, $items): int {
+            $sequence = CounterService::next($organizationId, 'quotation', 1);
+            $number = 'QUO-' . str_pad((string) $sequence, 6, '0', STR_PAD_LEFT);
+
+            $stmt = $pdo->prepare(
+                'INSERT INTO quotations
+                    (organization_id, quote_number, customer_id, salesman_id, quote_date, project_name,
+                     currency, status, notes, subtotal, vat_total, total, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, \'SAR\', \'draft\', ?, ?, ?, ?, NOW(), NOW())'
+            );
+            $stmt->execute([
+                $organizationId,
+                $number,
+                $header['customer_id'],
+                $header['salesman_id'],
+                $header['quote_date'],
+                $header['project_name'],
+                $header['notes'],
+                $header['subtotal'],
+                $header['vat_total'],
+                $header['total'],
+            ]);
+            $id = (int) $pdo->lastInsertId();
+            self::insertItems($id, $items);
+            return $id;
+        });
+    }
+
+    public static function update(int $organizationId, int $id, array $header, array $items): void
+    {
+        Database::transaction(static function (\PDO $pdo) use ($organizationId, $id, $header, $items): void {
+            $stmt = $pdo->prepare(
+                'UPDATE quotations SET customer_id = ?, salesman_id = ?, quote_date = ?, project_name = ?,
+                    notes = ?, subtotal = ?, vat_total = ?, total = ?, updated_at = NOW()
+                 WHERE id = ? AND organization_id = ? AND deleted_at IS NULL'
+            );
+            $stmt->execute([
+                $header['customer_id'],
+                $header['salesman_id'],
+                $header['quote_date'],
+                $header['project_name'],
+                $header['notes'],
+                $header['subtotal'],
+                $header['vat_total'],
+                $header['total'],
+                $id,
+                $organizationId,
+            ]);
+
+            $pdo->prepare('DELETE FROM quotation_items WHERE quotation_id = ?')->execute([$id]);
+            self::insertItems($id, $items);
+        });
+    }
+
+    /** Soft delete. The number stays used, so numbers are never repeated. */
+    public static function delete(int $organizationId, int $id): bool
+    {
+        $stmt = Database::pdo()->prepare(
+            'UPDATE quotations SET deleted_at = NOW(), updated_at = NOW()
+             WHERE id = ? AND organization_id = ? AND deleted_at IS NULL'
+        );
+        $stmt->execute([$id, $organizationId]);
+        return $stmt->rowCount() > 0;
+    }
+
+    private static function insertItems(int $quotationId, array $items): void
+    {
+        $stmt = Database::pdo()->prepare(
+            'INSERT INTO quotation_items
+                (quotation_id, position, description, quantity, unit_price, vat_rate, taxable_amount, vat_amount, line_total)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        foreach (array_values($items) as $position => $item) {
+            $stmt->execute([
+                $quotationId,
+                $position + 1,
+                $item['description'],
+                $item['quantity'],
+                $item['unit_price'],
+                $item['vat_rate'],
+                $item['taxable_amount'],
+                $item['vat_amount'],
+                $item['line_total'],
+            ]);
+        }
+    }
+}

@@ -23,7 +23,11 @@ function url(string $path = ''): string
 
 function asset(string $path): string
 {
-    return url('assets/' . ltrim($path, '/'));
+    $path = ltrim($path, '/');
+    $file = BASE_PATH . '/assets/' . $path;
+    // ?v=<last modified time>: the browser fetches a fresh file whenever it changes.
+    $version = is_file($file) ? '?v=' . filemtime($file) : '';
+    return url('assets/' . $path) . $version;
 }
 
 function redirect(string $path, int $code = 302): never
@@ -102,4 +106,16 @@ function org_name_lines(array $org): array
     }
 
     return ['ar' => $ar, 'en' => $en];
+}
+
+function fmt_money(float|int|string|null $value): string
+{
+    return number_format((float) $value, 2, '.', ',');
+}
+
+/** 24.000 -> 24, 1.500 -> 1.5 */
+function fmt_qty(float|int|string|null $value): string
+{
+    $text = rtrim(rtrim(number_format((float) $value, 3, '.', ''), '0'), '.');
+    return $text === '' ? '0' : $text;
 }

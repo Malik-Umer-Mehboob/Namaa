@@ -39,6 +39,43 @@ final class Database
         return self::$pdo;
     }
 
+    /**
+     * Runs $callback in a transaction. When MySQL reports a deadlock or lock timeout the whole
+     * transaction is rolled back and tried again, so busy moments never reach the user.
+     * If a transaction is already open, the callback simply joins it.
+     */
+    public static function transaction(callable $callback, int $attempts = 5): mixed
+    {
+        $pdo = self::pdo();
+        if ($pdo->inTransaction()) {
+            return $callback($pdo);
+        }
+
+        for ($try = 1; ; $try++) {
+            $pdo->beginTransaction();
+            try {
+                $result = $callback($pdo);
+                $pdo->commit();
+                return $result;
+            } catch (PDOException $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                $code = (int) ($e->errorInfo[1] ?? 0);
+                if (in_array($code, [1213, 1205], true) && $try < $attempts) {
+                    usleep(random_int(20000, 120000) * $try);
+                    continue;
+                }
+                throw $e;
+            } catch (\Throwable $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $e;
+            }
+        }
+    }
+
     public static function migrate(): void
     {
         $pdo = self::pdo();

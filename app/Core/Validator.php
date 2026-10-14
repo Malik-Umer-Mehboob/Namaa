@@ -143,6 +143,22 @@ final class Validator
         return $this;
     }
 
+    public function arabicAddress(string $field, string $label = 'Arabic address'): self
+    {
+        $value = $this->value($field);
+        if ($value === '') {
+            return $this;
+        }
+        if (!preg_match('/\p{Arabic}/u', $value)) {
+            $this->fail($field, $label . ' must include Arabic letters.');
+            return $this;
+        }
+        if (!preg_match("/^[\\p{Arabic}\\p{L}\\p{M}\\p{N} .,،#'():\\-\\/]+$/u", $value)) {
+            $this->fail($field, $label . ' contains invalid characters.');
+        }
+        return $this;
+    }
+
     public function digits(string $field, int $length, string $label): self
     {
         $value = $this->value($field);

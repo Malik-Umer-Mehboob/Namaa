@@ -42,6 +42,7 @@ final class OrganizationController
             'company_name_en' => $request->string('company_name_en'),
             'company_name_ar' => $request->string('company_name_ar'),
             'street_address' => $request->string('street_address'),
+            'address_ar' => $request->string('address_ar'),
             'building_number' => $request->string('building_number'),
             'district' => $request->string('district'),
             'city' => $request->string('city'),
@@ -52,11 +53,13 @@ final class OrganizationController
             'vat_number' => $request->string('vat_number'),
         ];
 
-        $result = OrganizationService::save((int) $org['id'], (int) $user['id'], $input, $request->file('logo'), $request->ip);
+        $result = OrganizationService::save((int) $org['id'], (int) $user['id'], $input, $request->file('logo'), $request->file('stamp'), $request->ip);
         if (!$result['ok']) {
             Session::flashErrors($result['errors'], $input);
             if (isset($result['errors']['logo'])) {
                 Session::toast('error', $result['errors']['logo']);
+            } elseif (isset($result['errors']['stamp'])) {
+                Session::toast('error', $result['errors']['stamp']);
             } else {
                 Session::toast('error', 'Please correct the highlighted fields.');
             }
@@ -77,6 +80,15 @@ final class OrganizationController
         $org = Auth::requireOrganization();
         OrganizationService::removeLogo((int) $org['id'], (int) $user['id'], $request->ip);
         Session::toast('success', 'Company logo removed.');
+        redirect('/settings/organization');
+    }
+
+    public function removeStamp(Request $request): void
+    {
+        $user = Auth::requireUser();
+        $org = Auth::requireOrganization();
+        OrganizationService::removeStamp((int) $org['id'], (int) $user['id'], $request->ip);
+        Session::toast('success', 'Company stamp removed.');
         redirect('/settings/organization');
     }
 }

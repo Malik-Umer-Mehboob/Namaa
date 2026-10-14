@@ -26,6 +26,19 @@ final class Customer
         return $row ?: null;
     }
 
+    /** Customers for a dropdown, plus one extra id (e.g. the customer already on an edited quotation). */
+    public static function options(int $organizationId, ?int $includeId = null): array
+    {
+        $stmt = Database::pdo()->prepare(
+            'SELECT id, contact_name, contact_type FROM customers
+             WHERE organization_id = ? AND (deleted_at IS NULL OR id = ?)
+             ORDER BY contact_name ASC
+             LIMIT 2000'
+        );
+        $stmt->execute([$organizationId, $includeId ?? 0]);
+        return $stmt->fetchAll();
+    }
+
     /**
      * @return array{rows:array<int,array>,total:int}
      */

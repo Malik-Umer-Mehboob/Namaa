@@ -40,9 +40,16 @@ $setupComplete = \App\Services\OrganizationService::isComplete($organization);
             <?php if ($setupComplete): ?>
                 <a href="<?= e(url('/dashboard')) ?>" class="<?= is_active_path('/dashboard') ? 'active' : '' ?>">Dashboard</a>
                 <a href="<?= e(url('/customers')) ?>" class="<?= is_active_path('/customers') ? 'active' : '' ?>">Customers</a>
+                <a href="<?= e(url('/salesmen')) ?>" class="<?= is_active_path('/salesmen') ? 'active' : '' ?>">Salesmen</a>
+                <a href="<?= e(url('/quotations')) ?>" class="<?= is_active_path('/quotations') ? 'active' : '' ?>">Quotations</a>
             <?php endif; ?>
-            <a href="<?= e(url('/settings')) ?>" class="<?= (is_active_path('/settings', true) || is_active_path('/settings/profile')) ? 'active' : '' ?>">Settings</a>
-            <a href="<?= e(url('/settings/organization')) ?>" class="<?= is_active_path('/settings/organization') ? 'active' : '' ?>">Organization</a>
+            <?php $inSettings = is_active_path('/settings'); ?>
+            <details class="nav-group<?= $inSettings ? ' has-active' : '' ?>" <?= $inSettings ? 'open' : '' ?>>
+                <summary>Settings</summary>
+                <div class="nav-sub">
+                    <a href="<?= e(url('/settings/organization')) ?>" class="<?= is_active_path('/settings/organization') ? 'active' : '' ?>">Organization</a>
+                </div>
+            </details>
         </nav>
         <div class="spacer"></div>
         <form method="post" action="<?= e(url('/logout')) ?>">
@@ -72,7 +79,6 @@ $setupComplete = \App\Services\OrganizationService::isComplete($organization);
                 <div class="menu-panel" data-menu-panel>
                     <div class="menu-user"><?= e($user['contact_person_name'] ?? '') ?></div>
                     <a href="<?= e(url('/settings/profile')) ?>">Profile</a>
-                    <a href="<?= e(url('/settings/organization')) ?>">Organization settings</a>
                     <form method="post" action="<?= e(url('/logout')) ?>">
                         <?= csrf_field() ?>
                         <button type="submit">Sign out</button>

@@ -69,6 +69,7 @@ final class Organization
                 company_name_en = ?,
                 company_name_ar = ?,
                 street_address = ?,
+                address_ar = ?,
                 building_number = ?,
                 district = ?,
                 city = ?,
@@ -85,6 +86,7 @@ final class Organization
             $data['company_name_en'],
             $data['company_name_ar'],
             $data['street_address'],
+            $data['address_ar'],
             $data['building_number'],
             $data['district'],
             $data['city'],
@@ -102,6 +104,14 @@ final class Organization
     {
         $stmt = Database::pdo()->prepare(
             'UPDATE organizations SET logo_path = ?, logo_mime = ?, updated_at = NOW() WHERE id = ?'
+        );
+        $stmt->execute([$path, $mime, $id]);
+    }
+
+    public static function updateStamp(int $id, ?string $path, ?string $mime): void
+    {
+        $stmt = Database::pdo()->prepare(
+            'UPDATE organizations SET stamp_path = ?, stamp_mime = ?, updated_at = NOW() WHERE id = ?'
         );
         $stmt->execute([$path, $mime, $id]);
     }

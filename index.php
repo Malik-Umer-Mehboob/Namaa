@@ -14,10 +14,11 @@ use App\Controllers\LogoutController;
 use App\Controllers\MediaController;
 use App\Controllers\OrganizationController;
 use App\Controllers\PasswordResetController;
+use App\Controllers\QuotationController;
 use App\Controllers\ProfileController;
 use App\Controllers\RegisterController;
+use App\Controllers\SalesmanController;
 use App\Controllers\SettingsController;
-
 
 $router = new Router();
 
@@ -36,21 +37,30 @@ $router->get('/dashboard', [DashboardController::class, 'index']);
 $router->get('/customers', [CustomerController::class, 'index']);
 $router->get('/customers/create', [CustomerController::class, 'create']);
 $router->post('/customers', [CustomerController::class, 'store']);
-$router->get('/customers/edit', [CustomerController::class, 'edit']);      // ?id=5
-$router->post('/customers/update', [CustomerController::class, 'update']);
-$router->post('/customers/delete', [CustomerController::class, 'delete']);
-$router->get('/customers', [CustomerController::class, 'index']);
-$router->get('/customers/create', [CustomerController::class, 'create']);
-$router->post('/customers', [CustomerController::class, 'store']);
 $router->get('/customers/edit', [CustomerController::class, 'edit']);
 $router->post('/customers/update', [CustomerController::class, 'update']);
 $router->post('/customers/delete', [CustomerController::class, 'delete']);
+$router->get('/salesmen', [SalesmanController::class, 'index']);
+$router->post('/salesmen', [SalesmanController::class, 'store']);
+$router->post('/salesmen/update', [SalesmanController::class, 'update']);
+$router->post('/salesmen/delete', [SalesmanController::class, 'delete']);
+$router->post('/salesmen/quick', [SalesmanController::class, 'quick']);
+$router->get('/quotations', [QuotationController::class, 'index']);
+$router->get('/quotations/create', [QuotationController::class, 'create']);
+$router->post('/quotations', [QuotationController::class, 'store']);
+$router->get('/quotations/edit', [QuotationController::class, 'edit']);
+$router->post('/quotations/update', [QuotationController::class, 'update']);
+$router->post('/quotations/delete', [QuotationController::class, 'delete']);
+$router->get('/quotations/view', [QuotationController::class, 'show']);
+$router->post('/quotations/quick-customer', [QuotationController::class, 'quickCustomer']);
 $router->get('/settings', [SettingsController::class, 'index']);
 $router->get('/settings/profile', [ProfileController::class, 'edit']);
 $router->post('/settings/profile', [ProfileController::class, 'update']);
 $router->get('/settings/organization', [OrganizationController::class, 'edit']);
 $router->post('/settings/organization', [OrganizationController::class, 'update']);
 $router->post('/settings/organization/logo/remove', [OrganizationController::class, 'removeLogo']);
+$router->post('/settings/organization/stamp/remove', [OrganizationController::class, 'removeStamp']);
 $router->get('/media/logo', [MediaController::class, 'logo']);
+$router->get('/media/stamp', [MediaController::class, 'stamp']);
 
 $router->dispatch(Request::capture());

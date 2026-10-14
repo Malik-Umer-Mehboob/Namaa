@@ -1,0 +1,40 @@
+CREATE TABLE quotations (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    organization_id BIGINT UNSIGNED NOT NULL,
+    quote_number VARCHAR(20) NOT NULL,
+    customer_id BIGINT UNSIGNED NOT NULL,
+    salesman_id BIGINT UNSIGNED NOT NULL,
+    quote_date DATE NOT NULL,
+    project_name VARCHAR(191) NULL,
+    currency CHAR(3) NOT NULL DEFAULT 'SAR',
+    status VARCHAR(20) NOT NULL DEFAULT 'draft',
+    notes TEXT NULL,
+    subtotal DECIMAL(14,2) NOT NULL DEFAULT 0,
+    vat_total DECIMAL(14,2) NOT NULL DEFAULT 0,
+    total DECIMAL(14,2) NOT NULL DEFAULT 0,
+    deleted_at DATETIME NULL,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    UNIQUE KEY quotations_org_number (organization_id, quote_number),
+    KEY quotations_org_list (organization_id, deleted_at, quote_date),
+    KEY quotations_customer (customer_id),
+    KEY quotations_salesman (salesman_id),
+    CONSTRAINT quotations_org_fk FOREIGN KEY (organization_id) REFERENCES organizations (id) ON DELETE CASCADE,
+    CONSTRAINT quotations_customer_fk FOREIGN KEY (customer_id) REFERENCES customers (id) ON DELETE RESTRICT,
+    CONSTRAINT quotations_salesman_fk FOREIGN KEY (salesman_id) REFERENCES salesmen (id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE quotation_items (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    quotation_id BIGINT UNSIGNED NOT NULL,
+    position SMALLINT UNSIGNED NOT NULL,
+    description VARCHAR(1000) NOT NULL,
+    quantity DECIMAL(12,3) NOT NULL,
+    unit_price DECIMAL(14,2) NOT NULL,
+    vat_rate DECIMAL(5,2) NOT NULL DEFAULT 15.00,
+    taxable_amount DECIMAL(14,2) NOT NULL,
+    vat_amount DECIMAL(14,2) NOT NULL,
+    line_total DECIMAL(14,2) NOT NULL,
+    KEY quotation_items_quote (quotation_id, position),
+    CONSTRAINT quotation_items_quote_fk FOREIGN KEY (quotation_id) REFERENCES quotations (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

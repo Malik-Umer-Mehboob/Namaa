@@ -59,7 +59,32 @@ $previewNames = org_name_lines($org);
                 <?php if (error('logo')): ?><p class="error"><?= e(error('logo')) ?></p><?php endif; ?>
             </div>
         </div>
-    </section>
+
+        <div class="stamp-block">
+            <h3>Company stamp</h3>
+            <p class="section-copy">Optional PNG or JPG, up to 5 MB. A PNG with a transparent background looks best. It is printed at the bottom of quotations.</p>
+            <div class="logo-uploader">
+                <div class="logo-preview" data-stamp-preview>
+                    <?php if (!empty($org['stamp_path'])): ?>
+                        <img src="<?= e(url('/media/stamp')) ?>" alt="Current company stamp">
+                    <?php else: ?>
+                        <span>Stamp</span>
+                    <?php endif; ?>
+                </div>
+                <div class="logo-side">
+                    <div class="logo-actions">
+                        <label class="btn btn-secondary btn-sm" for="stamp">Upload or replace</label>
+                        <input id="stamp" name="stamp" type="file" accept="image/png,image/jpeg" hidden>
+                        <?php if (!empty($org['stamp_path'])): ?>
+                            <button class="btn btn-danger btn-sm" type="submit" form="remove-stamp-form">Remove</button>
+                        <?php endif; ?>
+                    </div>
+                    <p class="hint">Preview updates immediately. Save changes to store the file.</p>
+                    <?php if (error('stamp')): ?><p class="error"><?= e(error('stamp')) ?></p><?php endif; ?>
+                </div>
+            </div>
+        </div>
+</section>
 
     <section class="card">
         <h2>Company identity</h2>
@@ -90,6 +115,8 @@ $previewNames = org_name_lines($org);
         <div class="form-grid two">
             <?php
             $name = 'street_address'; $label = 'Street address'; $required = true; $value = $org['street_address']; $hint = 'Street, national address short code, or both.';
+            include VIEW_PATH . '/partials/field.php';
+            $name = 'address_ar'; $label = 'Street address (Arabic)'; $required = false; $value = $org['address_ar'] ?? ''; $dir = 'rtl'; $hint = 'Optional. Printed next to the English address on quotations.';
             include VIEW_PATH . '/partials/field.php';
             $name = 'building_number'; $label = 'Building number'; $required = true; $value = $org['building_number']; $inputmode = 'numeric'; $maxlength = 4; $hint = 'Exactly 4 digits (Saudi National Address).';
             include VIEW_PATH . '/partials/field.php';
@@ -136,5 +163,9 @@ $previewNames = org_name_lines($org);
 </form>
 
 <form id="remove-logo-form" method="post" action="<?= e(url('/settings/organization/logo/remove')) ?>">
+    <?= csrf_field() ?>
+</form>
+
+<form id="remove-stamp-form" method="post" action="<?= e(url('/settings/organization/stamp/remove')) ?>">
     <?= csrf_field() ?>
 </form>

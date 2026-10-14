@@ -102,6 +102,8 @@ final class OrganizationService
             ->digits('crn', 10, 'Commercial registration number')
             ->vatNumber('vat_number', $vatRegistered);
 
+        $v->max('address_ar', 255, 'Arabic address')->arabicAddress('address_ar');
+
         $crn = $v->value('crn');
         if ($crn !== '' && Organization::crnTaken($crn, $orgId)) {
             $v->fail('crn', 'This commercial registration number is already registered.');
@@ -115,7 +117,7 @@ final class OrganizationService
     }
 
     /** @return array{ok:true, organization:array}|array{ok:false, errors:array<string,string>} */
-    public static function save(int $orgId, int $userId, array $input, ?array $logoFile, string $ip): array
+    public static function save(int $orgId, int $userId, array $input, ?array $logoFile, ?array $stampFile, string $ip): array
     {
         $org = Organization::find($orgId);
         if (!$org || !Organization::userBelongs($orgId, $userId)) {
@@ -132,6 +134,7 @@ final class OrganizationService
             'company_name_en' => $v->value('company_name_en'),
             'company_name_ar' => $v->value('company_name_ar'),
             'street_address' => $v->value('street_address'),
+            'address_ar' => $v->value('address_ar') !== '' ? $v->value('address_ar') : null,
             'building_number' => $v->value('building_number'),
             'district' => $v->value('district'),
             'city' => $v->value('city'),
@@ -144,21 +147,39 @@ final class OrganizationService
         ];
         $payload['setup_completed_at'] = self::isComplete($payload + ['id' => $orgId]) ? date('Y-m-d H:i:s') : null;
 
+        // Store uploaded images first; nothing is saved if one of them is invalid.
+        $newLogo = null;
+        $newStamp = null;
+
+        if ($logoFile && (int) ($logoFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $stored = Uploader::storeLogo($logoFile, $orgId);
+            if (!$stored['ok']) {
+                return ['ok' => false, 'errors' => ['logo' => $stored['error']]];
+            }
+            $newLogo = $stored;
+        }
+
+        if ($stampFile && (int) ($stampFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $stored = Uploader::storeStamp($stampFile, $orgId);
+            if (!$stored['ok']) {
+                if ($newLogo) {
+                    Uploader::deleteLogo($newLogo['path']);
+                }
+                return ['ok' => false, 'errors' => ['stamp' => $stored['error']]];
+            }
+            $newStamp = $stored;
+        }
+
         $pdo = Database::pdo();
         try {
             $pdo->beginTransaction();
             Organization::updateProfile($orgId, $payload);
-
-            if ($logoFile && (int) ($logoFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-                $stored = Uploader::storeLogo($logoFile, $orgId);
-                if (!$stored['ok']) {
-                    $pdo->rollBack();
-                    return ['ok' => false, 'errors' => ['logo' => $stored['error']]];
-                }
-                Uploader::deleteLogo($org['logo_path'] ?? null);
-                Organization::updateLogo($orgId, $stored['path'], $stored['mime']);
+            if ($newLogo) {
+                Organization::updateLogo($orgId, $newLogo['path'], $newLogo['mime']);
             }
-
+            if ($newStamp) {
+                Organization::updateStamp($orgId, $newStamp['path'], $newStamp['mime']);
+            }
             AuditLog::record($orgId, $userId, 'organization.updated', [
                 'fields' => array_keys($payload),
             ], $ip);
@@ -167,10 +188,24 @@ final class OrganizationService
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
+            if ($newLogo) {
+                Uploader::deleteLogo($newLogo['path']);
+            }
+            if ($newStamp) {
+                Uploader::deleteStamp($newStamp['path']);
+            }
             if ((int) $e->errorInfo[1] === 1062) {
                 return ['ok' => false, 'errors' => ['crn' => 'A unique registration value is already in use.']];
             }
             return ['ok' => false, 'errors' => ['_form' => 'Unable to save organization settings.']];
+        }
+
+        // Old files are removed only after the database change is committed.
+        if ($newLogo) {
+            Uploader::deleteLogo($org['logo_path'] ?? null);
+        }
+        if ($newStamp) {
+            Uploader::deleteStamp($org['stamp_path'] ?? null);
         }
 
         return ['ok' => true, 'organization' => Organization::find($orgId)];
@@ -185,6 +220,18 @@ final class OrganizationService
         Uploader::deleteLogo($org['logo_path'] ?? null);
         Organization::updateLogo($orgId, null, null);
         AuditLog::record($orgId, $userId, 'organization.logo_removed', [], $ip);
+        return true;
+    }
+
+    public static function removeStamp(int $orgId, int $userId, string $ip): bool
+    {
+        $org = Organization::find($orgId);
+        if (!$org || !Organization::userBelongs($orgId, $userId)) {
+            return false;
+        }
+        Uploader::deleteStamp($org['stamp_path'] ?? null);
+        Organization::updateStamp($orgId, null, null);
+        AuditLog::record($orgId, $userId, 'organization.stamp_removed', [], $ip);
         return true;
     }
 }

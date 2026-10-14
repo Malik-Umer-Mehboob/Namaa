@@ -15,11 +15,35 @@ final class Uploader
     /** @return array{ok:true, path:string, mime:string}|array{ok:false, error:string} */
     public static function storeLogo(array $file, int $organizationId): array
     {
+        return self::store($file, $organizationId, 'logos', 'logo');
+    }
+
+    /** @return array{ok:true, path:string, mime:string}|array{ok:false, error:string} */
+    public static function storeStamp(array $file, int $organizationId): array
+    {
+        return self::store($file, $organizationId, 'stamps', 'stamp');
+    }
+
+    public static function deleteLogo(?string $relativePath): void
+    {
+        self::delete($relativePath, 'logos');
+    }
+
+    public static function deleteStamp(?string $relativePath): void
+    {
+        self::delete($relativePath, 'stamps');
+    }
+
+    /** @return array{ok:true, path:string, mime:string}|array{ok:false, error:string} */
+    private static function store(array $file, int $organizationId, string $folder, string $label): array
+    {
+        $name = ucfirst($label);
+
         if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
             return ['ok' => false, 'error' => 'No file was uploaded.'];
         }
         if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
-            return ['ok' => false, 'error' => 'The logo could not be uploaded. Try a smaller PNG or JPG file.'];
+            return ['ok' => false, 'error' => "The $label could not be uploaded. Try a smaller PNG or JPG file."];
         }
 
         $tmp = $file['tmp_name'] ?? '';
@@ -29,13 +53,13 @@ final class Uploader
 
         $size = (int) ($file['size'] ?? 0);
         if ($size <= 0 || $size > self::MAX_BYTES) {
-            return ['ok' => false, 'error' => 'Logo must be a PNG or JPG image up to 5 MB.'];
+            return ['ok' => false, 'error' => "$name must be a PNG or JPG image up to 5 MB."];
         }
 
         $finfo = new \finfo(FILEINFO_MIME_TYPE);
         $mime = $finfo->file($tmp) ?: '';
         if (!isset(self::ALLOWED[$mime])) {
-            return ['ok' => false, 'error' => 'Logo must be a PNG or JPG image.'];
+            return ['ok' => false, 'error' => "$name must be a PNG or JPG image."];
         }
 
         $info = @getimagesize($tmp);
@@ -45,11 +69,11 @@ final class Uploader
 
         $ext = self::ALLOWED[$mime][0];
         $relative = $organizationId . '/' . bin2hex(random_bytes(16)) . '.' . $ext;
-        $dir = STORAGE_PATH . '/uploads/logos/' . $organizationId;
+        $dir = STORAGE_PATH . '/uploads/' . $folder . '/' . $organizationId;
         if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
-            return ['ok' => false, 'error' => 'Unable to store the logo.'];
+            return ['ok' => false, 'error' => "Unable to store the $label."];
         }
-        $dest = STORAGE_PATH . '/uploads/logos/' . $relative;
+        $dest = STORAGE_PATH . '/uploads/' . $folder . '/' . $relative;
 
         $saved = $mime === 'image/png'
             ? self::reencodePng($tmp, $dest)
@@ -62,7 +86,7 @@ final class Uploader
         return ['ok' => true, 'path' => $relative, 'mime' => $mime];
     }
 
-    public static function deleteLogo(?string $relativePath): void
+    private static function delete(?string $relativePath, string $folder): void
     {
         if ($relativePath === null || $relativePath === '') {
             return;
@@ -70,7 +94,7 @@ final class Uploader
         if (str_contains($relativePath, '..') || str_contains($relativePath, '\\')) {
             return;
         }
-        $full = STORAGE_PATH . '/uploads/logos/' . $relativePath;
+        $full = STORAGE_PATH . '/uploads/' . $folder . '/' . $relativePath;
         if (is_file($full)) {
             @unlink($full);
         }
@@ -93,6 +117,7 @@ final class Uploader
         if ($im === false) {
             return false;
         }
+        imagealphablending($im, false);
         imagesavealpha($im, true);
         $ok = imagepng($im, $dest, 6);
         imagedestroy($im);
