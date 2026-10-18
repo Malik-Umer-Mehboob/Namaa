@@ -158,7 +158,11 @@ body:has(.doc-split) .content { max-width: 1680px; }
 
 /* Stamp switch under the notes */
 .stamp-toggle { margin-top: 14px; }
-.stamp-toggle .discount-box { max-width: 380px; }
+.stamp-toggle .discount-box { max-width: 420px; }
+.stamp-toggle .discount-box.is-disabled .switch { cursor: default; }
+.stamp-toggle .discount-box.is-disabled .switch-track { opacity: 0.45; }
+.stamp-toggle .discount-box.is-disabled strong { color: var(--text-muted); }
+.stamp-toggle .discount-box.is-disabled a { font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) {
   .doc-preview, .doc-preview-page, .doc-preview-page iframe, .rt-swatch { animation: none; transition: none; }

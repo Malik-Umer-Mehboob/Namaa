@@ -57,9 +57,19 @@ $swatches = ['#0b1f3a' => 'Dark blue', '#2563eb' => 'Blue', '#047857' => 'Green'
                 </label>
             </div>
         <?php else: ?>
+            <!-- No stamp uploaded yet: the switch is shown but cannot be used until one is uploaded. -->
             <input type="hidden" name="show_stamp" value="<?= $stampOn ? '1' : '0' ?>">
-            <p class="hint">No <?= e(strtolower($stampLabel)) ?> uploaded yet. Add one in
-                <a href="<?= e(url('/settings/organization')) ?>">Settings → Organization</a>.</p>
+            <div class="discount-box is-disabled" data-stamp-box>
+                <label class="switch">
+                    <input type="checkbox" disabled aria-describedby="stamp-missing-note">
+                    <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                    <span class="switch-text">
+                        <strong><?= e($stampLabel) ?></strong>
+                        <small id="stamp-missing-note">No <?= e(strtolower($stampLabel)) ?> uploaded yet.
+                            <a href="<?= e(url('/settings/organization')) ?>">Upload it in Settings → Organization</a></small>
+                    </span>
+                </label>
+            </div>
         <?php endif; ?>
     </div>
 </section>

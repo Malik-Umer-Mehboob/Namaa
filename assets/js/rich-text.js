@@ -88,5 +88,12 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-rich-text]').forEach(init);
+
+    // Stamp switch under the notes: highlight the card while it is on.
+    document.querySelectorAll('[data-stamp-toggle]').forEach((toggle) => {
+      toggle.addEventListener('change', () => {
+        toggle.closest('[data-stamp-box]')?.classList.toggle('is-on', toggle.checked);
+      });
+    });
   });
 })();
