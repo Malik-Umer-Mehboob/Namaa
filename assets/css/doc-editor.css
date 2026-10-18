@@ -171,3 +171,21 @@ body:has(.doc-split) .content { max-width: 1680px; }
 
 /* Item tables need a little less width when the preview sits next to the form */
 .doc-split .lines-table { min-width: 620px; }
+
+/* Date of issue on a copy: pulses until a date is picked (same look as a new invoice) */
+.date-wrap { min-width: 0; }
+.date-field.is-empty input[type="date"] {
+  border-color: #f5b041;
+  background: #fffaf0;
+  animation: date-pulse 1.4s ease-in-out infinite;
+}
+.date-field.is-empty input[type="date"][aria-invalid="true"] { border-color: var(--danger); background: var(--danger-bg); }
+.date-field.is-empty .date-hint { color: var(--warning); font-weight: 600; }
+.date-wrap .date-hint { margin: 8px 0 0; }
+@keyframes date-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 176, 65, 0); }
+  50% { box-shadow: 0 0 0 5px rgba(245, 176, 65, 0.28); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .date-field.is-empty input[type="date"] { animation: none; box-shadow: 0 0 0 3px rgba(245, 176, 65, 0.3); }
+}

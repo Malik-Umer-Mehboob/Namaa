@@ -14,6 +14,9 @@ use App\Models\Salesman;
  */
 final class InvoiceService
 {
+    /** Default gap between the date of issue and the expiry date (same as quotations). */
+    public const DEFAULT_VALID_DAYS = 30;
+
     /** Invoices only allow the standard VAT rate. */
     public const VAT_RATES = ['15' => '15%'];
 
@@ -58,9 +61,20 @@ final class InvoiceService
         $date = trim((string) ($input['invoice_date'] ?? ''));
         $parsed = \DateTime::createFromFormat('Y-m-d', $date);
         if ($date === '') {
-            $errors['invoice_date'] = 'Invoice date is required.';
+            $errors['invoice_date'] = 'Date of issue is required.';
         } elseif (!$parsed || $parsed->format('Y-m-d') !== $date) {
             $errors['invoice_date'] = 'Enter a valid date.';
+        }
+
+        // Expiry date: filled in automatically from the date of issue, can be changed by hand.
+        $expiry = trim((string) ($input['expiry_date'] ?? ''));
+        $parsedExpiry = $expiry !== '' ? \DateTime::createFromFormat('Y-m-d', $expiry) : null;
+        if ($expiry === '') {
+            $errors['expiry_date'] = 'Expiry date is required.';
+        } elseif (!$parsedExpiry || $parsedExpiry->format('Y-m-d') !== $expiry) {
+            $errors['expiry_date'] = 'Enter a valid date.';
+        } elseif (!isset($errors['invoice_date']) && $expiry < $date) {
+            $errors['expiry_date'] = 'Expiry date cannot be before the date of issue.';
         }
 
         $project = trim((string) ($input['project_name'] ?? ''));
@@ -115,6 +129,7 @@ final class InvoiceService
                 'customer_id' => (int) ($customer['id'] ?? 0),
                 'salesman_id' => $salesmanId,
                 'invoice_date' => $date,
+                'expiry_date' => $expiry !== '' ? $expiry : null,
                 'project_name' => $project !== '' ? $project : null,
                 'notes' => $notes !== '' ? $notes : null,
                 // The organization stamp can be switched off per document.

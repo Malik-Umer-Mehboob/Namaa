@@ -14,6 +14,7 @@ $val = static fn (string $key, string $default = ''): string => (string) old($ke
 $salesmanId = $val('salesman_id');
 $customerId = $val('customer_id');
 $invoiceDate = $val('invoice_date');
+$expiryDate = $val('expiry_date');
 $names = org_name_lines($organization);
 $countryCode = (string) ($invoice['customer_country_code'] ?? 'SA');
 $isSaudi = $countryCode === 'SA';
@@ -88,7 +89,7 @@ $customerField = static function (string $name, string $label, bool $required, s
 <link rel="stylesheet" href="<?= e(asset('css/invoices.css')) ?>">
 <div class="page-head">
     <div>
-        <h1><?= $isEdit ? 'Edit invoice ' . e($invoice['invoice_number']) : 'New invoice' ?> <span class="mode-badge invoice-badge">Tax invoice</span></h1>
+        <h1><?= $isEdit ? 'Edit invoice ' . e($invoice['invoice_number']) : (!empty($copyOf) ? 'Copy of ' . e($copyOf) : 'New invoice') ?> <span class="mode-badge invoice-badge">Tax invoice</span></h1>
         <?php if (!$isEdit && !empty($nextNumber)): ?>
             <div class="number-preview">
                 <span>Invoice number</span>
@@ -97,7 +98,9 @@ $customerField = static function (string $name, string $label, bool $required, s
             </div>
         <?php endif; ?>
         <p>
-            <?php if (!empty($invoice['quotation_number'])): ?>
+            <?php if (!empty($copyOf)): ?>
+                A new invoice filled from <strong><?= e($copyOf) ?></strong>.
+            <?php elseif (!empty($invoice['quotation_number'])): ?>
                 Created from quotation <strong><?= e($invoice['quotation_number']) ?></strong>.
             <?php endif; ?>
             <?= $isEdit ? 'The invoice number stays the same.' : 'Fill in the details in any order. The invoice is saved only when everything required is filled.' ?>
@@ -166,13 +169,25 @@ $customerField = static function (string $name, string $label, bool $required, s
             </div>
 
             <div class="field date-field<?= $invoiceDate === '' ? ' is-empty' : '' ?>" data-date-field>
-                <label for="invoice_date">Invoice date <span class="req">*</span></label>
-                <input id="invoice_date" name="invoice_date" type="date" value="<?= e($invoiceDate) ?>" data-required
+                <label for="invoice_date">Date of issue <span class="req">*</span></label>
+                <input id="invoice_date" name="invoice_date" type="date" value="<?= e($invoiceDate) ?>" data-required data-issue-date
                        aria-invalid="<?= error('invoice_date') ? 'true' : 'false' ?>" aria-describedby="invoice_date-hint">
                 <?php if (error('invoice_date')): ?>
                     <p class="error"><?= e(error('invoice_date')) ?></p>
                 <?php else: ?>
-                    <p class="hint date-hint" id="invoice_date-hint">The invoice is saved only after you pick a date.</p>
+                    <p class="hint date-hint" id="invoice_date-hint"><?= (int) ($invoice['date_pending'] ?? 0) === 1 ? 'This is a copy. Pick the date of issue, then save.' : 'The invoice is saved only after you pick a date.' ?></p>
+                <?php endif; ?>
+            </div>
+
+            <div class="field">
+                <label for="expiry_date">Expiry date <span class="req">*</span></label>
+                <input id="expiry_date" name="expiry_date" type="date" value="<?= e($expiryDate) ?>" data-required data-expiry-date
+                       data-default-gap="<?= (int) ($invoice['date_gap'] ?? \App\Services\InvoiceService::DEFAULT_VALID_DAYS) ?>"
+                       aria-invalid="<?= error('expiry_date') ? 'true' : 'false' ?>" aria-describedby="expiry_date-hint">
+                <?php if (error('expiry_date')): ?>
+                    <p class="error"><?= e(error('expiry_date')) ?></p>
+                <?php else: ?>
+                    <p class="hint" id="expiry_date-hint">Filled in automatically (<?= (int) \App\Services\InvoiceService::DEFAULT_VALID_DAYS ?> days after the date of issue). You can change it.</p>
                 <?php endif; ?>
             </div>
 

@@ -43,6 +43,7 @@ final class Quotation
     /** @return array{rows:array<int,array>,total:int} */
     public static function paginate(int $organizationId, int $mode, string $search, int $salesmanId, int $page): array
     {
+        // Newest first by creation, so a new quotation or a copy is always at the top.
         // Quotations converted to an invoice are no longer listed here.
         $where = 'q.organization_id = ? AND q.quote_mode = ? AND q.invoice_id IS NULL AND q.deleted_at IS NULL';
         $params = [$organizationId, $mode === 2 ? 2 : 1];
@@ -71,7 +72,7 @@ final class Quotation
             "SELECT q.*, c.contact_name AS customer_name, s.name AS salesman_name, s.code AS salesman_code
              $from
              WHERE $where
-             ORDER BY q.quote_date DESC, q.id DESC
+             ORDER BY q.id DESC
              LIMIT " . self::PER_PAGE . " OFFSET $offset"
         );
         $stmt->execute($params);
@@ -132,7 +133,7 @@ final class Quotation
         Database::transaction(static function (\PDO $pdo) use ($organizationId, $id, $header, $items): void {
             // A converted quotation belongs to its invoice now and is not changed any more.
             $stmt = $pdo->prepare(
-                'UPDATE quotations SET customer_id = ?, salesman_id = ?, quote_date = ?, expiry_date = ?, project_name = ?,
+                'UPDATE quotations SET customer_id = ?, salesman_id = ?, quote_date = ?, expiry_date = ?, date_pending = 0, project_name = ?,
                     notes = ?, vat_enabled = ?, show_stamp = ?, subtotal = ?, discount_amount = ?, vat_total = ?, total = ?, updated_at = NOW()
                  WHERE id = ? AND organization_id = ? AND invoice_id IS NULL AND deleted_at IS NULL'
             );
@@ -155,6 +156,50 @@ final class Quotation
 
             $pdo->prepare('DELETE FROM quotation_items WHERE quotation_id = ?')->execute([$id]);
             self::insertItems($id, $items);
+        });
+    }
+
+    /**
+     * "Make a copy": saves a new quotation straight away with the next number of the same mode.
+     * Same customer, lines, notes and settings; dated today with the same gap to the expiry date.
+     * The copy is marked "date pending": its date blinks until the user picks one and saves.
+     *
+     * @return array{id:int,quote_number:string}|null
+     */
+    public static function duplicate(int $organizationId, int $id): ?array
+    {
+        return Database::transaction(static function (\PDO $pdo) use ($organizationId, $id): ?array {
+            $src = $pdo->prepare('SELECT quote_mode FROM quotations WHERE id = ? AND organization_id = ? AND deleted_at IS NULL');
+            $src->execute([$id, $organizationId]);
+            $mode = $src->fetchColumn();
+            if ($mode === false) {
+                return null;
+            }
+            $mode = (int) $mode === 2 ? 2 : 1;
+
+            $sequence = CounterService::next($organizationId, $mode === 2 ? 'quotation_mode2' : 'quotation', 1);
+            $number = ($mode === 2 ? self::MODE2_PREFIX : 'QUO-') . str_pad((string) $sequence, 6, '0', STR_PAD_LEFT);
+            $today = date('Y-m-d');
+
+            $pdo->prepare(
+                'INSERT INTO quotations
+                    (organization_id, quote_number, quote_mode, customer_id, salesman_id, quote_date, expiry_date, date_pending, project_name,
+                     currency, status, notes, vat_enabled, show_stamp, subtotal, discount_amount, vat_total, total, created_at, updated_at)
+                 SELECT organization_id, ?, quote_mode, customer_id, salesman_id, ?,
+                        DATE_ADD(?, INTERVAL GREATEST(COALESCE(DATEDIFF(expiry_date, quote_date), 30), 0) DAY), 1, project_name,
+                        currency, \'draft\', notes, vat_enabled, show_stamp, subtotal, discount_amount, vat_total, total, NOW(), NOW()
+                 FROM quotations WHERE id = ? AND organization_id = ?'
+            )->execute([$number, $today, $today, $id, $organizationId]);
+            $newId = (int) $pdo->lastInsertId();
+
+            $pdo->prepare(
+                'INSERT INTO quotation_items
+                    (quotation_id, position, description, quantity, quantity_text, unit_price, vat_rate, taxable_amount, vat_amount, line_total)
+                 SELECT ?, position, description, quantity, quantity_text, unit_price, vat_rate, taxable_amount, vat_amount, line_total
+                 FROM quotation_items WHERE quotation_id = ? ORDER BY position, id'
+            )->execute([$newId, $id]);
+
+            return ['id' => $newId, 'quote_number' => $number];
         });
     }
 

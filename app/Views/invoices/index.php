@@ -16,6 +16,7 @@ $query = static function (array $extra) use ($search, $salesmanId): string {
 };
 $filtered = $search !== '' || $salesmanId > 0;
 $icon = static fn (string $name): string => \App\Core\Icon::svg($name);
+$extraJs = 'js/quotations-list.js';
 ?>
 <link rel="stylesheet" href="<?= e(asset('css/quotations.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('css/invoices.css')) ?>">
@@ -52,7 +53,7 @@ $icon = static fn (string $name): string => \App\Core\Icon::svg($name);
             <?php endif; ?>
         </div>
     <?php else: ?>
-        <div class="table-wrap">
+        <div class="table-wrap fit-table">
             <table class="data-table">
                 <thead>
                     <tr>
@@ -68,14 +69,20 @@ $icon = static fn (string $name): string => \App\Core\Icon::svg($name);
                 </thead>
                 <tbody>
                 <?php foreach ($invoices as $inv): ?>
-                    <tr>
+                    <tr<?= !empty($newId) && (int) $inv['id'] === (int) $newId ? ' class="is-new"' : '' ?>>
                         <td>
                             <a href="<?= e(url('/invoices/view?id=' . (int) $inv['id'])) ?>"><strong><?= e($inv['invoice_number']) ?></strong></a>
                             <?php if (!empty($inv['quotation_number'])): ?>
                                 <div class="muted ref-line">from <?= e($inv['quotation_number']) ?></div>
                             <?php endif; ?>
                         </td>
-                        <td><?= e($inv['invoice_date']) ?></td>
+                        <td>
+                            <?php if ((int) ($inv['date_pending'] ?? 0) === 1): ?>
+                                <a class="date-pending" href="<?= e(url('/invoices/edit?id=' . (int) $inv['id'])) ?>" title="This copy has no date yet. Open it and pick the date of issue.">Pick date</a>
+                            <?php else: ?>
+                                <?= e($inv['invoice_date']) ?>
+                            <?php endif; ?>
+                        </td>
                         <td dir="auto"><?= e($inv['customer_name']) ?></td>
                         <td class="num"><?= e(fmt_money($inv['subtotal'])) ?></td>
                         <td class="num"><?= e(fmt_money($inv['vat_total'])) ?></td>
@@ -84,6 +91,23 @@ $icon = static fn (string $name): string => \App\Core\Icon::svg($name);
                         <td class="col-actions">
                             <a class="icon-action" href="<?= e(url('/invoices/view?id=' . (int) $inv['id'])) ?>" title="View" aria-label="View <?= e($inv['invoice_number']) ?>"><?= $icon('view') ?></a>
                             <a class="icon-action" href="<?= e(url('/invoices/edit?id=' . (int) $inv['id'])) ?>" title="Edit" aria-label="Edit <?= e($inv['invoice_number']) ?>"><?= $icon('edit') ?></a>
+                            <div class="row-menu" data-row-menu>
+                                <button type="button" class="icon-action" data-row-menu-toggle aria-haspopup="menu" aria-expanded="false" title="More actions" aria-label="More actions for <?= e($inv['invoice_number']) ?>"><?= $icon('more') ?></button>
+                                <div class="kebab-menu row-menu-list" role="menu" data-row-menu-list hidden>
+                                    <button type="button" role="menuitem" data-download-pdf data-url="<?= e(url('/invoices/view?id=' . (int) $inv['id'] . '&pdf=1')) ?>"><span class="mi"><?= $icon('print') ?>Print / Download</span><small data-pdf-state></small></button>
+                                    <form method="post" action="<?= e(url('/invoices/copy')) ?>">
+                                        <?= csrf_field() ?>
+                                        <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
+                                        <button type="submit" role="menuitem"><span class="mi"><?= $icon('copy') ?>Make a copy</span></button>
+                                    </form>
+                                    <div class="menu-sep" role="separator"></div>
+                                    <form method="post" action="<?= e(url('/invoices/delete')) ?>" onsubmit="return confirm('Delete invoice <?= e($inv['invoice_number']) ?>?<?= !empty($inv['quotation_number']) ? ' Quotation ' . e($inv['quotation_number']) . ' will go back to the quotation list.' : '' ?>');">
+                                        <?= csrf_field() ?>
+                                        <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
+                                        <button type="submit" role="menuitem" class="is-danger"><span class="mi"><?= $icon('delete') ?>Delete</span></button>
+                                    </form>
+                                </div>
+                            </div>
                         </td>
                     </tr>
                 <?php endforeach; ?>

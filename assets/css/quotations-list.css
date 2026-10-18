@@ -91,3 +91,87 @@
   .kebab-menu { animation: none; }
   .icon-action, .bulk-bar { transition: none; }
 }
+
+/* ===== Lists without a horizontal scrollbar ===== */
+.table-wrap.fit-table { overflow-x: visible; }
+.fit-table .data-table th,
+.fit-table .data-table td { padding: 11px 10px; }
+.fit-table .data-table th:first-child,
+.fit-table .data-table td:first-child { padding-left: 16px; }
+.fit-table .data-table th:last-child,
+.fit-table .data-table td:last-child { padding-right: 14px; }
+/* Long names wrap instead of pushing the table wider */
+.fit-table .data-table td[dir="auto"] { white-space: normal; min-width: 110px; }
+.fit-table .data-table td.col-actions { gap: 6px; }
+.fit-table .icon-action { width: 32px; height: 32px; }
+/* Very small screens still scroll rather than squeeze */
+@media (max-width: 1100px) {
+  .table-wrap.fit-table { overflow-x: auto; }
+}
+
+/* ===== Three-dot menu on each row ===== */
+.row-menu { position: relative; display: inline-flex; }
+.row-menu.is-open > .icon-action { color: var(--blue-600); border-color: #c7d7fb; background: #f5f8ff; }
+.row-menu-list {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: auto;
+  z-index: 60;
+  min-width: 220px;
+  text-align: left;
+}
+.kebab-menu a[role="menuitem"] {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  color: var(--text);
+  text-decoration: none;
+}
+.kebab-menu a[role="menuitem"]:hover,
+.kebab-menu a[role="menuitem"]:focus-visible { outline: none; background: #f1f5ff; color: var(--blue-600); text-decoration: none; }
+.kebab-menu .mi { display: inline-flex; align-items: center; gap: 10px; }
+.kebab-menu .mi svg { flex: none; opacity: 0.8; }
+.kebab-menu form { margin: 0; }
+.kebab-menu [role="menuitem"].is-danger { color: var(--danger); }
+.kebab-menu [role="menuitem"].is-danger:hover,
+.kebab-menu [role="menuitem"].is-danger:focus-visible { background: var(--danger-bg); color: var(--danger); }
+.menu-sep { height: 1px; margin: 5px 4px; background: var(--border); }
+
+/* The copy that was just made: highlighted for a moment at the top of the list */
+.data-table tbody tr.is-new td { animation: row-new 2.4s ease; }
+@keyframes row-new {
+  0%, 35% { background: #e8f7f2; }
+  100% { background: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .data-table tbody tr.is-new td { animation: none; background: #eefaf6; }
+}
+
+/* A copy whose date has not been picked yet: blinks in the list until it is opened and saved */
+.date-pending {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1px solid #f5b041;
+  border-radius: 999px;
+  background: #fffaf0;
+  color: #b54708;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  animation: pending-pulse 1.4s ease-in-out infinite;
+}
+.date-pending:hover { text-decoration: none; background: #fff3dc; }
+@keyframes pending-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 176, 65, 0); }
+  50% { box-shadow: 0 0 0 4px rgba(245, 176, 65, 0.3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .date-pending { animation: none; }
+}

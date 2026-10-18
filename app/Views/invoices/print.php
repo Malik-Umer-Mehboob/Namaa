@@ -17,7 +17,9 @@ $addressEn = implode(', ', array_filter(
 $addressAr = trim((string) ($org['address_ar'] ?? ''));
 $hasVat = (int) $org['vat_registered'] === 1 && !empty($org['vat_number']);
 // Live preview (unsaved form) hides the toolbar.
-$isPreview = !empty($preview);
+// PDF download mode is drawn like the preview (no toolbar) and saves itself as a file.
+$isPdf = !empty($pdfMode);
+$isPreview = !empty($preview) || $isPdf;
 // The invoice stamp is printed when the organization has one and it is switched on for this invoice.
 $showStamp = !empty($org['invoice_stamp_path']) && (int) ($inv['show_stamp'] ?? 1) === 1;
 $notesHtml = \App\Core\RichText::render($inv['notes'] ?? null);
@@ -114,10 +116,20 @@ $customerAddress = implode(', ', array_filter(
             <th>Number</th>
             <td><?= e($inv['invoice_number']) ?></td>
             <th class="ar" dir="rtl">رقم الفاتورة</th>
-            <th>Date</th>
+            <th>Date of issue</th>
             <td><?= e($inv['invoice_date']) ?></td>
-            <th class="ar" dir="rtl">التاريخ</th>
+            <th class="ar" dir="rtl">تاريخ الإصدار</th>
         </tr>
+        <?php if (!empty($inv['expiry_date'])): ?>
+        <tr>
+            <th></th>
+            <td></td>
+            <th class="ar" dir="rtl"></th>
+            <th>Expiry date</th>
+            <td><?= e($inv['expiry_date']) ?></td>
+            <th class="ar" dir="rtl">تاريخ الانتهاء</th>
+        </tr>
+        <?php endif; ?>
         <tr>
             <th>Project</th>
             <td dir="auto"><?= ($inv['project_name'] ?? '') !== '' ? e($inv['project_name']) : '—' ?></td>
@@ -195,6 +207,36 @@ $customerAddress = implode(', ', array_filter(
 
 <script>
     document.querySelector('[data-print]')?.addEventListener('click', function () { window.print(); });
+    <?php if (!empty($autoPrint) && !$isPreview): ?>
+    // Opened from "Print / Download" in the list: show the print window once fonts and images are ready.
+    window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 300); });
+    <?php endif; ?>
 </script>
+<?php if ($isPdf): ?>
+<script src="<?= e(asset('vendor/html2pdf.bundle.min.js')) ?>"></script>
+<script>
+    // Builds the PDF from this page and downloads it, then tells the list page it is done.
+    (function () {
+        var fileName = <?= json_encode((string) $inv['invoice_number'] . '.pdf') ?>;
+        function done(ok) {
+            try { window.parent.postMessage({ type: 'pdf-done', ok: ok, file: fileName }, window.location.origin); } catch (e) {}
+        }
+        function run() {
+            var sheet = document.querySelector('.sheet');
+            html2pdf().set({
+                margin: 0,
+                filename: fileName,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+                jsPDF: { unit: 'pt', format: 'a4', orientation: 'portrait' },
+                pagebreak: { mode: ['css', 'legacy'] }
+            }).from(sheet).save().then(function () { done(true); }, function () { done(false); });
+        }
+        window.addEventListener('load', function () {
+            (document.fonts ? document.fonts.ready : Promise.resolve()).then(run, run);
+        });
+    })();
+</script>
+<?php endif; ?>
 </body>
 </html>

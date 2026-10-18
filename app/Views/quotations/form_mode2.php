@@ -58,8 +58,9 @@ $renderRow = static function (string $i, array $row): void {
 <script src="<?= e(asset('js/live-preview.js')) ?>" defer></script>
 <div class="page-head">
     <div>
-        <h1><?= $isEdit ? 'Edit quotation ' . e($quotation['quote_number']) : 'Create quotation' ?> <span class="mode-badge">Mode 2</span></h1>
-        <p><?= $isEdit ? 'The quotation number stays the same.' : 'The quotation number is generated automatically when you save.' ?></p>
+        <h1><?= $isEdit ? 'Edit quotation ' . e($quotation['quote_number']) : (!empty($copyOf) ? 'Copy of ' . e($copyOf) : 'Create quotation') ?> <span class="mode-badge">Mode 2</span></h1>
+        <p><?php if (!empty($copyOf)): ?>A new quotation filled from <strong><?= e($copyOf) ?></strong>. It gets its own new number when you save; nothing is saved before that.
+           <?php else: ?><?= $isEdit ? 'The quotation number stays the same.' : 'The quotation number is generated automatically when you save.' ?><?php endif; ?></p>
     </div>
 </div>
 
@@ -117,14 +118,27 @@ $renderRow = static function (string $i, array $row): void {
             </div>
 
             <?php
-            $issueDate = (string) ($quotation['quote_date'] ?? date('Y-m-d'));
-            $name = 'quote_date'; $label = 'Date of issue'; $required = false; $type = 'date'; $value = $issueDate; $attrs = 'data-issue-date';
-            include VIEW_PATH . '/partials/field.php';
-            // Old quotations without an expiry date get the default gap.
-            $expiryDefault = !empty($quotation['expiry_date'])
+            // A fresh copy ("date pending") starts with empty dates; the date of issue blinks until one is picked.
+            $datePending = (int) ($quotation['date_pending'] ?? 0) === 1;
+            $dateGap = (int) ($quotation['date_gap'] ?? \App\Services\QuotationService::DEFAULT_VALID_DAYS);
+            $issueDate = $datePending ? '' : (string) ($quotation['quote_date'] ?? date('Y-m-d'));
+            $issueValue = (string) old('quote_date', $issueDate);
+            ?>
+            <div class="date-wrap<?= $datePending ? ' date-field' . ($issueValue === '' ? ' is-empty' : '') : '' ?>" <?= $datePending ? 'data-date-field' : '' ?>>
+                <?php
+                $name = 'quote_date'; $label = 'Date of issue'; $required = $datePending; $type = 'date'; $value = $issueDate; $attrs = 'data-issue-date';
+                include VIEW_PATH . '/partials/field.php';
+                ?>
+                <?php if ($datePending && !error('quote_date')): ?>
+                    <p class="hint date-hint">This is a copy. Pick the date of issue, then save.</p>
+                <?php endif; ?>
+            </div>
+            <?php
+            // Old quotations without an expiry date get the default gap; a copy fills it in when the date is picked.
+            $expiryDefault = $datePending ? '' : (!empty($quotation['expiry_date'])
                 ? (string) $quotation['expiry_date']
-                : date('Y-m-d', strtotime($issueDate . ' +' . \App\Services\QuotationService::DEFAULT_VALID_DAYS . ' days'));
-            $name = 'expiry_date'; $label = 'Expiry date'; $required = false; $type = 'date'; $value = $expiryDefault; $attrs = 'data-expiry-date';
+                : date('Y-m-d', strtotime($issueDate . ' +' . \App\Services\QuotationService::DEFAULT_VALID_DAYS . ' days')));
+            $name = 'expiry_date'; $label = 'Expiry date'; $required = false; $type = 'date'; $value = $expiryDefault; $attrs = 'data-expiry-date data-default-gap="' . $dateGap . '"';
             include VIEW_PATH . '/partials/field.php';
             $name = 'project_name'; $label = 'Project name'; $value = $quotation['project_name'] ?? ''; $attrs = 'dir="auto"'; $maxlength = 191; $placeholder = 'Optional. Any words or numbers';
             include VIEW_PATH . '/partials/field.php';

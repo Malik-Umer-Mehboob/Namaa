@@ -116,6 +116,30 @@
     dateInput?.addEventListener('change', syncDate);
     syncDate();
 
+    /* ---------- Expiry date follows the date of issue ---------- */
+    const expiryInput = form.querySelector('[data-expiry-date]');
+    // Gap to use when there is no expiry date yet (a copy keeps the gap of its original).
+    const DEFAULT_VALID_DAYS = Number(expiryInput?.dataset.defaultGap || 30);
+    const addDays = (iso, days) => {
+      const d = new Date(`${iso}T00:00:00`);
+      d.setDate(d.getDate() + days);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    const dayDiff = (a, b) => Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / 86400000);
+    // Keep the same gap when the issue date moves, unless the user set the expiry date by hand.
+    let gapDays = dateInput?.value && expiryInput?.value ? dayDiff(dateInput.value, expiryInput.value) : null;
+
+    dateInput?.addEventListener('change', () => {
+      if (!dateInput.value || !expiryInput) return;
+      const gap = gapDays !== null && gapDays >= 0 ? gapDays : DEFAULT_VALID_DAYS;
+      expiryInput.value = addDays(dateInput.value, gap);
+      expiryInput.setAttribute('aria-invalid', 'false');
+      expiryInput.closest('.field')?.querySelector('.error')?.remove();
+    });
+    expiryInput?.addEventListener('change', () => {
+      if (dateInput?.value && expiryInput.value) gapDays = dayDiff(dateInput.value, expiryInput.value);
+    });
+
     /* ---------- Customer: search, quotation check, fill saved details ---------- */
     const customerSelect = form.querySelector('[data-customer-select]');
     const mismatchMsg = form.querySelector('[data-customer-mismatch]');

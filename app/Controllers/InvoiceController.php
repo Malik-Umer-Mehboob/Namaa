@@ -42,6 +42,7 @@ final class InvoiceController
             'organization' => $org,
             'displayName' => OrganizationService::displayName($org),
             'invoices' => $result['rows'],
+            'newId' => (int) $request->string('new'),
             'total' => $result['total'],
             'page' => $page,
             'pages' => $pages,
@@ -66,6 +67,7 @@ final class InvoiceController
             'customer_country_code' => 'SA',
             'salesman_id' => '',
             'invoice_date' => '',
+            'expiry_date' => '',
             'project_name' => '',
             'notes' => '',
             'items' => [['description' => '', 'quantity' => '1', 'unit_price' => '', 'vat_rate' => '15']],
@@ -113,6 +115,7 @@ final class InvoiceController
             'customer_country_code' => $customer['country_code'] ?? 'SA',
             'salesman_id' => (string) ($quotation['salesman_id'] ?? ''),
             'invoice_date' => '',
+            'expiry_date' => '',
             'project_name' => $quotation['project_name'] ?? '',
             'notes' => $quotation['notes'] ?? '',
             'discount_amount' => $quotation['discount_amount'] ?? 0,
@@ -196,6 +199,15 @@ final class InvoiceController
         }
         $invoice['items'] = $items ?: [['description' => '', 'quantity' => '1', 'unit_price' => '', 'vat_rate' => '15']];
         $invoice['customer_id'] = (string) $invoice['customer_id'];
+        if (empty($invoice['expiry_date'])) {
+            $invoice['expiry_date'] = date('Y-m-d', strtotime($invoice['invoice_date'] . ' +' . InvoiceService::DEFAULT_VALID_DAYS . ' days'));
+        }
+        // A fresh copy: the dates start empty and the date of issue blinks until one is picked.
+        if ((int) ($invoice['date_pending'] ?? 0) === 1) {
+            $invoice['date_gap'] = max(0, (int) ((strtotime($invoice['expiry_date']) - strtotime($invoice['invoice_date'])) / 86400));
+            $invoice['invoice_date'] = '';
+            $invoice['expiry_date'] = '';
+        }
         foreach (array_keys(InvoiceService::CUSTOMER_FIELDS) as $field) {
             $invoice[$field] = (string) ($invoice[$field] ?? '');
         }
@@ -209,6 +221,51 @@ final class InvoiceController
             'salesmanOptions' => Salesman::options((int) $org['id'], (int) $invoice['salesman_id']),
             'crumb' => 'Edit ' . $invoice['invoice_number'],
         ]);
+    }
+
+    /** "Make a copy": saves the copy straight away with a new INV- number and shows it at the top of the list. */
+    public function copy(Request $request): void
+    {
+        $user = Auth::requireUser();
+        $org = Auth::requireCompleteSetup();
+
+        $id = (int) $request->string('id');
+        $source = Invoice::find((int) $org['id'], $id);
+        $copy = $source ? Invoice::duplicate((int) $org['id'], $id) : null;
+        if (!$copy) {
+            Session::toast('error', 'Invoice not found.');
+            redirect('/invoices');
+        }
+
+        AuditLog::record((int) $org['id'], (int) $user['id'], 'invoice.copied', [
+            'from' => $source['invoice_number'],
+            'invoice_id' => $copy['id'],
+            'number' => $copy['invoice_number'],
+        ], $request->ip);
+
+        Session::toast('success', 'Copy ' . $copy['invoice_number'] . ' created from ' . $source['invoice_number'] . '.');
+        redirect('/invoices?new=' . $copy['id']);
+    }
+
+    /** Soft delete. A quotation this invoice was made from goes back to the quotation list. */
+    public function delete(Request $request): void
+    {
+        $user = Auth::requireUser();
+        $org = Auth::requireCompleteSetup();
+
+        $id = (int) $request->string('id');
+        $invoice = Invoice::find((int) $org['id'], $id);
+        if ($invoice && Invoice::delete((int) $org['id'], $id)) {
+            AuditLog::record((int) $org['id'], (int) $user['id'], 'invoice.deleted', [
+                'invoice_id' => $id,
+                'number' => $invoice['invoice_number'],
+            ], $request->ip);
+            $back = !empty($invoice['quotation_number']) ? ' Quotation ' . $invoice['quotation_number'] . ' is back in the quotation list.' : '';
+            Session::toast('success', 'Invoice ' . $invoice['invoice_number'] . ' deleted.' . $back);
+        } else {
+            Session::toast('error', 'Invoice not found.');
+        }
+        redirect('/invoices');
     }
 
     public function update(Request $request): void
@@ -286,6 +343,7 @@ final class InvoiceController
             'id' => $existing['id'] ?? 0,
             'invoice_number' => $existing['invoice_number'] ?? Invoice::nextNumberPreview((int) $org['id']),
             'invoice_date' => $header['invoice_date'] !== '' ? $header['invoice_date'] : '—',
+            'expiry_date' => $header['expiry_date'] ?? null,
             'quotation_number' => $existing['quotation_number'] ?? ($quotation['quote_number'] ?? null),
             'customer_name' => $customer['contact_name'] ?? '—',
             'customer_country_code' => $customer['country_code'] ?? 'SA',
@@ -327,6 +385,10 @@ final class InvoiceController
             'invoice' => $invoice,
             'countryAr' => QuotationService::COUNTRY_AR,
             'countries' => CustomerService::COUNTRIES,
+            // "Print / Download" from the list opens the page and the print window straight away.
+            'autoPrint' => $request->string('print') === '1',
+            // "Download PDF" from the list: the page builds a PDF file and downloads it.
+            'pdfMode' => $request->string('pdf') === '1',
         ], null);
     }
 
@@ -391,6 +453,7 @@ final class InvoiceController
             'displayName' => OrganizationService::displayName($org),
             'invoice' => $data['invoice'],
             'isEdit' => $data['isEdit'],
+            'copyOf' => $data['copyOf'] ?? null,
             'nextNumber' => $data['isEdit'] ? null : Invoice::nextNumberPreview((int) $org['id']),
             'quotation' => $data['quotation'],
             'customerOptions' => $data['customerOptions'],
@@ -412,6 +475,7 @@ final class InvoiceController
             'customer_id' => $request->string('customer_id'),
             'salesman_id' => $request->string('salesman_id'),
             'invoice_date' => $request->string('invoice_date'),
+            'expiry_date' => $request->string('expiry_date'),
             'project_name' => $request->string('project_name'),
             'notes' => $request->string('notes'),
             'show_stamp' => $request->string('show_stamp', '1'),

@@ -41,6 +41,7 @@ final class QuotationController
             'organization' => $org,
             'displayName' => OrganizationService::displayName($org),
             'quotations' => $result['rows'],
+            'newId' => (int) $request->string('new'),
             'total' => $result['total'],
             'page' => $page,
             'pages' => $pages,
@@ -118,30 +119,16 @@ final class QuotationController
             redirect('/quotations');
         }
 
-        $isMode2 = (int) $quotation['quote_mode'] === 2;
-        $items = [];
-        foreach ($quotation['items'] as $row) {
-            if ($isMode2) {
-                // Mode 2: quantity is free text and the price may be empty.
-                $items[] = [
-                    'description' => $row['description'],
-                    'quantity' => (string) ($row['quantity_text'] ?? ''),
-                    'unit_price' => $row['unit_price'] === null ? '' : number_format((float) $row['unit_price'], 2, '.', ''),
-                ];
-                continue;
-            }
-            // Quantity and price are optional on a quotation, so they may be empty.
-            $items[] = [
-                'description' => $row['description'],
-                'quantity' => $row['quantity'] === null ? '' : fmt_qty($row['quantity']),
-                'unit_price' => $row['unit_price'] === null ? '' : number_format((float) $row['unit_price'], 2, '.', ''),
-                'vat_rate' => (string) (int) $row['vat_rate'],
-            ];
+        $quotation['items'] = $this->formItems($quotation);
+
+        // A fresh copy: the dates start empty and the date of issue blinks until one is picked.
+        if ((int) ($quotation['date_pending'] ?? 0) === 1) {
+            $quotation['date_gap'] = !empty($quotation['expiry_date'])
+                ? max(0, (int) ((strtotime($quotation['expiry_date']) - strtotime($quotation['quote_date'])) / 86400))
+                : QuotationService::DEFAULT_VALID_DAYS;
+            $quotation['quote_date'] = '';
+            $quotation['expiry_date'] = '';
         }
-        $emptyLine = $isMode2
-            ? ['description' => '', 'quantity' => '', 'unit_price' => '']
-            : ['description' => '', 'quantity' => '1', 'unit_price' => '', 'vat_rate' => '15'];
-        $quotation['items'] = $items ?: [$emptyLine];
 
         $this->renderForm($user, $org, [
             'title' => 'Edit ' . $quotation['quote_number'],
@@ -151,6 +138,31 @@ final class QuotationController
             'salesmanOptions' => Salesman::options((int) $org['id'], (int) ($quotation['salesman_id'] ?? 0)),
             'crumb' => 'Edit ' . $quotation['quote_number'],
         ]);
+    }
+
+    /** "Make a copy": saves the copy straight away with a new number and shows it at the top of the list. */
+    public function copy(Request $request): void
+    {
+        $user = Auth::requireUser();
+        $org = Auth::requireCompleteSetup();
+
+        $id = (int) $request->string('id');
+        $source = Quotation::find((int) $org['id'], $id, true);
+        $copy = $source ? Quotation::duplicate((int) $org['id'], $id) : null;
+        if (!$copy) {
+            Session::toast('error', 'Quotation not found.');
+            redirect('/quotations');
+        }
+
+        AuditLog::record((int) $org['id'], (int) $user['id'], 'quotation.copied', [
+            'from' => $source['quote_number'],
+            'quotation_id' => $copy['id'],
+            'number' => $copy['quote_number'],
+        ], $request->ip);
+
+        Session::toast('success', 'Copy ' . $copy['quote_number'] . ' created from ' . $source['quote_number'] . '.');
+        $mode = (int) $source['quote_mode'] === 2 ? 2 : 1;
+        redirect('/quotations?' . ($mode === 2 ? 'mode=2&' : '') . 'new=' . $copy['id']);
     }
 
     public function update(Request $request): void
@@ -168,6 +180,11 @@ final class QuotationController
         $input = $this->input($request);
         // The mode never changes after the quotation is created.
         $result = QuotationService::validate($input, (int) $org['id'], (int) $existing['customer_id'], (int) ($existing['salesman_id'] ?? 0), (int) $existing['quote_mode']);
+        // A copy keeps blinking until a date of issue is picked; it is not filled in with today on its own.
+        if ((int) ($existing['date_pending'] ?? 0) === 1 && trim((string) $input['quote_date']) === '') {
+            $result['errors']['quote_date'] = 'Pick the date of issue for this copy.';
+            $result['ok'] = false;
+        }
         if (!$result['ok']) {
             Session::flashErrors($result['errors'], $input);
             Session::toast('error', 'Please correct the highlighted fields.');
@@ -259,6 +276,10 @@ final class QuotationController
             'quotation' => $quotation,
             'countryAr' => QuotationService::COUNTRY_AR,
             'countries' => CustomerService::COUNTRIES,
+            // "Print / Download" from the list opens the page and the print window straight away.
+            'autoPrint' => $request->string('print') === '1',
+            // "Download PDF" from the list: the page builds a PDF file and downloads it.
+            'pdfMode' => $request->string('pdf') === '1',
         ], null);
     }
 
@@ -291,6 +312,34 @@ final class QuotationController
         $this->json(['ok' => true, 'id' => $id, 'name' => $input['contact_name']]);
     }
 
+    /** Saved lines in the shape the form expects (Mode 2 shows the free-text quantity). */
+    private function formItems(array $quotation): array
+    {
+        $isMode2 = (int) $quotation['quote_mode'] === 2;
+        $items = [];
+        foreach ($quotation['items'] as $row) {
+            if ($isMode2) {
+                $items[] = [
+                    'description' => $row['description'],
+                    'quantity' => (string) ($row['quantity_text'] ?? ''),
+                    'unit_price' => $row['unit_price'] === null ? '' : number_format((float) $row['unit_price'], 2, '.', ''),
+                ];
+                continue;
+            }
+            // Quantity and price are optional on a quotation, so they may be empty.
+            $items[] = [
+                'description' => $row['description'],
+                'quantity' => $row['quantity'] === null ? '' : fmt_qty($row['quantity']),
+                'unit_price' => $row['unit_price'] === null ? '' : number_format((float) $row['unit_price'], 2, '.', ''),
+                'vat_rate' => (string) (int) $row['vat_rate'],
+            ];
+        }
+        $emptyLine = $isMode2
+            ? ['description' => '', 'quantity' => '', 'unit_price' => '']
+            : ['description' => '', 'quantity' => '1', 'unit_price' => '', 'vat_rate' => '15'];
+        return $items ?: [$emptyLine];
+    }
+
     private function renderForm(array $user, array $org, array $data): void
     {
         // Mode 2 has its own form (free-text quantity, optional price, VAT switch).
@@ -302,6 +351,7 @@ final class QuotationController
             'displayName' => OrganizationService::displayName($org),
             'quotation' => $data['quotation'],
             'isEdit' => $data['isEdit'],
+            'copyOf' => $data['copyOf'] ?? null,
             'mode' => $mode,
             'customerOptions' => $data['customerOptions'],
             'salesmanOptions' => $data['salesmanOptions'],

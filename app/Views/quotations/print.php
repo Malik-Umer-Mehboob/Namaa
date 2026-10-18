@@ -20,7 +20,9 @@ $hasProjectRow = ($q['project_name'] ?? '') !== '' || ($q['salesman_name'] ?? ''
 // Mode 2: free-text quantity, optional prices, optional VAT.
 $isMode2 = (int) ($q['quote_mode'] ?? 1) === 2;
 // Live preview (unsaved form) hides the toolbar.
-$isPreview = !empty($preview);
+// PDF download mode is drawn like the preview (no toolbar) and saves itself as a file.
+$isPdf = !empty($pdfMode);
+$isPreview = !empty($preview) || $isPdf;
 // The stamp is printed when the organization has one and it is switched on for this quotation.
 $showStamp = !empty($org['stamp_path']) && (int) ($q['show_stamp'] ?? 1) === 1;
 $notesHtml = \App\Core\RichText::render($q['notes'] ?? null);
@@ -216,6 +218,36 @@ $mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
 
 <script>
     document.querySelector('[data-print]')?.addEventListener('click', function () { window.print(); });
+    <?php if (!empty($autoPrint) && !$isPreview): ?>
+    // Opened from "Print / Download" in the list: show the print window once fonts and images are ready.
+    window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 300); });
+    <?php endif; ?>
 </script>
+<?php if ($isPdf): ?>
+<script src="<?= e(asset('vendor/html2pdf.bundle.min.js')) ?>"></script>
+<script>
+    // Builds the PDF from this page and downloads it, then tells the list page it is done.
+    (function () {
+        var fileName = <?= json_encode((string) $q['quote_number'] . '.pdf') ?>;
+        function done(ok) {
+            try { window.parent.postMessage({ type: 'pdf-done', ok: ok, file: fileName }, window.location.origin); } catch (e) {}
+        }
+        function run() {
+            var sheet = document.querySelector('.sheet');
+            html2pdf().set({
+                margin: 0,
+                filename: fileName,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+                jsPDF: { unit: 'pt', format: 'a4', orientation: 'portrait' },
+                pagebreak: { mode: ['css', 'legacy'] }
+            }).from(sheet).save().then(function () { done(true); }, function () { done(false); });
+        }
+        window.addEventListener('load', function () {
+            (document.fonts ? document.fonts.ready : Promise.resolve()).then(run, run);
+        });
+    })();
+</script>
+<?php endif; ?>
 </body>
 </html>

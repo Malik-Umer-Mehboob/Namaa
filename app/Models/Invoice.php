@@ -53,6 +53,7 @@ final class Invoice
     /** @return array{rows:array<int,array>,total:int} */
     public static function paginate(int $organizationId, string $search, int $salesmanId, int $page): array
     {
+        // Newest first by creation, so a new invoice or a copy is always at the top.
         $where = 'i.organization_id = ? AND i.deleted_at IS NULL';
         $params = [$organizationId];
 
@@ -78,7 +79,7 @@ final class Invoice
             "SELECT i.*, s.name AS salesman_name, s.code AS salesman_code
              $from
              WHERE $where
-             ORDER BY i.invoice_date DESC, i.id DESC
+             ORDER BY i.id DESC
              LIMIT " . self::PER_PAGE . " OFFSET $offset"
         );
         $stmt->execute($params);
@@ -132,7 +133,7 @@ final class Invoice
         Database::transaction(static function (\PDO $pdo) use ($organizationId, $id, $header, $items, $customerData): void {
             $stmt = $pdo->prepare(
                 'UPDATE invoices SET customer_id = ?, customer_name = ?, customer_country_code = ?, salesman_id = ?,
-                    invoice_date = ?, project_name = ?, notes = ?,
+                    invoice_date = ?, expiry_date = ?, date_pending = 0, project_name = ?, notes = ?,
                     customer_vat_number = ?, customer_building_number = ?, customer_street_address = ?,
                     customer_district = ?, customer_city = ?, customer_postal_code = ?, customer_additional_number = ?,
                     subtotal = ?, discount_amount = ?, vat_total = ?, total = ?, show_stamp = ?, updated_at = NOW()
@@ -144,6 +145,7 @@ final class Invoice
                 $header['customer_country_code'],
                 $header['salesman_id'],
                 $header['invoice_date'],
+                $header['expiry_date'],
                 $header['project_name'],
                 $header['notes'],
                 $header['customer_vat_number'],
@@ -177,11 +179,11 @@ final class Invoice
         $stmt = $pdo->prepare(
             'INSERT INTO invoices
                 (organization_id, invoice_number, quotation_id, quotation_number, customer_id, salesman_id, invoice_date,
-                 project_name, currency, notes, customer_name, customer_country_code, customer_vat_number,
+                 expiry_date, project_name, currency, notes, customer_name, customer_country_code, customer_vat_number,
                  customer_building_number, customer_street_address, customer_district, customer_city,
                  customer_postal_code, customer_additional_number, subtotal, discount_amount, vat_total, total,
                  show_stamp, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, \'SAR\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())'
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, \'SAR\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())'
         );
         $stmt->execute([
             $organizationId,
@@ -191,6 +193,7 @@ final class Invoice
             $header['customer_id'],
             $header['salesman_id'],
             $header['invoice_date'],
+            $header['expiry_date'],
             $header['project_name'],
             $header['notes'],
             $header['customer_name'],
@@ -211,6 +214,77 @@ final class Invoice
         $id = (int) $pdo->lastInsertId();
         self::insertItems($id, $items);
         return $id;
+    }
+
+    /**
+     * "Make a copy": saves a new invoice straight away with the next INV- number.
+     * Same customer details, lines, notes and settings; dated today with the same gap to the expiry date.
+     * The copy is not linked to any quotation, and is marked "date pending": its date blinks until picked and saved.
+     *
+     * @return array{id:int,invoice_number:string}|null
+     */
+    public static function duplicate(int $organizationId, int $id): ?array
+    {
+        return Database::transaction(static function (\PDO $pdo) use ($organizationId, $id): ?array {
+            $src = $pdo->prepare('SELECT id FROM invoices WHERE id = ? AND organization_id = ? AND deleted_at IS NULL');
+            $src->execute([$id, $organizationId]);
+            if ($src->fetchColumn() === false) {
+                return null;
+            }
+
+            $sequence = CounterService::next($organizationId, 'invoice', 1);
+            $number = self::PREFIX . str_pad((string) $sequence, 6, '0', STR_PAD_LEFT);
+            $today = date('Y-m-d');
+
+            $pdo->prepare(
+                'INSERT INTO invoices
+                    (organization_id, invoice_number, quotation_id, quotation_number, customer_id, salesman_id, invoice_date, expiry_date,
+                     date_pending, project_name, currency, notes, customer_name, customer_country_code, customer_vat_number,
+                     customer_building_number, customer_street_address, customer_district, customer_city,
+                     customer_postal_code, customer_additional_number, subtotal, discount_amount, vat_total, total,
+                     show_stamp, created_at, updated_at)
+                 SELECT organization_id, ?, NULL, NULL, customer_id, salesman_id, ?,
+                        DATE_ADD(?, INTERVAL GREATEST(COALESCE(DATEDIFF(expiry_date, invoice_date), 30), 0) DAY),
+                        1, project_name, currency, notes, customer_name, customer_country_code, customer_vat_number,
+                        customer_building_number, customer_street_address, customer_district, customer_city,
+                        customer_postal_code, customer_additional_number, subtotal, discount_amount, vat_total, total,
+                        show_stamp, NOW(), NOW()
+                 FROM invoices WHERE id = ? AND organization_id = ?'
+            )->execute([$number, $today, $today, $id, $organizationId]);
+            $newId = (int) $pdo->lastInsertId();
+
+            $pdo->prepare(
+                'INSERT INTO invoice_items
+                    (invoice_id, position, description, quantity, unit_price, vat_rate, taxable_amount, vat_amount, line_total)
+                 SELECT ?, position, description, quantity, unit_price, vat_rate, taxable_amount, vat_amount, line_total
+                 FROM invoice_items WHERE invoice_id = ? ORDER BY position, id'
+            )->execute([$newId, $id]);
+
+            return ['id' => $newId, 'invoice_number' => $number];
+        });
+    }
+
+    /**
+     * Soft delete. The number stays used, so invoice numbers never repeat.
+     * A quotation that was converted into this invoice is put back in the quotation list.
+     */
+    public static function delete(int $organizationId, int $id): bool
+    {
+        return (bool) Database::transaction(static function (\PDO $pdo) use ($organizationId, $id): bool {
+            $stmt = $pdo->prepare(
+                'UPDATE invoices SET deleted_at = NOW(), updated_at = NOW()
+                 WHERE id = ? AND organization_id = ? AND deleted_at IS NULL'
+            );
+            $stmt->execute([$id, $organizationId]);
+            if ($stmt->rowCount() === 0) {
+                return false;
+            }
+            $pdo->prepare(
+                'UPDATE quotations SET invoice_id = NULL, status = \'draft\', updated_at = NOW()
+                 WHERE invoice_id = ? AND organization_id = ?'
+            )->execute([$id, $organizationId]);
+            return true;
+        });
     }
 
     /** The VAT number and address entered on the invoice are saved to the customer too. */

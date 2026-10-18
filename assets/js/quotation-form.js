@@ -121,7 +121,8 @@
     /* ---------- Expiry date follows the date of issue ---------- */
     const issueInput = form.querySelector('[data-issue-date]');
     const expiryInput = form.querySelector('[data-expiry-date]');
-    const DEFAULT_VALID_DAYS = 30;
+    // Gap to use when there is no expiry date yet (a copy keeps the gap of its original).
+    const DEFAULT_VALID_DAYS = Number(expiryInput?.dataset.defaultGap || 30);
     const addDays = (iso, days) => {
       const d = new Date(`${iso}T00:00:00`);
       d.setDate(d.getDate() + days);
@@ -131,6 +132,12 @@
     let gapDays = null;
     const dayDiff = (a, b) => Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / 86400000);
     if (issueInput?.value && expiryInput?.value) gapDays = dayDiff(issueInput.value, expiryInput.value);
+
+    // A copy's date of issue blinks until a date is picked.
+    const pendingField = form.querySelector('[data-date-field]');
+    const syncPending = () => pendingField?.classList.toggle('is-empty', !issueInput?.value);
+    issueInput?.addEventListener('input', syncPending);
+    issueInput?.addEventListener('change', syncPending);
 
     issueInput?.addEventListener('change', () => {
       if (!issueInput.value || !expiryInput) return;
