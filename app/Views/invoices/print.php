@@ -16,6 +16,11 @@ $addressEn = implode(', ', array_filter(
 ));
 $addressAr = trim((string) ($org['address_ar'] ?? ''));
 $hasVat = (int) $org['vat_registered'] === 1 && !empty($org['vat_number']);
+// Live preview (unsaved form) hides the toolbar.
+$isPreview = !empty($preview);
+// The invoice stamp is printed when the organization has one and it is switched on for this invoice.
+$showStamp = !empty($org['invoice_stamp_path']) && (int) ($inv['show_stamp'] ?? 1) === 1;
+$notesHtml = \App\Core\RichText::render($inv['notes'] ?? null);
 
 // Customer address as saved on the invoice.
 $customerCountry = $countries[$inv['customer_country_code']] ?? (string) $inv['customer_country_code'];
@@ -41,15 +46,27 @@ $customerAddress = implode(', ', array_filter(
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= e(asset('css/quote-print.css')) ?>">
+    <style>
+        /* Notes from the text editor */
+        .notes-text p, .notes-text div { margin: 0; }
+        .notes-text ul, .notes-text ol { margin: 4px 0; padding-left: 20px; }
+        <?php if ($isPreview): ?>
+        /* Live preview next to the form: no toolbar, plain white page. */
+        body { background: #fff; }
+        .sheet { margin: 0 auto; box-shadow: none; }
+        <?php endif; ?>
+    </style>
 </head>
 <body>
 
+<?php if (!$isPreview): ?>
 <div class="toolbar no-print">
     <a class="tb-btn" href="<?= e(url('/invoices')) ?>">← Back to invoices</a>
     <a class="tb-btn" href="<?= e(url('/invoices/edit?id=' . (int) $inv['id'])) ?>">Edit</a>
     <button class="tb-btn primary" type="button" data-print>Print / Download PDF</button>
     <span class="tb-hint">To save a PDF, choose “Save as PDF” as the destination in the print window.</span>
 </div>
+<?php endif; ?>
 
 <main class="sheet">
     <header class="doc-head">
@@ -106,7 +123,7 @@ $customerAddress = implode(', ', array_filter(
             <td dir="auto"><?= ($inv['project_name'] ?? '') !== '' ? e($inv['project_name']) : '—' ?></td>
             <th class="ar" dir="rtl">المشروع</th>
             <th>Salesman</th>
-            <td dir="auto"><?= e($inv['salesman_name']) ?> (<?= e($inv['salesman_code']) ?>)</td>
+            <td dir="auto"><?= !empty($inv['salesman_name']) ? e($inv['salesman_name']) . ' (' . e($inv['salesman_code']) . ')' : '—' ?></td>
             <th class="ar" dir="rtl">المندوب</th>
         </tr>
         <?php if (!empty($inv['quotation_number'])): ?>
@@ -135,8 +152,8 @@ $customerAddress = implode(', ', array_filter(
             <tr>
                 <td class="c-n"><?= $n + 1 ?></td>
                 <td class="c-d" dir="auto"><?= nl2br(e($item['description'])) ?></td>
-                <td class="num"><?= e(fmt_qty($item['quantity'])) ?></td>
-                <td class="num"><?= e(fmt_money($item['unit_price'])) ?></td>
+                <td class="num"><?= $item['quantity'] !== null ? e(fmt_qty($item['quantity'])) : '' ?></td>
+                <td class="num"><?= $item['unit_price'] !== null ? e(fmt_money($item['unit_price'])) : '' ?></td>
                 <td class="num"><?= e(fmt_money($item['taxable_amount'])) ?></td>
                 <td class="num"><?= e(fmt_money($item['vat_amount'])) ?><br><span class="rate"><?= e(fmt_qty($item['vat_rate'])) ?>%</span></td>
                 <td class="num"><?= e(fmt_money($item['line_total'])) ?></td>
@@ -154,15 +171,15 @@ $customerAddress = implode(', ', array_filter(
         <tr class="grand"><th>Total <span class="ar">المجموع شامل القيمة المضافة</span></th><td class="cur">SAR</td><td class="num"><?= e(fmt_money($inv['total'])) ?></td></tr>
     </table>
 
-    <?php if (!empty($inv['notes']) || !empty($org['invoice_stamp_path'])): ?>
+    <?php if ($notesHtml !== '' || $showStamp): ?>
     <section class="notes-row">
         <div class="notes">
-            <?php if (!empty($inv['notes'])): ?>
+            <?php if ($notesHtml !== ''): ?>
                 <div class="notes-title">Notes <span class="ar">ملاحظات</span></div>
-                <div class="notes-text" dir="auto"><?= nl2br(e($inv['notes'])) ?></div>
+                <div class="notes-text" dir="auto"><?= $notesHtml ?></div>
             <?php endif; ?>
         </div>
-        <?php if (!empty($org['invoice_stamp_path'])): ?>
+        <?php if ($showStamp): ?>
             <div class="stamp"><img src="<?= e(url('/media/invoice-stamp')) ?>" alt="Invoice stamp"></div>
         <?php endif; ?>
     </section>

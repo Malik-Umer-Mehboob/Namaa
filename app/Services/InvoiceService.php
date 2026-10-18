@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\RichText;
 use App\Core\Validator;
 use App\Models\Salesman;
 
@@ -67,9 +68,10 @@ final class InvoiceService
             $errors['project_name'] = 'Project name must be at most 191 characters.';
         }
 
-        $notes = str_replace("\r\n", "\n", trim((string) ($input['notes'] ?? '')));
-        if (mb_strlen($notes) > 5000) {
-            $errors['notes'] = 'Notes must be at most 5000 characters.';
+        // Notes come from the text editor (bold, colour, lists); only safe formatting is kept.
+        $notes = RichText::sanitize((string) ($input['notes'] ?? ''));
+        if (RichText::textLength($notes) > 5000 || strlen($notes) > RichText::MAX_LENGTH) {
+            $errors['notes'] = 'Notes are too long (at most 5000 characters).';
         }
 
         // Customer VAT number and address: all required on an invoice, except the additional number.
@@ -115,6 +117,8 @@ final class InvoiceService
                 'invoice_date' => $date,
                 'project_name' => $project !== '' ? $project : null,
                 'notes' => $notes !== '' ? $notes : null,
+                // The organization stamp can be switched off per document.
+                'show_stamp' => (string) ($input['show_stamp'] ?? '1') === '1' ? 1 : 0,
                 'customer_name' => (string) ($customer['contact_name'] ?? ''),
                 'customer_country_code' => (string) ($customer['country_code'] ?? 'SA'),
                 'customer_vat_number' => $customerData['vat_number'],
@@ -165,6 +169,43 @@ final class InvoiceService
         }
 
         return $v->errors();
+    }
+
+    /**
+     * Lines for the live preview: shown as typed, without the save rules.
+     * A missing quantity counts as 1 for the amount, a missing price as 0.
+     */
+    public static function previewItems(mixed $rawItems): array
+    {
+        $items = [];
+        foreach (is_array($rawItems) ? $rawItems : [] as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $description = trim((string) ($row['description'] ?? ''));
+            $quantity = trim((string) ($row['quantity'] ?? ''));
+            $price = trim((string) ($row['unit_price'] ?? ''));
+            $rate = trim((string) ($row['vat_rate'] ?? ''));
+            if ($description === '' && $quantity === '' && $price === '') {
+                continue;
+            }
+            $qtyOk = preg_match('/^\d{1,9}(\.\d{1,3})?$/', $quantity) === 1;
+            $priceOk = preg_match('/^\d{1,10}(\.\d{1,2})?$/', $price) === 1;
+            $vatRate = array_key_exists($rate, self::VAT_RATES) ? (float) $rate : 0.0;
+
+            $taxable = round(($qtyOk ? (float) $quantity : 1.0) * ($priceOk ? (float) $price : 0.0), 2);
+            $vat = round($taxable * $vatRate / 100, 2);
+            $items[] = [
+                'description' => mb_substr($description, 0, 1000),
+                'quantity' => $qtyOk ? $quantity : null,
+                'unit_price' => $priceOk ? number_format((float) $price, 2, '.', '') : null,
+                'vat_rate' => number_format($vatRate, 2, '.', ''),
+                'taxable_amount' => number_format($taxable, 2, '.', ''),
+                'vat_amount' => number_format($vat, 2, '.', ''),
+                'line_total' => number_format(round($taxable + $vat, 2), 2, '.', ''),
+            ];
+        }
+        return $items;
     }
 
     /** Every line needs description, quantity, price and VAT. A fully empty line is skipped. */

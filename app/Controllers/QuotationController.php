@@ -196,6 +196,51 @@ final class QuotationController
         redirect($this->listPath($this->mode($request)));
     }
 
+    /**
+     * Live preview: renders the printable quotation from the unsaved form, shown next to the form while typing.
+     * Nothing is saved and no errors are shown here; invalid lines are simply left out.
+     */
+    public function preview(Request $request): void
+    {
+        Auth::requireUser();
+        $org = Auth::requireCompleteSetup();
+
+        $id = (int) $request->string('id');
+        $existing = $id > 0 ? Quotation::find((int) $org['id'], $id) : null;
+        $mode = $existing ? (int) $existing['quote_mode'] : $this->mode($request);
+
+        $input = $this->input($request);
+        $result = QuotationService::validate(
+            $input,
+            (int) $org['id'],
+            $existing ? (int) $existing['customer_id'] : null,
+            $existing ? (int) ($existing['salesman_id'] ?? 0) : null,
+            $mode
+        );
+        $header = $result['header'];
+        $customer = $header['customer_id'] > 0 ? Customer::find((int) $org['id'], (int) $header['customer_id']) : null;
+        $salesman = $header['salesman_id'] ? Salesman::find((int) $org['id'], (int) $header['salesman_id']) : null;
+
+        $quotation = $header + [
+            'id' => $existing['id'] ?? 0,
+            'quote_number' => $existing['quote_number'] ?? Quotation::nextNumberPreview((int) $org['id'], $mode),
+            'customer_name' => $customer['contact_name'] ?? ($existing['customer_name'] ?? '—'),
+            'salesman_name' => $salesman['name'] ?? null,
+            'salesman_code' => $salesman['code'] ?? null,
+            'items' => $result['items'],
+        ];
+        // Discount or VAT errors (e.g. discount above subtotal) are shown on save; the preview still renders.
+        View::render('quotations/print', [
+            'title' => 'Preview',
+            'organization' => $org,
+            'quotation' => $quotation,
+            'countryAr' => QuotationService::COUNTRY_AR,
+            'countries' => CustomerService::COUNTRIES,
+            'preview' => true,
+            'toasts' => [],
+        ], null);
+    }
+
     /** Printable quotation (use the browser's Print / Save as PDF). */
     public function show(Request $request): void
     {
@@ -279,6 +324,7 @@ final class QuotationController
             'expiry_date' => $request->string('expiry_date'),
             'project_name' => $request->string('project_name'),
             'notes' => $request->string('notes'),
+            'show_stamp' => $request->string('show_stamp', '1'),
             'discount_enabled' => $request->string('discount_enabled', '0'),
             'discount_amount' => $request->string('discount_amount'),
             'vat_enabled' => $request->string('vat_enabled', '0'),

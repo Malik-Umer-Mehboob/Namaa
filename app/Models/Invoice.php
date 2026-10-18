@@ -135,7 +135,7 @@ final class Invoice
                     invoice_date = ?, project_name = ?, notes = ?,
                     customer_vat_number = ?, customer_building_number = ?, customer_street_address = ?,
                     customer_district = ?, customer_city = ?, customer_postal_code = ?, customer_additional_number = ?,
-                    subtotal = ?, discount_amount = ?, vat_total = ?, total = ?, updated_at = NOW()
+                    subtotal = ?, discount_amount = ?, vat_total = ?, total = ?, show_stamp = ?, updated_at = NOW()
                  WHERE id = ? AND organization_id = ? AND deleted_at IS NULL'
             );
             $stmt->execute([
@@ -157,6 +157,7 @@ final class Invoice
                 $header['discount_amount'],
                 $header['vat_total'],
                 $header['total'],
+                $header['show_stamp'],
                 $id,
                 $organizationId,
             ]);
@@ -179,8 +180,8 @@ final class Invoice
                  project_name, currency, notes, customer_name, customer_country_code, customer_vat_number,
                  customer_building_number, customer_street_address, customer_district, customer_city,
                  customer_postal_code, customer_additional_number, subtotal, discount_amount, vat_total, total,
-                 created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, \'SAR\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())'
+                 show_stamp, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, \'SAR\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())'
         );
         $stmt->execute([
             $organizationId,
@@ -205,6 +206,7 @@ final class Invoice
             $header['discount_amount'],
             $header['vat_total'],
             $header['total'],
+            $header['show_stamp'],
         ]);
         $id = (int) $pdo->lastInsertId();
         self::insertItems($id, $items);

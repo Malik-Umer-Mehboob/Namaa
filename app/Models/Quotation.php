@@ -79,6 +79,15 @@ final class Quotation
         return ['rows' => $stmt->fetchAll(), 'total' => $total];
     }
 
+    /** The number the next saved quotation of this mode will most likely get (display only). */
+    public static function nextNumberPreview(int $organizationId, int $mode): string
+    {
+        $stmt = Database::pdo()->prepare('SELECT value FROM organization_counters WHERE organization_id = ? AND counter_key = ?');
+        $stmt->execute([$organizationId, $mode === 2 ? 'quotation_mode2' : 'quotation']);
+        $next = (int) $stmt->fetchColumn() + 1;
+        return ($mode === 2 ? self::MODE2_PREFIX : 'QUO-') . str_pad((string) $next, 6, '0', STR_PAD_LEFT);
+    }
+
     /** Creates the quotation and gives it the next unique number of its mode (QUO-000001 or QUO2-000001). */
     public static function create(int $organizationId, array $header, array $items): int
     {
@@ -92,8 +101,8 @@ final class Quotation
             $stmt = $pdo->prepare(
                 'INSERT INTO quotations
                     (organization_id, quote_number, quote_mode, customer_id, salesman_id, quote_date, expiry_date, project_name,
-                     currency, status, notes, vat_enabled, subtotal, discount_amount, vat_total, total, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, \'SAR\', \'draft\', ?, ?, ?, ?, ?, ?, NOW(), NOW())'
+                     currency, status, notes, vat_enabled, show_stamp, subtotal, discount_amount, vat_total, total, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, \'SAR\', \'draft\', ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())'
             );
             $stmt->execute([
                 $organizationId,
@@ -106,6 +115,7 @@ final class Quotation
                 $header['project_name'],
                 $header['notes'],
                 $header['vat_enabled'],
+                $header['show_stamp'],
                 $header['subtotal'],
                 $header['discount_amount'],
                 $header['vat_total'],
@@ -123,7 +133,7 @@ final class Quotation
             // A converted quotation belongs to its invoice now and is not changed any more.
             $stmt = $pdo->prepare(
                 'UPDATE quotations SET customer_id = ?, salesman_id = ?, quote_date = ?, expiry_date = ?, project_name = ?,
-                    notes = ?, vat_enabled = ?, subtotal = ?, discount_amount = ?, vat_total = ?, total = ?, updated_at = NOW()
+                    notes = ?, vat_enabled = ?, show_stamp = ?, subtotal = ?, discount_amount = ?, vat_total = ?, total = ?, updated_at = NOW()
                  WHERE id = ? AND organization_id = ? AND invoice_id IS NULL AND deleted_at IS NULL'
             );
             $stmt->execute([
@@ -134,6 +144,7 @@ final class Quotation
                 $header['project_name'],
                 $header['notes'],
                 $header['vat_enabled'],
+                $header['show_stamp'],
                 $header['subtotal'],
                 $header['discount_amount'],
                 $header['vat_total'],

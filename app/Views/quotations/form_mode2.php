@@ -53,6 +53,9 @@ $renderRow = static function (string $i, array $row): void {
 };
 ?>
 <link rel="stylesheet" href="<?= e(asset('css/quotations.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset('css/doc-editor.css')) ?>">
+<script src="<?= e(asset('js/rich-text.js')) ?>" defer></script>
+<script src="<?= e(asset('js/live-preview.js')) ?>" defer></script>
 <div class="page-head">
     <div>
         <h1><?= $isEdit ? 'Edit quotation ' . e($quotation['quote_number']) : 'Create quotation' ?> <span class="mode-badge">Mode 2</span></h1>
@@ -60,7 +63,9 @@ $renderRow = static function (string $i, array $row): void {
     </div>
 </div>
 
-<form method="post" id="quotation-form" action="<?= e(url($isEdit ? '/quotations/update' : '/quotations')) ?>" data-mode="2" data-busy novalidate>
+<div class="doc-split" data-doc-split>
+<div class="doc-split-main">
+<form method="post" id="quotation-form" data-preview-url="<?= e(url('/quotations/preview')) ?>" action="<?= e(url($isEdit ? '/quotations/update' : '/quotations')) ?>" data-mode="2" data-busy novalidate>
     <?= csrf_field() ?>
     <input type="hidden" name="mode" value="2">
     <?php if ($isEdit): ?>
@@ -207,20 +212,23 @@ $renderRow = static function (string $i, array $row): void {
         </div>
     </section>
 
-    <section class="card">
-        <h2>Notes</h2>
-        <div class="field">
-            <label for="notes" class="sr-only">Notes</label>
-            <textarea id="notes" name="notes" rows="6" maxlength="5000" dir="auto" placeholder="Terms and conditions, payment terms, contact details…" aria-invalid="<?= error('notes') ? 'true' : 'false' ?>"><?= e($val('notes')) ?></textarea>
-            <?php if (error('notes')): ?><p class="error"><?= e(error('notes')) ?></p><?php endif; ?>
-        </div>
-    </section>
+    <?php
+    $notesValue = (string) old('notes', $quotation['notes'] ?? '');
+    $hasStamp = !empty($organization['stamp_path']);
+    $stampOn = (string) old('show_stamp', (int) ($quotation['show_stamp'] ?? 1) === 1 ? '1' : '0') === '1';
+    $stampLabel = 'Quotation stamp';
+    $notesPlaceholder = 'Terms and conditions, payment terms, contact details…';
+    include VIEW_PATH . '/partials/notes_stamp.php';
+    ?>
 
     <div class="actions-bar">
         <button class="btn btn-primary" type="submit"><?= $isEdit ? 'Save changes' : 'Save quotation' ?></button>
         <a class="btn btn-secondary" href="<?= e(url('/quotations?mode=2')) ?>">Cancel</a>
     </div>
 </form>
+</div>
+<?php include VIEW_PATH . '/partials/live_preview.php'; ?>
+</div>
 
 <template id="line-template">
     <?php $renderRow('__I__', ['description' => '', 'quantity' => '', 'unit_price' => '']); ?>

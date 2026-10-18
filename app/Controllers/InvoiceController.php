@@ -249,6 +249,66 @@ final class InvoiceController
         redirect('/invoices/view?id=' . $id);
     }
 
+    /**
+     * Live preview: renders the printable invoice from the unsaved form, shown next to the form while typing.
+     * Nothing is saved; missing values simply show as empty.
+     */
+    public function preview(Request $request): void
+    {
+        Auth::requireUser();
+        $org = Auth::requireCompleteSetup();
+
+        $id = (int) $request->string('id');
+        $existing = $id > 0 ? Invoice::find((int) $org['id'], $id) : null;
+        $quotationId = (int) $request->string('quotation_id');
+        $quotation = !$existing && $quotationId > 0 ? Quotation::find((int) $org['id'], $quotationId) : null;
+
+        $input = $this->input($request);
+        $customer = Customer::find((int) $org['id'], (int) $input['customer_id']);
+        if (!$customer && $existing && (int) $input['customer_id'] === (int) $existing['customer_id']) {
+            $customer = ['id' => (int) $existing['customer_id'], 'contact_name' => $existing['customer_name'], 'country_code' => $existing['customer_country_code']];
+        }
+
+        $result = InvoiceService::validate($input, (int) $org['id'], $customer, null, null);
+        $header = $result['header'];
+
+        // Lines are shown as typed, even when something required is still missing.
+        $items = InvoiceService::previewItems($input['items']);
+        $subtotal = round(array_sum(array_map(static fn (array $i): float => (float) $i['taxable_amount'], $items)), 2);
+        $vatTotal = round(array_sum(array_map(static fn (array $i): float => (float) $i['vat_amount'], $items)), 2);
+        $discount = min((float) $header['discount_amount'], $subtotal);
+        if ($discount > 0 && $subtotal > 0) {
+            $vatTotal = round($vatTotal * ($subtotal - $discount) / $subtotal, 2);
+        }
+
+        $salesman = $header['salesman_id'] > 0 ? Salesman::find((int) $org['id'], (int) $header['salesman_id']) : null;
+        $invoice = array_merge($header, [
+            'id' => $existing['id'] ?? 0,
+            'invoice_number' => $existing['invoice_number'] ?? Invoice::nextNumberPreview((int) $org['id']),
+            'invoice_date' => $header['invoice_date'] !== '' ? $header['invoice_date'] : '—',
+            'quotation_number' => $existing['quotation_number'] ?? ($quotation['quote_number'] ?? null),
+            'customer_name' => $customer['contact_name'] ?? '—',
+            'customer_country_code' => $customer['country_code'] ?? 'SA',
+            'salesman_name' => $salesman['name'] ?? null,
+            'salesman_code' => $salesman['code'] ?? null,
+            'subtotal' => number_format($subtotal, 2, '.', ''),
+            'discount_amount' => number_format($discount, 2, '.', ''),
+            'vat_total' => number_format($vatTotal, 2, '.', ''),
+            'total' => number_format(round($subtotal - $discount + $vatTotal, 2), 2, '.', ''),
+            'items' => $items,
+        ]);
+
+        View::render('invoices/print', [
+            'title' => 'Preview',
+            'organization' => $org,
+            'invoice' => $invoice,
+            'countryAr' => QuotationService::COUNTRY_AR,
+            'countries' => CustomerService::COUNTRIES,
+            'preview' => true,
+            'toasts' => [],
+        ], null);
+    }
+
     /** Printable tax invoice (use the browser's Print / Save as PDF). */
     public function show(Request $request): void
     {
@@ -354,6 +414,7 @@ final class InvoiceController
             'invoice_date' => $request->string('invoice_date'),
             'project_name' => $request->string('project_name'),
             'notes' => $request->string('notes'),
+            'show_stamp' => $request->string('show_stamp', '1'),
             'discount_enabled' => $request->string('discount_enabled', '0'),
             'discount_amount' => $request->string('discount_amount'),
             'items' => is_array($items) ? $items : [],

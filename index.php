@@ -54,6 +54,8 @@ $router->post('/quotations/update', [QuotationController::class, 'update']);
 $router->post('/quotations/delete', [QuotationController::class, 'delete']);
 $router->get('/quotations/view', [QuotationController::class, 'show']);
 $router->post('/quotations/quick-customer', [QuotationController::class, 'quickCustomer']);
+$router->post('/quotations/preview', [QuotationController::class, 'preview']);
+$router->post('/invoices/preview', [InvoiceController::class, 'preview']);
 $router->get('/invoices', [InvoiceController::class, 'index']);
 $router->get('/invoices/create', [InvoiceController::class, 'create']);
 $router->get('/invoices/convert', [InvoiceController::class, 'convert']);

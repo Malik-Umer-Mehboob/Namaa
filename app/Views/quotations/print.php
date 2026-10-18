@@ -19,6 +19,11 @@ $hasVat = (int) $org['vat_registered'] === 1 && !empty($org['vat_number']);
 $hasProjectRow = ($q['project_name'] ?? '') !== '' || ($q['salesman_name'] ?? '') !== '';
 // Mode 2: free-text quantity, optional prices, optional VAT.
 $isMode2 = (int) ($q['quote_mode'] ?? 1) === 2;
+// Live preview (unsaved form) hides the toolbar.
+$isPreview = !empty($preview);
+// The stamp is printed when the organization has one and it is switched on for this quotation.
+$showStamp = !empty($org['stamp_path']) && (int) ($q['show_stamp'] ?? 1) === 1;
+$notesHtml = \App\Core\RichText::render($q['notes'] ?? null);
 $showVat = !$isMode2 || (int) ($q['vat_enabled'] ?? 1) === 1;
 $mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
 ?><!DOCTYPE html>
@@ -32,6 +37,16 @@ $mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= e(asset('css/quote-print.css')) ?>">
     <style>
+        /* Notes from the text editor */
+        .notes-text p, .notes-text div { margin: 0; }
+        .notes-text ul, .notes-text ol { margin: 4px 0; padding-left: 20px; }
+        <?php if ($isPreview): ?>
+        /* Live preview next to the form: no toolbar, plain white page. */
+        body { background: #fff; }
+        .sheet { margin: 0 auto; box-shadow: none; }
+        <?php endif; ?>
+    </style>
+    <style>
         /* Mode 2 items: free-text quantity, amount may be empty. */
         .items-mode2 .c-d { width: 52%; }
         .items-mode2 .c-q { width: 22%; }
@@ -39,6 +54,7 @@ $mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
 </head>
 <body>
 
+<?php if (!$isPreview): ?>
 <div class="toolbar no-print">
     <a class="tb-btn" href="<?= e(url($isMode2 ? '/quotations?mode=2' : '/quotations')) ?>">← Back to quotations</a>
     <a class="tb-btn" href="<?= e(url('/quotations/edit?id=' . (int) $q['id'])) ?>">Edit</a>
@@ -48,6 +64,7 @@ $mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
     <button class="tb-btn primary" type="button" data-print>Print / Download PDF</button>
     <span class="tb-hint">To save a PDF, choose “Save as PDF” as the destination in the print window.</span>
 </div>
+<?php endif; ?>
 
 <main class="sheet">
     <header class="doc-head">
@@ -175,15 +192,15 @@ $mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
         <?php endif; ?>
     </table>
 
-    <?php if (!empty($q['notes']) || !empty($org['stamp_path'])): ?>
+    <?php if ($notesHtml !== '' || $showStamp): ?>
     <section class="notes-row">
         <div class="notes">
-            <?php if (!empty($q['notes'])): ?>
+            <?php if ($notesHtml !== ''): ?>
                 <div class="notes-title">Notes <span class="ar">ملاحظات</span></div>
-                <div class="notes-text" dir="auto"><?= nl2br(e($q['notes'])) ?></div>
+                <div class="notes-text" dir="auto"><?= $notesHtml ?></div>
             <?php endif; ?>
         </div>
-        <?php if (!empty($org['stamp_path'])): ?>
+        <?php if ($showStamp): ?>
             <div class="stamp"><img src="<?= e(url('/media/stamp')) ?>" alt="Company stamp"></div>
         <?php endif; ?>
     </section>

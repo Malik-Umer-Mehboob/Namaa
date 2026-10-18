@@ -15,6 +15,7 @@ $query = static function (array $extra) use ($search, $type): string {
     return url('/customers') . ($params ? '?' . http_build_query($params) : '');
 };
 ?>
+<link rel="stylesheet" href="<?= e(asset('css/quotations-list.css')) ?>">
 <div class="page-head page-head-row">
     <div>
         <h1>Customers</h1>
@@ -67,11 +68,11 @@ $query = static function (array $extra) use ($search, $type): string {
                         <td><?= $c['city'] ? e($c['city']) : '<span class="muted">—</span>' ?></td>
                         <td><span class="badge <?= $c['vat_treatment'] === 'vat_registered' ? 'badge-green' : 'badge-gray' ?>"><?= $c['vat_treatment'] === 'vat_registered' ? 'VAT registered' : 'Not VAT registered' ?></span></td>
                         <td class="col-actions">
-                            <a class="btn btn-secondary btn-sm" href="<?= e(url('/customers/edit?id=' . (int) $c['id'])) ?>">Edit</a>
+                            <a class="icon-action" href="<?= e(url('/customers/edit?id=' . (int) $c['id'])) ?>" title="Edit" aria-label="Edit <?= e($c['contact_name']) ?>"><?= \App\Core\Icon::svg('edit') ?></a>
                             <form method="post" action="<?= e(url('/customers/delete')) ?>" class="inline-form" onsubmit="return confirm('Delete this customer? This cannot be undone.');">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
-                                <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                                <button class="icon-action icon-danger" type="submit" title="Delete" aria-label="Delete <?= e($c['contact_name']) ?>"><?= \App\Core\Icon::svg('delete') ?></button>
                             </form>
                         </td>
                     </tr>

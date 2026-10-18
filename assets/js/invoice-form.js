@@ -166,6 +166,8 @@
           input.setAttribute('aria-invalid', 'false');
           input.closest('.field')?.querySelector('.error')?.remove();
         });
+        // Tell the live preview that the customer details changed.
+        form.dispatchEvent(new Event('input', { bubbles: true }));
         customerFields?.classList.remove('is-filled');
         void customerFields?.offsetWidth;
         customerFields?.classList.add('is-filled');

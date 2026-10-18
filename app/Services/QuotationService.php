@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\RichText;
 use App\Models\Customer;
 use App\Models\Salesman;
 
@@ -78,9 +79,10 @@ final class QuotationService
             $errors['project_name'] = 'Project name must be at most 191 characters.';
         }
 
-        $notes = str_replace("\r\n", "\n", trim((string) ($input['notes'] ?? '')));
-        if (mb_strlen($notes) > 5000) {
-            $errors['notes'] = 'Notes must be at most 5000 characters.';
+        // Notes come from the text editor (bold, colour, lists); only safe formatting is kept.
+        $notes = RichText::sanitize((string) ($input['notes'] ?? ''));
+        if (RichText::textLength($notes) > 5000 || strlen($notes) > RichText::MAX_LENGTH) {
+            $errors['notes'] = 'Notes are too long (at most 5000 characters).';
         }
 
         $items = [];
@@ -190,6 +192,8 @@ final class QuotationService
                 'expiry_date' => $expiry !== '' ? $expiry : null,
                 'project_name' => $project !== '' ? $project : null,
                 'notes' => $notes !== '' ? $notes : null,
+                // The organization stamp can be switched off per document.
+                'show_stamp' => (string) ($input['show_stamp'] ?? '1') === '1' ? 1 : 0,
                 'quote_mode' => $mode,
                 'vat_enabled' => $vatOn ? 1 : 0,
                 'subtotal' => number_format($subtotal, 2, '.', ''),
