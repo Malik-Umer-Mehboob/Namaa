@@ -9,7 +9,7 @@ use App\Services\CounterService;
 
 final class Invoice
 {
-    public const PER_PAGE = 15;
+    public const PER_PAGE = 10;
 
     /** Number prefix of the invoice series. */
     public const PREFIX = 'INV-';

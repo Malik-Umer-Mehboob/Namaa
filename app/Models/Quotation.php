@@ -9,7 +9,7 @@ use App\Services\CounterService;
 
 final class Quotation
 {
-    public const PER_PAGE = 15;
+    public const PER_PAGE = 10;
 
     /** Number prefix of the Mode 2 series (Mode 1 uses QUO-). */
     public const MODE2_PREFIX = 'QUO2-';
