@@ -1,0 +1,125 @@
+/* ===== Quotations: mode tabs, badges, VAT + discount switches ===== */
+
+/* Mode badge next to page titles */
+.mode-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+  color: var(--blue-600);
+  background: #eef3ff;
+  border: 1px solid #d6e2fd;
+}
+
+/* Mode tabs on the list page */
+.mode-tabs {
+  display: inline-flex;
+  gap: 6px;
+  padding: 5px;
+  margin: 0 0 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.mode-tabs a {
+  display: flex;
+  flex-direction: column;
+  padding: 9px 16px;
+  border-radius: 9px;
+  color: var(--text-muted);
+  line-height: 1.25;
+  transition: background-color 180ms ease, color 180ms ease, transform 180ms ease;
+}
+.mode-tabs a strong { font-size: 0.92rem; color: inherit; }
+.mode-tabs a small { font-size: 0.74rem; opacity: 0.85; }
+.mode-tabs a:hover { background: var(--surface-muted); color: var(--text); }
+.mode-tabs a.is-active {
+  background: linear-gradient(135deg, var(--blue-500), var(--violet-500));
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.22);
+}
+
+/* Mode 2 item columns: wider quantity, no VAT column */
+.lines-mode2 { min-width: 640px; }
+.lines-mode2 .c-desc { width: 46%; }
+.lines-mode2 .c-qty { width: 22%; }
+.lines-mode2 .c-price { width: 16%; }
+.lines-mode2 .c-total { text-align: right; white-space: nowrap; }
+.lines-mode2 tbody tr { animation: line-in 200ms ease; }
+@keyframes line-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+
+/* Totals area: options on the left, totals on the right */
+.totals-wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 18px; margin-top: 18px; }
+.totals-wrap .totals-box { margin: 0 0 0 auto; flex: 0 1 340px; }
+.totals-options { display: grid; gap: 12px; flex: 0 1 320px; }
+.totals-box > div[hidden] { display: none; }
+.totals-box .discount-line dd { color: var(--success); }
+.totals-box .discount-line:not([hidden]),
+.totals-box .vat-line:not([hidden]) { animation: total-line-in 220ms ease; }
+@keyframes total-line-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* Switch card (used by Discount and the Mode 2 VAT option) */
+.discount-box {
+  flex: 0 1 320px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  transition: border-color 200ms ease, background-color 200ms ease, box-shadow 200ms ease;
+}
+.discount-box.is-on { border-color: #c7d7fb; background: #f6f9ff; box-shadow: 0 6px 18px rgba(37, 99, 235, 0.06); }
+
+.switch { position: relative; display: flex; align-items: center; gap: 12px; cursor: pointer; user-select: none; }
+.switch input[type="checkbox"] { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.switch-track {
+  position: relative; flex-shrink: 0; width: 40px; height: 22px;
+  border-radius: 999px; background: var(--border-strong);
+  transition: background-color 200ms ease, box-shadow 200ms ease;
+}
+.switch-thumb {
+  position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(11, 31, 58, 0.25);
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.switch input:checked + .switch-track { background: var(--blue-600); }
+.switch input:checked + .switch-track .switch-thumb { transform: translateX(18px); }
+.switch input:focus-visible + .switch-track { box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.18); }
+.switch-text { display: flex; flex-direction: column; line-height: 1.25; }
+.switch-text strong { color: var(--navy-800); font-size: 0.95rem; }
+.switch-text small { color: var(--text-muted); font-size: 0.78rem; }
+
+/* Discount amount field slides open */
+.discount-field {
+  display: grid; grid-template-rows: 0fr; opacity: 0;
+  transition: grid-template-rows 250ms ease, opacity 200ms ease, margin-top 250ms ease;
+}
+.discount-box.is-on .discount-field { grid-template-rows: 1fr; opacity: 1; margin-top: 12px; }
+.discount-field-inner { min-height: 0; overflow: hidden; padding: 4px; margin: -4px; }
+
+/* Line number column in the item tables (quotations and invoices) */
+.lines-table .c-sn { width: 44px; text-align: center; padding-left: 6px; padding-right: 6px; }
+.lines-table td.c-sn { padding-top: 18px; }
+.line-no {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #eef3ff;
+  color: var(--blue-600);
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-tabs a, .discount-box, .switch-track, .switch-thumb, .discount-field { transition: none; }
+  .lines-mode2 tbody tr, .totals-box .discount-line, .totals-box .vat-line { animation: none; }
+}

@@ -17,6 +17,10 @@ $addressEn = implode(', ', array_filter(
 $addressAr = trim((string) ($org['address_ar'] ?? ''));
 $hasVat = (int) $org['vat_registered'] === 1 && !empty($org['vat_number']);
 $hasProjectRow = ($q['project_name'] ?? '') !== '' || ($q['salesman_name'] ?? '') !== '';
+// Mode 2: free-text quantity, optional prices, optional VAT.
+$isMode2 = (int) ($q['quote_mode'] ?? 1) === 2;
+$showVat = !$isMode2 || (int) ($q['vat_enabled'] ?? 1) === 1;
+$mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
 ?><!DOCTYPE html>
 <html lang="en">
 <head>
@@ -27,12 +31,20 @@ $hasProjectRow = ($q['project_name'] ?? '') !== '' || ($q['salesman_name'] ?? ''
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= e(asset('css/quote-print.css')) ?>">
+    <style>
+        /* Mode 2 items: free-text quantity, amount may be empty. */
+        .items-mode2 .c-d { width: 52%; }
+        .items-mode2 .c-q { width: 22%; }
+    </style>
 </head>
 <body>
 
 <div class="toolbar no-print">
-    <a class="tb-btn" href="<?= e(url('/quotations')) ?>">← Back to quotations</a>
+    <a class="tb-btn" href="<?= e(url($isMode2 ? '/quotations?mode=2' : '/quotations')) ?>">← Back to quotations</a>
     <a class="tb-btn" href="<?= e(url('/quotations/edit?id=' . (int) $q['id'])) ?>">Edit</a>
+    <?php if (!$isMode2): ?>
+        <a class="tb-btn" href="<?= e(url('/invoices/convert?quotation_id=' . (int) $q['id'])) ?>">Convert to invoice</a>
+    <?php endif; ?>
     <button class="tb-btn primary" type="button" data-print>Print / Download PDF</button>
     <span class="tb-hint">To save a PDF, choose “Save as PDF” as the destination in the print window.</span>
 </div>
@@ -73,22 +85,54 @@ $hasProjectRow = ($q['project_name'] ?? '') !== '' || ($q['salesman_name'] ?? ''
             <th>Number</th>
             <td><?= e($q['quote_number']) ?></td>
             <th class="ar" dir="rtl">رقم</th>
-            <th>Date</th>
+            <th>Date of issue</th>
             <td><?= e($q['quote_date']) ?></td>
-            <th class="ar" dir="rtl">التاريخ</th>
+            <th class="ar" dir="rtl">تاريخ الإصدار</th>
         </tr>
+        <?php if (!empty($q['expiry_date'])): ?>
+        <tr>
+            <th></th>
+            <td></td>
+            <th class="ar" dir="rtl"></th>
+            <th>Expiry date</th>
+            <td><?= e($q['expiry_date']) ?></td>
+            <th class="ar" dir="rtl">تاريخ الانتهاء</th>
+        </tr>
+        <?php endif; ?>
         <?php if ($hasProjectRow): ?>
         <tr>
             <th>Project</th>
             <td dir="auto"><?= ($q['project_name'] ?? '') !== '' ? e($q['project_name']) : '—' ?></td>
             <th class="ar" dir="rtl">المشروع</th>
             <th>Salesman</th>
-            <td dir="auto"><?= e($q['salesman_name']) ?> (<?= e($q['salesman_code']) ?>)</td>
+            <td dir="auto"><?= !empty($q['salesman_name']) ? e($q['salesman_name']) . ' (' . e($q['salesman_code']) . ')' : '—' ?></td>
             <th class="ar" dir="rtl">المندوب</th>
         </tr>
         <?php endif; ?>
     </table>
 
+    <?php if ($isMode2): ?>
+    <table class="items items-mode2">
+        <thead>
+            <tr>
+                <th class="c-n">#</th>
+                <th class="c-d">Description<br><span class="ar">الوصف</span></th>
+                <th class="c-q">Quantity<br><span class="ar">الكمية</span></th>
+                <th class="num">Amount<br><span class="ar">المبلغ</span></th>
+            </tr>
+        </thead>
+        <tbody>
+        <?php foreach ($q['items'] as $n => $item): ?>
+            <tr>
+                <td class="c-n"><?= $n + 1 ?></td>
+                <td class="c-d" dir="auto"><?= nl2br(e($item['description'])) ?></td>
+                <td class="c-q" dir="auto"><?= e((string) ($item['quantity_text'] ?? '')) ?></td>
+                <td class="num"><?= $item['unit_price'] !== null ? e(fmt_money($item['unit_price'])) : '' ?></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+    <?php else: ?>
     <table class="items">
         <thead>
             <tr>
@@ -106,20 +150,29 @@ $hasProjectRow = ($q['project_name'] ?? '') !== '' || ($q['salesman_name'] ?? ''
             <tr>
                 <td class="c-n"><?= $n + 1 ?></td>
                 <td class="c-d" dir="auto"><?= nl2br(e($item['description'])) ?></td>
-                <td class="num"><?= e(fmt_qty($item['quantity'])) ?></td>
-                <td class="num"><?= e(fmt_money($item['unit_price'])) ?></td>
-                <td class="num"><?= e(fmt_money($item['taxable_amount'])) ?></td>
-                <td class="num"><?= e(fmt_money($item['vat_amount'])) ?><br><span class="rate"><?= e(fmt_qty($item['vat_rate'])) ?>%</span></td>
-                <td class="num"><?= e(fmt_money($item['line_total'])) ?></td>
+                <?php $hasPrice = $item['unit_price'] !== null; // quantity and price are optional on a quotation ?>
+                <td class="num"><?= $item['quantity'] !== null ? e(fmt_qty($item['quantity'])) : '' ?></td>
+                <td class="num"><?= $hasPrice ? e(fmt_money($item['unit_price'])) : '' ?></td>
+                <td class="num"><?= $hasPrice ? e(fmt_money($item['taxable_amount'])) : '' ?></td>
+                <td class="num"><?php if ($hasPrice): ?><?= e(fmt_money($item['vat_amount'])) ?><br><span class="rate"><?= e(fmt_qty($item['vat_rate'])) ?>%</span><?php endif; ?></td>
+                <td class="num"><?= $hasPrice ? e(fmt_money($item['line_total'])) : '' ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>
     </table>
+    <?php endif; ?>
 
     <table class="totals">
         <tr><th>Subtotal <span class="ar">المجموع الفرعي</span></th><td class="cur">SAR</td><td class="num"><?= e(fmt_money($q['subtotal'])) ?></td></tr>
-        <tr><th>Total VAT <span class="ar">إجمالي ضريبة القيمة المضافة</span></th><td class="cur">SAR</td><td class="num"><?= e(fmt_money($q['vat_total'])) ?></td></tr>
+        <?php if ((float) ($q['discount_amount'] ?? 0) > 0): ?>
+        <tr><th>Discount <span class="ar">الخصم</span></th><td class="cur">SAR</td><td class="num">&minus;<?= e(fmt_money($q['discount_amount'])) ?></td></tr>
+        <?php endif; ?>
+        <?php if ($showVat): ?>
+        <tr><th><?= $isMode2 ? 'VAT ' . (int) $mode2VatRate . '%' : 'Total VAT' ?> <span class="ar">إجمالي ضريبة القيمة المضافة</span></th><td class="cur">SAR</td><td class="num"><?= e(fmt_money($q['vat_total'])) ?></td></tr>
         <tr class="grand"><th>Total <span class="ar">المجموع شامل القيمة المضافة</span></th><td class="cur">SAR</td><td class="num"><?= e(fmt_money($q['total'])) ?></td></tr>
+        <?php else: ?>
+        <tr class="grand"><th>Total <span class="ar">المجموع</span></th><td class="cur">SAR</td><td class="num"><?= e(fmt_money($q['total'])) ?></td></tr>
+        <?php endif; ?>
     </table>
 
     <?php if (!empty($q['notes']) || !empty($org['stamp_path'])): ?>

@@ -15,19 +15,44 @@
       return Number.isFinite(n) ? n : 0;
     };
 
+    const discountBox = form.querySelector('[data-discount]');
+    const discountToggle = form.querySelector('[data-discount-toggle]');
+    const discountInput = document.getElementById('discount_amount');
+    const discountOut = form.querySelector('[data-discount-total]');
+    const discountLine = form.querySelector('[data-discount-line]');
+    // Mode 2 form (free-text quantity, optional price, VAT switch).
+    const isMode2 = form.dataset.mode === '2';
+    const MODE2_VAT_RATE = 15;
+    const vatToggle = form.querySelector('[data-vat-toggle]');
+    const vatBox = form.querySelector('[data-vat-box]');
+    const vatLine = form.querySelector('[data-vat-line]');
+
     /* ---------- Totals ---------- */
     function recalc() {
       let subtotal = 0;
       let vatTotal = 0;
       body.querySelectorAll('[data-line]').forEach((row) => {
-        const desc = row.querySelector('textarea').value.trim();
-        const qty = num(row.querySelector('[name$="[quantity]"]').value);
         const priceRaw = row.querySelector('[name$="[unit_price]"]').value.trim();
-        const rate = num(row.querySelector('select').value);
         const out = row.querySelector('[data-line-total]');
 
-        if (desc === '' && priceRaw === '') {
-          out.textContent = '0.00';
+        if (isMode2) {
+          // Mode 2: quantity is text, the price is the amount of the whole line and is optional.
+          if (priceRaw === '') {
+            out.textContent = '—';
+            return;
+          }
+          const amount = round2(num(priceRaw));
+          subtotal += amount;
+          out.textContent = fmt(amount);
+          return;
+        }
+
+        // Mode 1: an empty quantity counts as 1 and a line without a price has no amount.
+        const qtyRaw = row.querySelector('[name$="[quantity]"]').value.trim();
+        const qty = qtyRaw === '' ? 1 : num(qtyRaw);
+        const rate = num(row.querySelector('select').value);
+        if (priceRaw === '') {
+          out.textContent = '—';
           return;
         }
         const taxable = round2(qty * num(priceRaw));
@@ -38,15 +63,37 @@
       });
       subtotal = round2(subtotal);
       vatTotal = round2(vatTotal);
+
+      // Discount is a fixed amount taken off before VAT (same rule as the server).
+      let discount = discountToggle?.checked ? round2(num(discountInput?.value || '')) : 0;
+      discount = Math.min(Math.max(discount, 0), subtotal);
+
+      if (isMode2) {
+        // Mode 2: one optional VAT switch, charged on the amount after discount.
+        vatTotal = vatToggle?.checked ? round2(((subtotal - discount) * MODE2_VAT_RATE) / 100) : 0;
+      } else if (discount > 0 && subtotal > 0) {
+        vatTotal = round2((vatTotal * (subtotal - discount)) / subtotal);
+      }
+
       form.querySelector('[data-subtotal]').textContent = fmt(subtotal);
+      if (discountOut) discountOut.textContent = fmt(discount);
       form.querySelector('[data-vat-total]').textContent = fmt(vatTotal);
-      form.querySelector('[data-grand-total]').textContent = fmt(round2(subtotal + vatTotal));
+      form.querySelector('[data-grand-total]').textContent = fmt(round2(subtotal - discount + vatTotal));
+    }
+
+    /* ---------- Line numbers (1, 2, 3 …) while typing, not only after saving ---------- */
+    function renumber() {
+      body.querySelectorAll('[data-line]').forEach((row, i) => {
+        const no = row.querySelector('[data-line-no]');
+        if (no) no.textContent = String(i + 1);
+      });
     }
 
     /* ---------- Lines ---------- */
     function addLine(focus) {
       body.insertAdjacentHTML('beforeend', template.innerHTML.replaceAll('__I__', String(counter++)));
       if (focus) body.lastElementChild.querySelector('textarea')?.focus();
+      renumber();
       recalc();
     }
 
@@ -62,12 +109,58 @@
       if (!btn) return;
       btn.closest('[data-line]').remove();
       if (!body.querySelector('[data-line]')) addLine(false);
+      renumber();
       recalc();
     });
 
     body.addEventListener('input', recalc);
     body.addEventListener('change', recalc);
+    renumber();
     recalc();
+
+    /* ---------- Expiry date follows the date of issue ---------- */
+    const issueInput = form.querySelector('[data-issue-date]');
+    const expiryInput = form.querySelector('[data-expiry-date]');
+    const DEFAULT_VALID_DAYS = 30;
+    const addDays = (iso, days) => {
+      const d = new Date(`${iso}T00:00:00`);
+      d.setDate(d.getDate() + days);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    // Keep the same gap when the issue date moves, unless the user changed the expiry date by hand.
+    let gapDays = null;
+    const dayDiff = (a, b) => Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / 86400000);
+    if (issueInput?.value && expiryInput?.value) gapDays = dayDiff(issueInput.value, expiryInput.value);
+
+    issueInput?.addEventListener('change', () => {
+      if (!issueInput.value || !expiryInput) return;
+      const gap = gapDays !== null && gapDays >= 0 ? gapDays : DEFAULT_VALID_DAYS;
+      expiryInput.value = addDays(issueInput.value, gap);
+    });
+    expiryInput?.addEventListener('change', () => {
+      if (issueInput?.value && expiryInput.value) gapDays = dayDiff(issueInput.value, expiryInput.value);
+    });
+
+    /* ---------- Discount toggle ---------- */
+    discountToggle?.addEventListener('change', () => {
+      const on = discountToggle.checked;
+      discountBox?.classList.toggle('is-on', on);
+      if (discountLine) discountLine.hidden = !on;
+      if (discountInput) {
+        discountInput.disabled = !on;
+        // Wait for the open animation before focusing the field.
+        if (on) setTimeout(() => discountInput.focus(), 180);
+      }
+      recalc();
+    });
+    discountInput?.addEventListener('input', recalc);
+    /* ---------- VAT toggle (Mode 2 only) ---------- */
+    vatToggle?.addEventListener('change', () => {
+      const on = vatToggle.checked;
+      vatBox?.classList.toggle('is-on', on);
+      if (vatLine) vatLine.hidden = !on;
+      recalc();
+    });
 
     /* ---------- Customer search box ---------- */
     document.querySelectorAll('[data-filter-for]').forEach((box) => {

@@ -1,0 +1,287 @@
+<?php
+/** @var array $invoice */
+/** @var bool $isEdit */
+/** @var array $salesmanOptions */
+/** @var array $customerOptions */
+/** @var array|null $quotation */
+/** @var string|null $nextNumber */
+/** @var array $vatRates */
+/** @var array $organization */
+/** @var array $countries */
+
+$extraJs = 'js/invoice-form.js';
+$val = static fn (string $key, string $default = ''): string => (string) old($key, $invoice[$key] ?? $default);
+$salesmanId = $val('salesman_id');
+$customerId = $val('customer_id');
+$invoiceDate = $val('invoice_date');
+$names = org_name_lines($organization);
+$countryCode = (string) ($invoice['customer_country_code'] ?? 'SA');
+$isSaudi = $countryCode === 'SA';
+
+$rows = old('items', $invoice['items'] ?? []);
+if (!is_array($rows) || !$rows) {
+    $rows = [['description' => '', 'quantity' => '1', 'unit_price' => '', 'vat_rate' => '15']];
+}
+$nextIndex = 0;
+foreach (array_keys($rows) as $k) {
+    $nextIndex = max($nextIndex, (int) $k + 1);
+}
+
+$renderRow = static function (string $i, array $row) use ($vatRates): void {
+    $desc = (string) ($row['description'] ?? '');
+    $qty = (string) ($row['quantity'] ?? '');
+    $price = (string) ($row['unit_price'] ?? '');
+    $rate = (string) ($row['vat_rate'] ?? '');
+    $eDesc = error("items.$i.description");
+    $eQty = error("items.$i.quantity");
+    $ePrice = error("items.$i.unit_price");
+    $eRate = error("items.$i.vat_rate");
+    ?>
+    <tr class="line" data-line>
+        <td class="c-sn"><span class="line-no" data-line-no></span></td>
+        <td class="c-desc">
+            <textarea name="items[<?= e($i) ?>][description]" rows="1" dir="auto" maxlength="1000" placeholder="Description or item name" data-required
+                      aria-invalid="<?= $eDesc ? 'true' : 'false' ?>"><?= e($desc) ?></textarea>
+            <?php if ($eDesc): ?><p class="error"><?= e($eDesc) ?></p><?php endif; ?>
+        </td>
+        <td class="c-qty">
+            <input type="text" inputmode="decimal" name="items[<?= e($i) ?>][quantity]" value="<?= e($qty) ?>" placeholder="Required" data-required aria-invalid="<?= $eQty ? 'true' : 'false' ?>">
+            <?php if ($eQty): ?><p class="error"><?= e($eQty) ?></p><?php endif; ?>
+        </td>
+        <td class="c-price">
+            <input type="text" inputmode="decimal" name="items[<?= e($i) ?>][unit_price]" value="<?= e($price) ?>" placeholder="Required" data-required aria-invalid="<?= $ePrice ? 'true' : 'false' ?>">
+            <?php if ($ePrice): ?><p class="error"><?= e($ePrice) ?></p><?php endif; ?>
+        </td>
+        <td class="c-vat">
+            <select name="items[<?= e($i) ?>][vat_rate]" data-required aria-invalid="<?= $eRate ? 'true' : 'false' ?>">
+                <option value="">Select</option>
+                <?php foreach ($vatRates as $value => $label): ?>
+                    <option value="<?= e((string) $value) ?>" <?= $rate === (string) $value ? 'selected' : '' ?>><?= e($label) ?></option>
+                <?php endforeach; ?>
+            </select>
+            <?php if ($eRate): ?><p class="error"><?= e($eRate) ?></p><?php endif; ?>
+        </td>
+        <td class="c-total"><span data-line-total>0.00</span></td>
+        <td class="c-x"><button type="button" class="icon-x" data-remove-line aria-label="Remove line">✕</button></td>
+    </tr>
+    <?php
+};
+
+// One customer field (VAT number / address). Every one is required except the additional number.
+$customerField = static function (string $name, string $label, bool $required, string $attrs = '') use ($val): void {
+    $value = $val($name);
+    $err = error($name);
+    ?>
+    <div class="field">
+        <label for="<?= e($name) ?>"><?= e($label) ?><?php if ($required): ?> <span class="req">*</span><?php else: ?> <span class="muted">(optional)</span><?php endif; ?></label>
+        <input id="<?= e($name) ?>" name="<?= e($name) ?>" type="text" value="<?= e($value) ?>" <?= $required ? 'data-required' : '' ?> <?= $attrs ?>
+               aria-invalid="<?= $err ? 'true' : 'false' ?>">
+        <?php if ($err): ?><p class="error"><?= e($err) ?></p><?php endif; ?>
+    </div>
+    <?php
+};
+?>
+<link rel="stylesheet" href="<?= e(asset('css/quotations.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset('css/invoices.css')) ?>">
+<div class="page-head">
+    <div>
+        <h1><?= $isEdit ? 'Edit invoice ' . e($invoice['invoice_number']) : 'New invoice' ?> <span class="mode-badge invoice-badge">Tax invoice</span></h1>
+        <?php if (!$isEdit && !empty($nextNumber)): ?>
+            <div class="number-preview">
+                <span>Invoice number</span>
+                <strong><?= e($nextNumber) ?></strong>
+                <small>Unique, given automatically when you save</small>
+            </div>
+        <?php endif; ?>
+        <p>
+            <?php if (!empty($invoice['quotation_number'])): ?>
+                Created from quotation <strong><?= e($invoice['quotation_number']) ?></strong>.
+            <?php endif; ?>
+            <?= $isEdit ? 'The invoice number stays the same.' : 'Fill in the details in any order. The invoice is saved only when everything required is filled.' ?>
+        </p>
+    </div>
+</div>
+
+<form method="post" id="invoice-form" action="<?= e(url($isEdit ? '/invoices/update' : '/invoices')) ?>"
+      data-customer-url="<?= e(url('/invoices/customer')) ?>" data-busy novalidate>
+    <?= csrf_field() ?>
+    <?php if ($isEdit): ?>
+        <input type="hidden" name="id" value="<?= (int) $invoice['id'] ?>">
+    <?php elseif (!empty($invoice['quotation_id'])): ?>
+        <input type="hidden" name="quotation_id" value="<?= (int) $invoice['quotation_id'] ?>">
+    <?php endif; ?>
+
+    <section class="card">
+        <h2>Invoice details</h2>
+
+        <div class="issuer-box">
+            <div class="issuer-logo">
+                <?php if (!empty($organization['logo_path'])): ?>
+                    <img src="<?= e(url('/media/logo')) ?>" alt="Company logo">
+                <?php else: ?>
+                    <span><?= e(mb_strtoupper(mb_substr($names['en'] !== '' ? $names['en'] : ($names['ar'] ?: 'C'), 0, 1))) ?></span>
+                <?php endif; ?>
+            </div>
+            <div class="brand-names">
+                <small class="muted">Issued by</small>
+                <?php if ($names['en'] !== ''): ?><div class="name-en-strong"><?= e($names['en']) ?></div><?php endif; ?>
+                <?php if ($names['ar'] !== ''): ?><div class="name-ar" dir="rtl"><?= e($names['ar']) ?></div><?php endif; ?>
+            </div>
+        </div>
+
+        <div class="form-grid two">
+            <div class="field">
+                <label for="customer_id">Customer <span class="req">*</span></label>
+                <input type="search" class="select-search" data-filter-for="customer_id" placeholder="Search customers…" aria-label="Search customers" autocomplete="off">
+                <select id="customer_id" name="customer_id" data-required data-customer-select
+                        <?php if ($quotation): ?>data-quotation-customer="<?= (int) $quotation['customer_id'] ?>"<?php endif; ?>
+                        aria-invalid="<?= error('customer_id') ? 'true' : 'false' ?>">
+                    <option value="">Select customer</option>
+                    <?php foreach ($customerOptions as $c): ?>
+                        <option value="<?= (int) $c['id'] ?>" <?= $customerId === (string) $c['id'] ? 'selected' : '' ?>><?= e($c['contact_name']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <?php if (error('customer_id')): ?>
+                    <p class="error" data-customer-error><?= e(error('customer_id')) ?></p>
+                <?php endif; ?>
+                <?php if ($quotation): ?>
+                    <p class="error" data-customer-mismatch hidden>Customer must match quotation <?= e($quotation['quote_number']) ?> (<?= e($quotation['customer_name']) ?>).</p>
+                <?php endif; ?>
+            </div>
+
+            <div class="field">
+                <label for="salesman_id">Salesman <span class="req">*</span></label>
+                <select id="salesman_id" name="salesman_id" data-required aria-invalid="<?= error('salesman_id') ? 'true' : 'false' ?>">
+                    <option value="">Select salesman</option>
+                    <?php foreach ($salesmanOptions as $s): ?>
+                        <option value="<?= (int) $s['id'] ?>" <?= $salesmanId === (string) $s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?> (<?= e($s['code']) ?>)</option>
+                    <?php endforeach; ?>
+                </select>
+                <?php if (error('salesman_id')): ?><p class="error"><?= e(error('salesman_id')) ?></p><?php endif; ?>
+            </div>
+
+            <div class="field date-field<?= $invoiceDate === '' ? ' is-empty' : '' ?>" data-date-field>
+                <label for="invoice_date">Invoice date <span class="req">*</span></label>
+                <input id="invoice_date" name="invoice_date" type="date" value="<?= e($invoiceDate) ?>" data-required
+                       aria-invalid="<?= error('invoice_date') ? 'true' : 'false' ?>" aria-describedby="invoice_date-hint">
+                <?php if (error('invoice_date')): ?>
+                    <p class="error"><?= e(error('invoice_date')) ?></p>
+                <?php else: ?>
+                    <p class="hint date-hint" id="invoice_date-hint">The invoice is saved only after you pick a date.</p>
+                <?php endif; ?>
+            </div>
+
+            <div class="field">
+                <label for="project_name">Project name</label>
+                <input id="project_name" name="project_name" type="text" value="<?= e($val('project_name')) ?>" dir="auto" maxlength="191"
+                       placeholder="Optional. Any words or numbers" aria-invalid="<?= error('project_name') ? 'true' : 'false' ?>">
+                <?php if (error('project_name')): ?><p class="error"><?= e(error('project_name')) ?></p><?php endif; ?>
+            </div>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-head-row">
+            <h2>Customer VAT and address</h2>
+            <span class="country-chip" data-country-chip><?= e($countries[$countryCode] ?? $countryCode) ?></span>
+        </div>
+        <p class="section-copy">Required on a tax invoice. Picking a customer fills in their saved details; whatever you enter here is also saved to the customer.</p>
+
+        <div class="form-grid two" data-customer-fields data-country="<?= e($countryCode) ?>">
+            <?php
+            $customerField('customer_vat_number', 'VAT number', true, 'inputmode="numeric" maxlength="15" placeholder="15 digits, starts and ends with 3"');
+            $customerField('customer_building_number', 'Building number', true, 'inputmode="numeric" maxlength="' . ($isSaudi ? 4 : 10) . '"' . ($isSaudi ? ' placeholder="4 digits"' : ''));
+            $customerField('customer_street_address', 'Street', true, 'dir="auto" maxlength="255"');
+            $customerField('customer_district', 'District', true, 'dir="auto" maxlength="150"');
+            $customerField('customer_city', 'City', true, 'dir="auto" maxlength="150"');
+            $customerField('customer_postal_code', 'Postal code', true, 'inputmode="numeric" maxlength="' . ($isSaudi ? 5 : 10) . '"' . ($isSaudi ? ' placeholder="5 digits"' : ''));
+            $customerField('customer_additional_number', 'Additional number', false, 'inputmode="numeric" maxlength="' . ($isSaudi ? 4 : 10) . '"' . ($isSaudi ? ' placeholder="4 digits"' : ''));
+            ?>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Items</h2>
+        <p class="section-copy">Description, quantity, price and VAT are required on every line.</p>
+
+        <div class="table-wrap">
+            <table class="lines-table">
+                <thead>
+                    <tr>
+                        <th class="c-sn">#</th>
+                        <th>Description</th>
+                        <th>Qty</th>
+                        <th>Price (SAR)</th>
+                        <th>VAT</th>
+                        <th class="num">Amount</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody data-lines data-next="<?= (int) $nextIndex ?>">
+                    <?php foreach ($rows as $i => $row): $renderRow((string) $i, is_array($row) ? $row : []); endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php if (error('items')): ?><p class="error" style="margin-top:8px"><?= e(error('items')) ?></p><?php endif; ?>
+
+        <div class="line-actions">
+            <button type="button" class="btn btn-secondary btn-sm" data-add-line>+ Add line</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-clear-lines>Clear lines</button>
+        </div>
+
+        <?php
+        // Discount state: old input after a failed save, otherwise the invoice or quotation.
+        $savedDiscount = (float) ($invoice['discount_amount'] ?? 0);
+        $discountOn = (string) old('discount_enabled', $savedDiscount > 0 ? '1' : '0') === '1';
+        $discountValue = (string) old('discount_amount', $savedDiscount > 0 ? number_format($savedDiscount, 2, '.', '') : '');
+        $eDiscount = error('discount_amount');
+        ?>
+        <div class="totals-wrap">
+            <div class="discount-box<?= $discountOn ? ' is-on' : '' ?>" data-discount>
+                <label class="switch">
+                    <input type="hidden" name="discount_enabled" value="0">
+                    <input type="checkbox" name="discount_enabled" value="1" data-discount-toggle <?= $discountOn ? 'checked' : '' ?>>
+                    <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                    <span class="switch-text">
+                        <strong>Discount</strong>
+                        <small>Fixed amount, taken off before VAT</small>
+                    </span>
+                </label>
+                <div class="discount-field" data-discount-field>
+                    <div class="field discount-field-inner">
+                        <label for="discount_amount">Discount amount (SAR)</label>
+                        <input id="discount_amount" type="text" inputmode="decimal" name="discount_amount" value="<?= e($discountValue) ?>"
+                               placeholder="e.g. 100" autocomplete="off" aria-invalid="<?= $eDiscount ? 'true' : 'false' ?>" <?= $discountOn ? '' : 'disabled' ?>>
+                        <?php if ($eDiscount): ?><p class="error"><?= e($eDiscount) ?></p><?php endif; ?>
+                    </div>
+                </div>
+            </div>
+
+            <dl class="totals-box">
+                <div><dt>Subtotal</dt><dd><span class="cur">SAR</span> <span data-subtotal>0.00</span></dd></div>
+                <div class="discount-line" data-discount-line <?= $discountOn ? '' : 'hidden' ?>><dt>Discount</dt><dd><span class="cur">SAR</span> &minus;<span data-discount-total>0.00</span></dd></div>
+                <div><dt>Total VAT</dt><dd><span class="cur">SAR</span> <span data-vat-total>0.00</span></dd></div>
+                <div class="grand"><dt>Total</dt><dd><span class="cur">SAR</span> <span data-grand-total>0.00</span></dd></div>
+            </dl>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Notes</h2>
+        <div class="field">
+            <label for="notes" class="sr-only">Notes</label>
+            <textarea id="notes" name="notes" rows="6" maxlength="5000" dir="auto" placeholder="Terms and conditions, payment terms, bank details…" aria-invalid="<?= error('notes') ? 'true' : 'false' ?>"><?= e($val('notes')) ?></textarea>
+            <?php if (error('notes')): ?><p class="error"><?= e(error('notes')) ?></p><?php endif; ?>
+        </div>
+    </section>
+
+    <div class="actions-bar">
+        <button class="btn btn-primary" type="submit"><?= $isEdit ? 'Save changes' : 'Save invoice' ?></button>
+        <a class="btn btn-secondary" href="<?= e(url(!$isEdit && !empty($invoice['quotation_id']) ? '/quotations' : '/invoices')) ?>">Cancel</a>
+        <p class="error form-alert" data-form-alert hidden>Please fill in the highlighted fields.</p>
+    </div>
+</form>
+
+<template id="line-template">
+    <?php $renderRow('__I__', ['description' => '', 'quantity' => '1', 'unit_price' => '', 'vat_rate' => '15']); ?>
+</template>

@@ -1,0 +1,264 @@
+(function () {
+  document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('invoice-form');
+    if (!form) return;
+
+    const body = form.querySelector('[data-lines]');
+    const template = document.getElementById('line-template');
+    let counter = Number(body.dataset.next || body.children.length);
+
+    const round2 = (n) => Math.round((n + 1e-9) * 100) / 100;
+    const fmt = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const num = (v) => {
+      const n = parseFloat(String(v).replace(/,/g, ''));
+      return Number.isFinite(n) ? n : 0;
+    };
+
+    const discountBox = form.querySelector('[data-discount]');
+    const discountToggle = form.querySelector('[data-discount-toggle]');
+    const discountInput = document.getElementById('discount_amount');
+    const discountOut = form.querySelector('[data-discount-total]');
+    const discountLine = form.querySelector('[data-discount-line]');
+    const dateField = form.querySelector('[data-date-field]');
+    const dateInput = document.getElementById('invoice_date');
+    const formAlert = form.querySelector('[data-form-alert]');
+
+    /* ---------- Totals (same rules as the server) ---------- */
+    function recalc() {
+      let subtotal = 0;
+      let vatTotal = 0;
+      body.querySelectorAll('[data-line]').forEach((row) => {
+        const desc = row.querySelector('textarea').value.trim();
+        const qtyRaw = row.querySelector('[name$="[quantity]"]').value.trim();
+        const priceRaw = row.querySelector('[name$="[unit_price]"]').value.trim();
+        const rate = num(row.querySelector('select').value);
+        const out = row.querySelector('[data-line-total]');
+        if (desc === '' && qtyRaw === '' && priceRaw === '') {
+          out.textContent = '0.00';
+          return;
+        }
+        const taxable = round2(num(qtyRaw) * num(priceRaw));
+        const vat = round2((taxable * rate) / 100);
+        subtotal += taxable;
+        vatTotal += vat;
+        out.textContent = fmt(round2(taxable + vat));
+      });
+      subtotal = round2(subtotal);
+      vatTotal = round2(vatTotal);
+
+      // Discount is a fixed amount taken off before VAT.
+      let discount = discountToggle?.checked ? round2(num(discountInput?.value || '')) : 0;
+      discount = Math.min(Math.max(discount, 0), subtotal);
+      if (discount > 0 && subtotal > 0) {
+        vatTotal = round2((vatTotal * (subtotal - discount)) / subtotal);
+      }
+
+      form.querySelector('[data-subtotal]').textContent = fmt(subtotal);
+      if (discountOut) discountOut.textContent = fmt(discount);
+      form.querySelector('[data-vat-total]').textContent = fmt(vatTotal);
+      form.querySelector('[data-grand-total]').textContent = fmt(round2(subtotal - discount + vatTotal));
+    }
+
+    /* ---------- Line numbers (1, 2, 3 …) while typing, not only after saving ---------- */
+    function renumber() {
+      body.querySelectorAll('[data-line]').forEach((row, i) => {
+        const no = row.querySelector('[data-line-no]');
+        if (no) no.textContent = String(i + 1);
+      });
+    }
+
+    /* ---------- Lines ---------- */
+    function addLine(focus) {
+      body.insertAdjacentHTML('beforeend', template.innerHTML.replaceAll('__I__', String(counter++)));
+      if (focus) body.lastElementChild.querySelector('textarea')?.focus();
+      renumber();
+      recalc();
+    }
+
+    form.querySelector('[data-add-line]')?.addEventListener('click', () => addLine(true));
+
+    form.querySelector('[data-clear-lines]')?.addEventListener('click', () => {
+      body.innerHTML = '';
+      addLine(false);
+    });
+
+    body.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-remove-line]');
+      if (!btn) return;
+      btn.closest('[data-line]').remove();
+      if (!body.querySelector('[data-line]')) addLine(false);
+      renumber();
+      recalc();
+    });
+
+    body.addEventListener('input', recalc);
+    body.addEventListener('change', recalc);
+    renumber();
+    recalc();
+
+    /* ---------- Discount toggle ---------- */
+    discountToggle?.addEventListener('change', () => {
+      const on = discountToggle.checked;
+      discountBox?.classList.toggle('is-on', on);
+      if (discountLine) discountLine.hidden = !on;
+      if (discountInput) {
+        discountInput.disabled = !on;
+        // Wait for the open animation before focusing the field.
+        if (on) setTimeout(() => discountInput.focus(), 180);
+      }
+      recalc();
+    });
+    discountInput?.addEventListener('input', recalc);
+
+    /* ---------- Date: blinks until a date is picked ---------- */
+    const syncDate = () => dateField?.classList.toggle('is-empty', !dateInput.value);
+    dateInput?.addEventListener('input', syncDate);
+    dateInput?.addEventListener('change', syncDate);
+    syncDate();
+
+    /* ---------- Customer: search, quotation check, fill saved details ---------- */
+    const customerSelect = form.querySelector('[data-customer-select]');
+    const mismatchMsg = form.querySelector('[data-customer-mismatch]');
+    const customerFields = form.querySelector('[data-customer-fields]');
+    const countryChip = form.querySelector('[data-country-chip]');
+    const quotationCustomer = customerSelect?.dataset.quotationCustomer || '';
+
+    // A converted invoice must keep the quotation's customer.
+    function customerMismatch() {
+      return quotationCustomer !== '' && customerSelect.value !== '' && customerSelect.value !== quotationCustomer;
+    }
+
+    function syncMismatch() {
+      if (!mismatchMsg) return;
+      const bad = customerMismatch();
+      mismatchMsg.hidden = !bad;
+      if (bad) customerSelect.setAttribute('aria-invalid', 'true');
+    }
+
+    // Saudi National Address numbers have fixed lengths; other GCC countries are more flexible.
+    function applyCountry(code, label) {
+      if (countryChip && label) countryChip.textContent = label;
+      if (!customerFields) return;
+      customerFields.dataset.country = code;
+      const sa = code === 'SA';
+      const limits = { customer_building_number: sa ? 4 : 10, customer_postal_code: sa ? 5 : 10, customer_additional_number: sa ? 4 : 10 };
+      Object.entries(limits).forEach(([id, max]) => {
+        const input = document.getElementById(id);
+        if (input) input.maxLength = max;
+      });
+    }
+
+    async function loadCustomer(id, fillFields) {
+      if (!id || !form.dataset.customerUrl) return;
+      try {
+        const res = await fetch(`${form.dataset.customerUrl}?id=${encodeURIComponent(id)}`, {
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' },
+        });
+        const json = await res.json();
+        if (!json.ok || customerSelect.value !== String(id)) return;
+        applyCountry(json.country_code, json.country);
+        if (!fillFields) return;
+        Object.entries(json.fields).forEach(([name, value]) => {
+          const input = document.getElementById(name);
+          if (!input) return;
+          input.value = value;
+          input.setAttribute('aria-invalid', 'false');
+          input.closest('.field')?.querySelector('.error')?.remove();
+        });
+        customerFields?.classList.remove('is-filled');
+        void customerFields?.offsetWidth;
+        customerFields?.classList.add('is-filled');
+      } catch (err) {
+        // Leave the fields as they are; the user can still type the details.
+      }
+    }
+
+    customerSelect?.addEventListener('change', () => {
+      form.querySelector('[data-customer-error]')?.remove();
+      if (customerSelect.value !== '') customerSelect.setAttribute('aria-invalid', 'false');
+      syncMismatch();
+      loadCustomer(customerSelect.value, true);
+    });
+    syncMismatch();
+    // After a failed save the typed details stay; only refresh the country.
+    if (customerSelect?.value) loadCustomer(customerSelect.value, false);
+
+    document.querySelectorAll('[data-filter-for]').forEach((box) => {
+      const select = document.getElementById(box.dataset.filterFor);
+      if (!select) return;
+
+      const visibleOptions = () => Array.from(select.options).filter((o) => o.value !== '' && !o.hidden);
+      const pick = (value) => {
+        if (select.value === value) return;
+        select.value = value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+
+      box.addEventListener('input', () => {
+        const q = box.value.trim().toLowerCase();
+        Array.from(select.options).forEach((o) => {
+          if (o.value === '') return;
+          o.hidden = q !== '' && !o.textContent.toLowerCase().includes(q);
+        });
+        const visible = visibleOptions();
+        if (q !== '' && visible.length === 1) pick(visible[0].value);
+      });
+
+      box.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const first = visibleOptions()[0];
+        if (first) pick(first.value);
+      });
+    });
+
+    /* ---------- Clear the red state as soon as a field is filled ---------- */
+    form.addEventListener('input', (e) => {
+      const el = e.target;
+      if (el.matches('[data-required]') && el.value.trim() !== '') el.setAttribute('aria-invalid', 'false');
+    });
+    form.addEventListener('change', (e) => {
+      const el = e.target;
+      if (el === customerSelect) return;
+      if (el.matches('[data-required]') && el.value.trim() !== '') el.setAttribute('aria-invalid', 'false');
+    });
+
+    /* ---------- Check required fields before sending ---------- */
+    function lineIsEmpty(row) {
+      return ['textarea', '[name$="[quantity]"]', '[name$="[unit_price]"]']
+        .every((sel) => row.querySelector(sel).value.trim() === '');
+    }
+
+    function missingFields() {
+      const missing = [];
+      form.querySelectorAll('[data-required]').forEach((el) => {
+        const row = el.closest('[data-line]');
+        // A fully empty line is skipped by the server, so it is not an error.
+        if (row && lineIsEmpty(row)) return;
+        if (el.value.trim() === '') missing.push(el);
+      });
+      if (customerMismatch() && !missing.includes(customerSelect)) missing.unshift(customerSelect);
+      return missing;
+    }
+
+    // Capture phase on the document runs before the shared "busy" handler, so a blocked
+    // submit never leaves the Save button disabled.
+    document.addEventListener('submit', (e) => {
+      if (e.target !== form) return;
+      const missing = missingFields();
+      if (missing.length === 0) {
+        if (formAlert) formAlert.hidden = true;
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      missing.forEach((el) => el.setAttribute('aria-invalid', 'true'));
+      if (formAlert) formAlert.hidden = false;
+
+      const first = missing[0];
+      first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => first.focus({ preventScroll: true }), 250);
+    }, true);
+  });
+})();

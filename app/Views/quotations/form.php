@@ -32,17 +32,18 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
     $eRate = error("items.$i.vat_rate");
     ?>
     <tr class="line" data-line>
+        <td class="c-sn"><span class="line-no" data-line-no></span></td>
         <td class="c-desc">
             <textarea name="items[<?= e($i) ?>][description]" rows="1" dir="auto" maxlength="1000" placeholder="Description or item name"
                       aria-invalid="<?= $eDesc ? 'true' : 'false' ?>"><?= e($desc) ?></textarea>
             <?php if ($eDesc): ?><p class="error"><?= e($eDesc) ?></p><?php endif; ?>
         </td>
         <td class="c-qty">
-            <input type="text" inputmode="decimal" name="items[<?= e($i) ?>][quantity]" value="<?= e($qty) ?>" aria-invalid="<?= $eQty ? 'true' : 'false' ?>">
+            <input type="text" inputmode="decimal" name="items[<?= e($i) ?>][quantity]" value="<?= e($qty) ?>" placeholder="1" aria-invalid="<?= $eQty ? 'true' : 'false' ?>">
             <?php if ($eQty): ?><p class="error"><?= e($eQty) ?></p><?php endif; ?>
         </td>
         <td class="c-price">
-            <input type="text" inputmode="decimal" name="items[<?= e($i) ?>][unit_price]" value="<?= e($price) ?>" placeholder="Required" aria-invalid="<?= $ePrice ? 'true' : 'false' ?>">
+            <input type="text" inputmode="decimal" name="items[<?= e($i) ?>][unit_price]" value="<?= e($price) ?>" placeholder="Optional" aria-invalid="<?= $ePrice ? 'true' : 'false' ?>">
             <?php if ($ePrice): ?><p class="error"><?= e($ePrice) ?></p><?php endif; ?>
         </td>
         <td class="c-vat">
@@ -59,9 +60,10 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
     <?php
 };
 ?>
+<link rel="stylesheet" href="<?= e(asset('css/quotations.css')) ?>">
 <div class="page-head">
     <div>
-        <h1><?= $isEdit ? 'Edit quotation ' . e($quotation['quote_number']) : 'Create quotation' ?></h1>
+        <h1><?= $isEdit ? 'Edit quotation ' . e($quotation['quote_number']) : 'Create quotation' ?> <span class="mode-badge">Mode 1</span></h1>
         <p><?= $isEdit ? 'The quotation number stays the same.' : 'The quotation number is generated automatically when you save.' ?></p>
     </div>
 </div>
@@ -105,9 +107,9 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
             </div>
 
             <div class="field">
-                <label for="salesman_id">Salesman <span class="req">*</span></label>
+                <label for="salesman_id">Salesman <span class="muted">(optional)</span></label>
                 <select id="salesman_id" name="salesman_id" aria-invalid="<?= error('salesman_id') ? 'true' : 'false' ?>">
-                    <option value="">Select salesman</option>
+                    <option value="">No salesman</option>
                     <?php foreach ($salesmanOptions as $s): ?>
                         <option value="<?= (int) $s['id'] ?>" <?= $salesmanId === (string) $s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?> (<?= e($s['code']) ?>)</option>
                     <?php endforeach; ?>
@@ -117,7 +119,14 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
             </div>
 
             <?php
-            $name = 'quote_date'; $label = 'Date'; $required = true; $type = 'date'; $value = $quotation['quote_date'] ?? date('Y-m-d');
+            $issueDate = (string) ($quotation['quote_date'] ?? date('Y-m-d'));
+            $name = 'quote_date'; $label = 'Date of issue'; $required = false; $type = 'date'; $value = $issueDate; $attrs = 'data-issue-date';
+            include VIEW_PATH . '/partials/field.php';
+            // Old quotations without an expiry date get the default gap.
+            $expiryDefault = !empty($quotation['expiry_date'])
+                ? (string) $quotation['expiry_date']
+                : date('Y-m-d', strtotime($issueDate . ' +' . \App\Services\QuotationService::DEFAULT_VALID_DAYS . ' days'));
+            $name = 'expiry_date'; $label = 'Expiry date'; $required = false; $type = 'date'; $value = $expiryDefault; $attrs = 'data-expiry-date';
             include VIEW_PATH . '/partials/field.php';
             $name = 'project_name'; $label = 'Project name'; $value = $quotation['project_name'] ?? ''; $attrs = 'dir="auto"'; $maxlength = 191; $placeholder = 'Optional. Any words or numbers';
             include VIEW_PATH . '/partials/field.php';
@@ -127,12 +136,13 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
 
     <section class="card">
         <h2>Items</h2>
-        <p class="section-copy">Fill description and price to add a line. A line left empty is not added.</p>
+        <p class="section-copy">Only the customer is required. Description, quantity and price are optional: an empty quantity counts as 1 and a line without a price has no amount.</p>
 
         <div class="table-wrap">
             <table class="lines-table">
                 <thead>
                     <tr>
+                        <th class="c-sn">#</th>
                         <th>Description</th>
                         <th>Qty</th>
                         <th>Price (SAR)</th>
@@ -153,11 +163,41 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
             <button type="button" class="btn btn-ghost btn-sm" data-clear-lines>Clear lines</button>
         </div>
 
-        <dl class="totals-box">
-            <div><dt>Subtotal</dt><dd><span class="cur">SAR</span> <span data-subtotal>0.00</span></dd></div>
-            <div><dt>Total VAT</dt><dd><span class="cur">SAR</span> <span data-vat-total>0.00</span></dd></div>
-            <div class="grand"><dt>Total</dt><dd><span class="cur">SAR</span> <span data-grand-total>0.00</span></dd></div>
-        </dl>
+        <?php
+        // Discount state: old input after a failed save, otherwise the saved quotation.
+        $savedDiscount = (float) ($quotation['discount_amount'] ?? 0);
+        $discountOn = (string) old('discount_enabled', $savedDiscount > 0 ? '1' : '0') === '1';
+        $discountValue = (string) old('discount_amount', $savedDiscount > 0 ? number_format($savedDiscount, 2, '.', '') : '');
+        $eDiscount = error('discount_amount');
+        ?>
+        <div class="totals-wrap">
+            <div class="discount-box<?= $discountOn ? ' is-on' : '' ?>" data-discount>
+                <label class="switch">
+                    <input type="hidden" name="discount_enabled" value="0">
+                    <input type="checkbox" name="discount_enabled" value="1" data-discount-toggle <?= $discountOn ? 'checked' : '' ?>>
+                    <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                    <span class="switch-text">
+                        <strong>Discount</strong>
+                        <small>Fixed amount, taken off before VAT</small>
+                    </span>
+                </label>
+                <div class="discount-field" data-discount-field>
+                    <div class="field discount-field-inner">
+                        <label for="discount_amount">Discount amount (SAR)</label>
+                        <input id="discount_amount" type="text" inputmode="decimal" name="discount_amount" value="<?= e($discountValue) ?>"
+                               placeholder="e.g. 100" autocomplete="off" aria-invalid="<?= $eDiscount ? 'true' : 'false' ?>" <?= $discountOn ? '' : 'disabled' ?>>
+                        <?php if ($eDiscount): ?><p class="error"><?= e($eDiscount) ?></p><?php endif; ?>
+                    </div>
+                </div>
+            </div>
+
+            <dl class="totals-box">
+                <div><dt>Subtotal</dt><dd><span class="cur">SAR</span> <span data-subtotal>0.00</span></dd></div>
+                <div class="discount-line" data-discount-line <?= $discountOn ? '' : 'hidden' ?>><dt>Discount</dt><dd><span class="cur">SAR</span> &minus;<span data-discount-total>0.00</span></dd></div>
+                <div><dt>Total VAT</dt><dd><span class="cur">SAR</span> <span data-vat-total>0.00</span></dd></div>
+                <div class="grand"><dt>Total</dt><dd><span class="cur">SAR</span> <span data-grand-total>0.00</span></dd></div>
+            </dl>
+        </div>
     </section>
 
     <section class="card">

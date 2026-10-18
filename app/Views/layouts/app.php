@@ -42,6 +42,7 @@ $setupComplete = \App\Services\OrganizationService::isComplete($organization);
                 <a href="<?= e(url('/customers')) ?>" class="<?= is_active_path('/customers') ? 'active' : '' ?>">Customers</a>
                 <a href="<?= e(url('/salesmen')) ?>" class="<?= is_active_path('/salesmen') ? 'active' : '' ?>">Salesmen</a>
                 <a href="<?= e(url('/quotations')) ?>" class="<?= is_active_path('/quotations') ? 'active' : '' ?>">Quotations</a>
+                <a href="<?= e(url('/invoices')) ?>" class="<?= is_active_path('/invoices') ? 'active' : '' ?>">Invoices</a>
             <?php endif; ?>
             <?php $inSettings = is_active_path('/settings'); ?>
             <details class="nav-group<?= $inSettings ? ' has-active' : '' ?>" <?= $inSettings ? 'open' : '' ?>>

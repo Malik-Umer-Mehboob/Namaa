@@ -11,7 +11,11 @@ final class Quotation
 {
     public const PER_PAGE = 15;
 
-    public static function find(int $organizationId, int $id): ?array
+    /** Number prefix of the Mode 2 series (Mode 1 uses QUO-). */
+    public const MODE2_PREFIX = 'QUO2-';
+
+    /** The salesman is optional on a quotation, so it is joined with LEFT JOIN. Converted quotations have moved to invoices, so they are hidden unless asked for. */
+    public static function find(int $organizationId, int $id, bool $includeConverted = false): ?array
     {
         $pdo = Database::pdo();
         $stmt = $pdo->prepare(
@@ -19,8 +23,9 @@ final class Quotation
                     s.name AS salesman_name, s.code AS salesman_code
              FROM quotations q
              INNER JOIN customers c ON c.id = q.customer_id
-             INNER JOIN salesmen s ON s.id = q.salesman_id
-             WHERE q.id = ? AND q.organization_id = ? AND q.deleted_at IS NULL
+             LEFT JOIN salesmen s ON s.id = q.salesman_id
+             WHERE q.id = ? AND q.organization_id = ? AND q.deleted_at IS NULL'
+            . ($includeConverted ? '' : ' AND q.invoice_id IS NULL') . '
              LIMIT 1'
         );
         $stmt->execute([$id, $organizationId]);
@@ -36,10 +41,11 @@ final class Quotation
     }
 
     /** @return array{rows:array<int,array>,total:int} */
-    public static function paginate(int $organizationId, string $search, int $salesmanId, int $page): array
+    public static function paginate(int $organizationId, int $mode, string $search, int $salesmanId, int $page): array
     {
-        $where = 'q.organization_id = ? AND q.deleted_at IS NULL';
-        $params = [$organizationId];
+        // Quotations converted to an invoice are no longer listed here.
+        $where = 'q.organization_id = ? AND q.quote_mode = ? AND q.invoice_id IS NULL AND q.deleted_at IS NULL';
+        $params = [$organizationId, $mode === 2 ? 2 : 1];
 
         if ($search !== '') {
             $where .= ' AND (q.quote_number LIKE ? OR c.contact_name LIKE ? OR q.project_name LIKE ? OR s.name LIKE ?)';
@@ -53,7 +59,7 @@ final class Quotation
 
         $from = 'FROM quotations q
                  INNER JOIN customers c ON c.id = q.customer_id
-                 INNER JOIN salesmen s ON s.id = q.salesman_id';
+                 LEFT JOIN salesmen s ON s.id = q.salesman_id';
 
         $pdo = Database::pdo();
         $count = $pdo->prepare("SELECT COUNT(*) $from WHERE $where");
@@ -73,28 +79,35 @@ final class Quotation
         return ['rows' => $stmt->fetchAll(), 'total' => $total];
     }
 
-    /** Creates the quotation and gives it the next unique number (QUO-000001, ...). */
+    /** Creates the quotation and gives it the next unique number of its mode (QUO-000001 or QUO2-000001). */
     public static function create(int $organizationId, array $header, array $items): int
     {
         return (int) Database::transaction(static function (\PDO $pdo) use ($organizationId, $header, $items): int {
-            $sequence = CounterService::next($organizationId, 'quotation', 1);
-            $number = 'QUO-' . str_pad((string) $sequence, 6, '0', STR_PAD_LEFT);
+            // Mode 1 and Mode 2 have separate number series.
+            $mode = (int) ($header['quote_mode'] ?? 1) === 2 ? 2 : 1;
+            $sequence = CounterService::next($organizationId, $mode === 2 ? 'quotation_mode2' : 'quotation', 1);
+            $prefix = $mode === 2 ? self::MODE2_PREFIX : 'QUO-';
+            $number = $prefix . str_pad((string) $sequence, 6, '0', STR_PAD_LEFT);
 
             $stmt = $pdo->prepare(
                 'INSERT INTO quotations
-                    (organization_id, quote_number, customer_id, salesman_id, quote_date, project_name,
-                     currency, status, notes, subtotal, vat_total, total, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, \'SAR\', \'draft\', ?, ?, ?, ?, NOW(), NOW())'
+                    (organization_id, quote_number, quote_mode, customer_id, salesman_id, quote_date, expiry_date, project_name,
+                     currency, status, notes, vat_enabled, subtotal, discount_amount, vat_total, total, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, \'SAR\', \'draft\', ?, ?, ?, ?, ?, ?, NOW(), NOW())'
             );
             $stmt->execute([
                 $organizationId,
                 $number,
+                $mode,
                 $header['customer_id'],
                 $header['salesman_id'],
                 $header['quote_date'],
+                $header['expiry_date'],
                 $header['project_name'],
                 $header['notes'],
+                $header['vat_enabled'],
                 $header['subtotal'],
+                $header['discount_amount'],
                 $header['vat_total'],
                 $header['total'],
             ]);
@@ -107,18 +120,22 @@ final class Quotation
     public static function update(int $organizationId, int $id, array $header, array $items): void
     {
         Database::transaction(static function (\PDO $pdo) use ($organizationId, $id, $header, $items): void {
+            // A converted quotation belongs to its invoice now and is not changed any more.
             $stmt = $pdo->prepare(
-                'UPDATE quotations SET customer_id = ?, salesman_id = ?, quote_date = ?, project_name = ?,
-                    notes = ?, subtotal = ?, vat_total = ?, total = ?, updated_at = NOW()
-                 WHERE id = ? AND organization_id = ? AND deleted_at IS NULL'
+                'UPDATE quotations SET customer_id = ?, salesman_id = ?, quote_date = ?, expiry_date = ?, project_name = ?,
+                    notes = ?, vat_enabled = ?, subtotal = ?, discount_amount = ?, vat_total = ?, total = ?, updated_at = NOW()
+                 WHERE id = ? AND organization_id = ? AND invoice_id IS NULL AND deleted_at IS NULL'
             );
             $stmt->execute([
                 $header['customer_id'],
                 $header['salesman_id'],
                 $header['quote_date'],
+                $header['expiry_date'],
                 $header['project_name'],
                 $header['notes'],
+                $header['vat_enabled'],
                 $header['subtotal'],
+                $header['discount_amount'],
                 $header['vat_total'],
                 $header['total'],
                 $id,
@@ -130,12 +147,12 @@ final class Quotation
         });
     }
 
-    /** Soft delete. The number stays used, so numbers are never repeated. */
+    /** Soft delete. The number stays used, so numbers are never repeated. Converted quotations cannot be deleted. */
     public static function delete(int $organizationId, int $id): bool
     {
         $stmt = Database::pdo()->prepare(
             'UPDATE quotations SET deleted_at = NOW(), updated_at = NOW()
-             WHERE id = ? AND organization_id = ? AND deleted_at IS NULL'
+             WHERE id = ? AND organization_id = ? AND invoice_id IS NULL AND deleted_at IS NULL'
         );
         $stmt->execute([$id, $organizationId]);
         return $stmt->rowCount() > 0;
@@ -145,8 +162,8 @@ final class Quotation
     {
         $stmt = Database::pdo()->prepare(
             'INSERT INTO quotation_items
-                (quotation_id, position, description, quantity, unit_price, vat_rate, taxable_amount, vat_amount, line_total)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                (quotation_id, position, description, quantity, quantity_text, unit_price, vat_rate, taxable_amount, vat_amount, line_total)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         foreach (array_values($items) as $position => $item) {
             $stmt->execute([
@@ -154,6 +171,7 @@ final class Quotation
                 $position + 1,
                 $item['description'],
                 $item['quantity'],
+                $item['quantity_text'] ?? null,
                 $item['unit_price'],
                 $item['vat_rate'],
                 $item['taxable_amount'],

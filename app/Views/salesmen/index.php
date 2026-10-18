@@ -3,7 +3,9 @@
 /** @var string $search */
 
 $openAdd = (bool) error('name');
+$extraJs = 'js/salesman.js';
 ?>
+<link rel="stylesheet" href="<?= e(asset('css/quotations-list.css')) ?>">
 <div class="page-head page-head-row">
     <div>
         <h1>Salesmen</h1>
@@ -47,12 +49,12 @@ $openAdd = (bool) error('name');
                         <td><strong dir="auto"><?= e($s['name']) ?></strong></td>
                         <td><?= (int) $s['quotation_count'] ?></td>
                         <td class="col-actions">
-                            <button class="btn btn-secondary btn-sm" type="button"
-                                    data-edit-salesman data-id="<?= (int) $s['id'] ?>" data-name="<?= e($s['name']) ?>">Edit</button>
+                            <button class="icon-action" type="button" title="Edit" aria-label="Edit <?= e($s['name']) ?>"
+                                    data-edit-salesman data-id="<?= (int) $s['id'] ?>" data-name="<?= e($s['name']) ?>"><?= \App\Core\Icon::svg('edit') ?></button>
                             <form method="post" action="<?= e(url('/salesmen/delete')) ?>" class="inline-form" onsubmit="return confirm('Delete this salesman? Existing quotations keep their name.');">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="id" value="<?= (int) $s['id'] ?>">
-                                <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                                <button class="icon-action icon-danger" type="submit" title="Delete" aria-label="Delete <?= e($s['name']) ?>"><?= \App\Core\Icon::svg('delete') ?></button>
                             </form>
                         </td>
                     </tr>
@@ -97,5 +99,3 @@ $openAdd = (bool) error('name');
         </div>
     </form>
 </dialog>
-
-<script src="<?= e(asset('js/salesman.js')) ?>"></script>

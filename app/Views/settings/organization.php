@@ -61,7 +61,7 @@ $previewNames = org_name_lines($org);
         </div>
 
         <div class="stamp-block">
-            <h3>Company stamp</h3>
+            <h3>Quotation stamp</h3>
             <p class="section-copy">Optional PNG or JPG, up to 5 MB. A PNG with a transparent background looks best. It is printed at the bottom of quotations.</p>
             <div class="logo-uploader">
                 <div class="logo-preview" data-stamp-preview>
@@ -81,6 +81,31 @@ $previewNames = org_name_lines($org);
                     </div>
                     <p class="hint">Preview updates immediately. Save changes to store the file.</p>
                     <?php if (error('stamp')): ?><p class="error"><?= e(error('stamp')) ?></p><?php endif; ?>
+                </div>
+            </div>
+        </div>
+
+        <div class="stamp-block">
+            <h3>Invoice stamp</h3>
+            <p class="section-copy">Optional PNG or JPG, up to 5 MB. It is printed at the bottom of invoices only.</p>
+            <div class="logo-uploader">
+                <div class="logo-preview" data-invoice-stamp-preview>
+                    <?php if (!empty($org['invoice_stamp_path'])): ?>
+                        <img src="<?= e(url('/media/invoice-stamp')) ?>" alt="Current invoice stamp">
+                    <?php else: ?>
+                        <span>Stamp</span>
+                    <?php endif; ?>
+                </div>
+                <div class="logo-side">
+                    <div class="logo-actions">
+                        <label class="btn btn-secondary btn-sm" for="invoice_stamp">Upload or replace</label>
+                        <input id="invoice_stamp" name="invoice_stamp" type="file" accept="image/png,image/jpeg" hidden>
+                        <?php if (!empty($org['invoice_stamp_path'])): ?>
+                            <button class="btn btn-danger btn-sm" type="submit" form="remove-invoice-stamp-form">Remove</button>
+                        <?php endif; ?>
+                    </div>
+                    <p class="hint">Preview updates immediately. Save changes to store the file.</p>
+                    <?php if (error('invoice_stamp')): ?><p class="error"><?= e(error('invoice_stamp')) ?></p><?php endif; ?>
                 </div>
             </div>
         </div>
@@ -167,5 +192,9 @@ $previewNames = org_name_lines($org);
 </form>
 
 <form id="remove-stamp-form" method="post" action="<?= e(url('/settings/organization/stamp/remove')) ?>">
+    <?= csrf_field() ?>
+</form>
+
+<form id="remove-invoice-stamp-form" method="post" action="<?= e(url('/settings/organization/invoice-stamp/remove')) ?>">
     <?= csrf_field() ?>
 </form>

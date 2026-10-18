@@ -1,0 +1,93 @@
+/* ===== Quotation list: tick boxes, icon actions, three-dot menu ===== */
+
+/* Tick box column */
+.data-table .col-check { width: 44px; padding-right: 0; }
+.row-check { width: 17px; height: 17px; accent-color: var(--blue-600); cursor: pointer; vertical-align: middle; }
+.data-table tbody tr.is-selected { background: #f3f7ff; }
+.data-table tbody tr.is-selected:hover { background: #eef3ff; }
+
+/* Square icon buttons for View / Edit / Delete */
+.icon-action {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease;
+}
+.icon-action:hover { color: var(--blue-600); border-color: #c7d7fb; background: #f5f8ff; }
+.icon-action:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2); }
+.icon-action.icon-danger:hover { color: var(--danger); border-color: #fecdca; background: var(--danger-bg); }
+.icon-action:disabled { opacity: 0.45; cursor: not-allowed; }
+.icon-action:disabled:hover { color: var(--text-muted); border-color: var(--border); background: var(--surface); }
+
+/* Small reference line under a number (e.g. the quotation an invoice came from) */
+.ref-line { font-size: 0.76rem; margin-top: 2px; }
+
+/* Bar above the table with the selection count and the three-dot menu */
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  margin-bottom: 12px;
+  padding: 6px 8px 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  transition: border-color 200ms ease, background-color 200ms ease;
+}
+.bulk-bar.has-selection { border-color: #c7d7fb; background: #f5f8ff; }
+.bulk-status { font-size: 0.88rem; color: var(--text-muted); }
+.bulk-bar.has-selection .bulk-status { color: var(--navy-800); font-weight: 600; }
+.bulk-bar .kebab { position: relative; margin-left: auto; }
+
+.kebab-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  min-width: 210px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: 0 14px 34px rgba(11, 31, 58, 0.14);
+  transform-origin: top right;
+  animation: kebab-in 150ms ease;
+}
+.kebab-menu [role="menuitem"] {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.kebab-menu [role="menuitem"] small { font-size: 0.74rem; color: var(--text-muted); }
+.kebab-menu [role="menuitem"]:hover:not(:disabled),
+.kebab-menu [role="menuitem"]:focus-visible { outline: none; background: #f1f5ff; color: var(--blue-600); }
+.kebab-menu [role="menuitem"]:disabled { color: var(--text-muted); cursor: not-allowed; }
+
+@keyframes kebab-in {
+  from { opacity: 0; transform: scale(0.96) translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kebab-menu { animation: none; }
+  .icon-action, .bulk-bar { transition: none; }
+}

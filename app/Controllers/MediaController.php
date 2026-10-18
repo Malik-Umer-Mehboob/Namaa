@@ -41,6 +41,17 @@ final class MediaController
 
     public function stamp(Request $request): void
     {
+        $this->sendStamp('stamp_path', 'stamp_mime');
+    }
+
+    /** The stamp printed on invoices. */
+    public function invoiceStamp(Request $request): void
+    {
+        $this->sendStamp('invoice_stamp_path', 'invoice_stamp_mime');
+    }
+
+    private function sendStamp(string $pathColumn, string $mimeColumn): void
+    {
         $user = Auth::requireUser();
         $org = Auth::requireOrganization();
         if (!Organization::userBelongs((int) $org['id'], (int) $user['id'])) {
@@ -48,7 +59,7 @@ final class MediaController
             echo 'Forbidden';
             return;
         }
-        $path = (string) ($org['stamp_path'] ?? '');
+        $path = (string) ($org[$pathColumn] ?? '');
         if ($path === '' || str_contains($path, '..')) {
             http_response_code(404);
             echo 'Not found';
@@ -60,7 +71,7 @@ final class MediaController
             echo 'Not found';
             return;
         }
-        header('Content-Type: ' . ($org['stamp_mime'] ?: 'image/png'));
+        header('Content-Type: ' . (($org[$mimeColumn] ?? '') ?: 'image/png'));
         header('X-Content-Type-Options: nosniff');
         header('Cache-Control: private, max-age=3600');
         readfile($full);

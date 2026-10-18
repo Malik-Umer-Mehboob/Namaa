@@ -23,19 +23,20 @@ final class QuotationController
         $user = Auth::requireUser();
         $org = Auth::requireCompleteSetup();
 
+        $mode = $this->mode($request);
         $search = mb_substr($request->string('q'), 0, 100);
         $salesmanId = (int) $request->string('salesman');
         $page = max(1, (int) $request->string('page', '1'));
 
-        $result = Quotation::paginate((int) $org['id'], $search, $salesmanId, $page);
+        $result = Quotation::paginate((int) $org['id'], $mode, $search, $salesmanId, $page);
         $pages = max(1, (int) ceil($result['total'] / Quotation::PER_PAGE));
         if ($page > $pages) {
             $page = $pages;
-            $result = Quotation::paginate((int) $org['id'], $search, $salesmanId, $page);
+            $result = Quotation::paginate((int) $org['id'], $mode, $search, $salesmanId, $page);
         }
 
         View::render('quotations/index', [
-            'title' => 'Quotations',
+            'title' => $mode === 2 ? 'Quotations (Mode 2)' : 'Quotations',
             'user' => $user,
             'organization' => $org,
             'displayName' => OrganizationService::displayName($org),
@@ -46,9 +47,10 @@ final class QuotationController
             'search' => $search,
             'salesmanId' => $salesmanId,
             'salesmen' => Salesman::options((int) $org['id']),
+            'mode' => $mode,
             'breadcrumbs' => [
                 ['label' => 'Dashboard', 'href' => url('/dashboard')],
-                ['label' => 'Quotations'],
+                ['label' => $mode === 2 ? 'Quotations (Mode 2)' : 'Quotations'],
             ],
         ]);
     }
@@ -58,15 +60,23 @@ final class QuotationController
         $user = Auth::requireUser();
         $org = Auth::requireCompleteSetup();
 
+        $mode = $this->mode($request);
+        $emptyLine = $mode === 2
+            ? ['description' => '', 'quantity' => '', 'unit_price' => '']
+            : ['description' => '', 'quantity' => '1', 'unit_price' => '', 'vat_rate' => '15'];
+
         $this->renderForm($user, $org, [
-            'title' => 'Create quotation',
+            'title' => $mode === 2 ? 'Create quotation (Mode 2)' : 'Create quotation',
             'quotation' => [
+                'quote_mode' => $mode,
                 'customer_id' => '',
                 'salesman_id' => '',
                 'quote_date' => date('Y-m-d'),
+                'expiry_date' => date('Y-m-d', strtotime('+' . QuotationService::DEFAULT_VALID_DAYS . ' days')),
                 'project_name' => '',
                 'notes' => '',
-                'items' => [['description' => '', 'quantity' => '1', 'unit_price' => '', 'vat_rate' => '15']],
+                'vat_enabled' => 1,
+                'items' => [$emptyLine],
             ],
             'isEdit' => false,
             'customerOptions' => Customer::options((int) $org['id']),
@@ -81,11 +91,12 @@ final class QuotationController
         $org = Auth::requireCompleteSetup();
 
         $input = $this->input($request);
-        $result = QuotationService::validate($input, (int) $org['id']);
+        $mode = $this->mode($request);
+        $result = QuotationService::validate($input, (int) $org['id'], null, null, $mode);
         if (!$result['ok']) {
             Session::flashErrors($result['errors'], $input);
             Session::toast('error', 'Please correct the highlighted fields.');
-            redirect('/quotations/create');
+            redirect('/quotations/create' . ($mode === 2 ? '?mode=2' : ''));
         }
 
         $id = Quotation::create((int) $org['id'], $result['header'], $result['items']);
@@ -107,23 +118,37 @@ final class QuotationController
             redirect('/quotations');
         }
 
+        $isMode2 = (int) $quotation['quote_mode'] === 2;
         $items = [];
         foreach ($quotation['items'] as $row) {
+            if ($isMode2) {
+                // Mode 2: quantity is free text and the price may be empty.
+                $items[] = [
+                    'description' => $row['description'],
+                    'quantity' => (string) ($row['quantity_text'] ?? ''),
+                    'unit_price' => $row['unit_price'] === null ? '' : number_format((float) $row['unit_price'], 2, '.', ''),
+                ];
+                continue;
+            }
+            // Quantity and price are optional on a quotation, so they may be empty.
             $items[] = [
                 'description' => $row['description'],
-                'quantity' => fmt_qty($row['quantity']),
-                'unit_price' => number_format((float) $row['unit_price'], 2, '.', ''),
+                'quantity' => $row['quantity'] === null ? '' : fmt_qty($row['quantity']),
+                'unit_price' => $row['unit_price'] === null ? '' : number_format((float) $row['unit_price'], 2, '.', ''),
                 'vat_rate' => (string) (int) $row['vat_rate'],
             ];
         }
-        $quotation['items'] = $items ?: [['description' => '', 'quantity' => '1', 'unit_price' => '', 'vat_rate' => '15']];
+        $emptyLine = $isMode2
+            ? ['description' => '', 'quantity' => '', 'unit_price' => '']
+            : ['description' => '', 'quantity' => '1', 'unit_price' => '', 'vat_rate' => '15'];
+        $quotation['items'] = $items ?: [$emptyLine];
 
         $this->renderForm($user, $org, [
             'title' => 'Edit ' . $quotation['quote_number'],
             'quotation' => $quotation,
             'isEdit' => true,
             'customerOptions' => Customer::options((int) $org['id'], (int) $quotation['customer_id']),
-            'salesmanOptions' => Salesman::options((int) $org['id'], (int) $quotation['salesman_id']),
+            'salesmanOptions' => Salesman::options((int) $org['id'], (int) ($quotation['salesman_id'] ?? 0)),
             'crumb' => 'Edit ' . $quotation['quote_number'],
         ]);
     }
@@ -141,7 +166,8 @@ final class QuotationController
         }
 
         $input = $this->input($request);
-        $result = QuotationService::validate($input, (int) $org['id'], (int) $existing['customer_id'], (int) $existing['salesman_id']);
+        // The mode never changes after the quotation is created.
+        $result = QuotationService::validate($input, (int) $org['id'], (int) $existing['customer_id'], (int) ($existing['salesman_id'] ?? 0), (int) $existing['quote_mode']);
         if (!$result['ok']) {
             Session::flashErrors($result['errors'], $input);
             Session::toast('error', 'Please correct the highlighted fields.');
@@ -167,7 +193,7 @@ final class QuotationController
         } else {
             Session::toast('error', 'Quotation not found.');
         }
-        redirect('/quotations');
+        redirect($this->listPath($this->mode($request)));
     }
 
     /** Printable quotation (use the browser's Print / Save as PDF). */
@@ -222,19 +248,22 @@ final class QuotationController
 
     private function renderForm(array $user, array $org, array $data): void
     {
-        View::render('quotations/form', [
+        // Mode 2 has its own form (free-text quantity, optional price, VAT switch).
+        $mode = (int) ($data['quotation']['quote_mode'] ?? 1) === 2 ? 2 : 1;
+        View::render($mode === 2 ? 'quotations/form_mode2' : 'quotations/form', [
             'title' => $data['title'],
             'user' => $user,
             'organization' => $org,
             'displayName' => OrganizationService::displayName($org),
             'quotation' => $data['quotation'],
             'isEdit' => $data['isEdit'],
+            'mode' => $mode,
             'customerOptions' => $data['customerOptions'],
             'salesmanOptions' => $data['salesmanOptions'],
             'vatRates' => QuotationService::VAT_RATES,
             'breadcrumbs' => [
                 ['label' => 'Dashboard', 'href' => url('/dashboard')],
-                ['label' => 'Quotations', 'href' => url('/quotations')],
+                ['label' => $mode === 2 ? 'Quotations (Mode 2)' : 'Quotations', 'href' => url($this->listPath($mode))],
                 ['label' => $data['crumb']],
             ],
         ]);
@@ -247,10 +276,26 @@ final class QuotationController
             'customer_id' => $request->string('customer_id'),
             'salesman_id' => $request->string('salesman_id'),
             'quote_date' => $request->string('quote_date'),
+            'expiry_date' => $request->string('expiry_date'),
             'project_name' => $request->string('project_name'),
             'notes' => $request->string('notes'),
+            'discount_enabled' => $request->string('discount_enabled', '0'),
+            'discount_amount' => $request->string('discount_amount'),
+            'vat_enabled' => $request->string('vat_enabled', '0'),
             'items' => is_array($items) ? $items : [],
         ];
+    }
+
+    /** Mode from the query string or form: 2 = Mode 2, anything else = Mode 1. */
+    private function mode(Request $request): int
+    {
+        return (int) $request->string('mode') === 2 ? 2 : 1;
+    }
+
+    /** List page of a mode, e.g. /quotations?mode=2 */
+    private function listPath(int $mode): string
+    {
+        return $mode === 2 ? '/quotations?mode=2' : '/quotations';
     }
 
     private function json(array $data, int $status = 200): never

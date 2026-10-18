@@ -116,6 +116,15 @@ final class Organization
         $stmt->execute([$path, $mime, $id]);
     }
 
+    /** Separate stamp printed on invoices (the company stamp is used on quotations). */
+    public static function updateInvoiceStamp(int $id, ?string $path, ?string $mime): void
+    {
+        $stmt = Database::pdo()->prepare(
+            'UPDATE organizations SET invoice_stamp_path = ?, invoice_stamp_mime = ?, updated_at = NOW() WHERE id = ?'
+        );
+        $stmt->execute([$path, $mime, $id]);
+    }
+
     public static function crnTaken(string $crn, int $exceptId): bool
     {
         $stmt = Database::pdo()->prepare('SELECT id FROM organizations WHERE crn = ? AND id <> ? LIMIT 1');

@@ -93,32 +93,36 @@
       reader.readAsDataURL(file);
     });
 
-    /* ---------- Stamp preview ---------- */
-    const stampInput = document.getElementById('stamp');
-    const stampPreview = document.querySelector('[data-stamp-preview]');
-    stampInput?.addEventListener('change', () => {
-      const file = stampInput.files && stampInput.files[0];
-      if (!file || !stampPreview) return;
-      if (file.size > 5 * 1024 * 1024) {
-        alert('Stamp must be 5 MB or smaller.');
-        stampInput.value = '';
-        return;
-      }
-      if (!['image/png', 'image/jpeg', 'image/jpg'].includes(file.type)) {
-        alert('Stamp must be a PNG or JPG image.');
-        stampInput.value = '';
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        stampPreview.innerHTML = '';
-        const img = document.createElement('img');
-        img.src = reader.result;
-        img.alt = 'Stamp preview';
-        stampPreview.appendChild(img);
-      };
-      reader.readAsDataURL(file);
-    });
+    /* ---------- Stamp previews (quotation stamp and invoice stamp) ---------- */
+    function stampPreview(inputId, previewSelector) {
+      const input = document.getElementById(inputId);
+      const preview = document.querySelector(previewSelector);
+      input?.addEventListener('change', () => {
+        const file = input.files && input.files[0];
+        if (!file || !preview) return;
+        if (file.size > 5 * 1024 * 1024) {
+          alert('Stamp must be 5 MB or smaller.');
+          input.value = '';
+          return;
+        }
+        if (!['image/png', 'image/jpeg', 'image/jpg'].includes(file.type)) {
+          alert('Stamp must be a PNG or JPG image.');
+          input.value = '';
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          preview.innerHTML = '';
+          const img = document.createElement('img');
+          img.src = reader.result;
+          img.alt = 'Stamp preview';
+          preview.appendChild(img);
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    stampPreview('stamp', '[data-stamp-preview]');
+    stampPreview('invoice_stamp', '[data-invoice-stamp-preview]');
 
     function syncVat() {
       if (!vatField) return;
