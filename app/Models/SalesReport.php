@@ -8,7 +8,7 @@ use App\Core\Database;
 
 /**
  * Read-only figures for the Reporting module: each salesman's invoices (their "datasheet").
- * Deleted invoices and copies whose date has not been picked yet are left out.
+ * Only issued invoices count; drafts and deleted invoices are left out.
  */
 final class SalesReport
 {
@@ -18,7 +18,7 @@ final class SalesReport
         $stmt = Database::pdo()->prepare(
             'SELECT id, invoice_number, invoice_date, customer_name, subtotal, discount_amount, vat_total, total
              FROM invoices
-             WHERE organization_id = ? AND salesman_id = ? AND deleted_at IS NULL AND date_pending = 0
+             WHERE organization_id = ? AND salesman_id = ? AND deleted_at IS NULL AND status = \'issued\'
                AND invoice_date BETWEEN ? AND ?
              ORDER BY invoice_date ASC, id ASC'
         );

@@ -64,17 +64,23 @@ $extraJs = 'js/quotations-list.js';
                         <th class="num">VAT</th>
                         <th class="num">Total</th>
                         <th>Salesman</th>
+                        <th>Status</th>
                         <th class="col-actions">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                 <?php foreach ($invoices as $inv): ?>
+                    <?php
+                    $label = \App\Models\Invoice::label($inv);
+                    $issued = \App\Models\Invoice::isIssued($inv);
+                    ?>
                     <tr<?= !empty($newId) && (int) $inv['id'] === (int) $newId ? ' class="is-new"' : '' ?>>
                         <td>
-                            <a href="<?= e(url('/invoices/view?id=' . (int) $inv['id'])) ?>"><strong><?= e($inv['invoice_number']) ?></strong></a>
-                            <?php if (!empty($inv['quotation_number'])): ?>
-                                <div class="muted ref-line">from <?= e($inv['quotation_number']) ?></div>
-                            <?php endif; ?>
+                            <a href="<?= e(url('/invoices/view?id=' . (int) $inv['id'])) ?>"><strong class="<?= $issued ? '' : 'draft-label' ?>"><?= e($label) ?></strong></a>
+                            <div class="muted ref-line">
+                                <?= ($inv['invoice_type'] ?? 'standard') === 'simplified' ? 'Simplified' : 'Standard' ?>
+                                <?php if (!empty($inv['quotation_number'])): ?> · from <?= e($inv['quotation_number']) ?><?php endif; ?>
+                            </div>
                         </td>
                         <td>
                             <?php if ((int) ($inv['date_pending'] ?? 0) === 1): ?>
@@ -88,12 +94,33 @@ $extraJs = 'js/quotations-list.js';
                         <td class="num"><?= e(fmt_money($inv['vat_total'])) ?></td>
                         <td class="num"><span class="cur">SAR</span> <strong><?= e(fmt_money($inv['total'])) ?></strong></td>
                         <td dir="auto"><?= e($inv['salesman_name']) ?> <span class="muted">#<?= e($inv['salesman_code']) ?></span></td>
+                        <td>
+                            <?php if ($issued): ?>
+                                <span class="status-badge status-issued" title="Issued <?= e((string) $inv['issued_at']) ?>">ISSUED</span>
+                            <?php else: ?>
+                                <span class="status-badge status-draft">DRAFT</span>
+                            <?php endif; ?>
+                        </td>
                         <td class="col-actions">
-                            <a class="icon-action" href="<?= e(url('/invoices/view?id=' . (int) $inv['id'])) ?>" title="View" aria-label="View <?= e($inv['invoice_number']) ?>"><?= $icon('view') ?></a>
-                            <a class="icon-action" href="<?= e(url('/invoices/edit?id=' . (int) $inv['id'])) ?>" title="Edit" aria-label="Edit <?= e($inv['invoice_number']) ?>"><?= $icon('edit') ?></a>
+                            <a class="icon-action" href="<?= e(url('/invoices/view?id=' . (int) $inv['id'])) ?>" title="View" aria-label="View <?= e($label) ?>"><?= $icon('view') ?></a>
+                            <?php if ($issued): ?>
+                                <span class="icon-action is-locked" title="Issued invoices are locked" aria-label="<?= e($label) ?> is locked"><?= $icon('lock') ?></span>
+                            <?php else: ?>
+                                <a class="icon-action" href="<?= e(url('/invoices/edit?id=' . (int) $inv['id'])) ?>" title="Edit" aria-label="Edit <?= e($label) ?>"><?= $icon('edit') ?></a>
+                            <?php endif; ?>
                             <div class="row-menu" data-row-menu>
-                                <button type="button" class="icon-action" data-row-menu-toggle aria-haspopup="menu" aria-expanded="false" title="More actions" aria-label="More actions for <?= e($inv['invoice_number']) ?>"><?= $icon('more') ?></button>
+                                <button type="button" class="icon-action" data-row-menu-toggle aria-haspopup="menu" aria-expanded="false" title="More actions" aria-label="More actions for <?= e($label) ?>"><?= $icon('more') ?></button>
                                 <div class="kebab-menu row-menu-list" role="menu" data-row-menu-list hidden>
+                                    <?php if (!$issued): ?>
+                                        <form method="post" action="<?= e(url('/invoices/issue')) ?>"
+                                              onsubmit="return confirm('Issue <?= e($label) ?> now? It gets its invoice number and the ZATCA QR code, and can no longer be edited or deleted.');">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
+                                            <input type="hidden" name="back" value="list">
+                                            <button type="submit" role="menuitem" class="is-primary"><span class="mi"><?= $icon('issue') ?>Issue invoice</span></button>
+                                        </form>
+                                        <div class="menu-sep" role="separator"></div>
+                                    <?php endif; ?>
                                     <button type="button" role="menuitem" data-download-pdf data-url="<?= e(url('/invoices/view?id=' . (int) $inv['id'] . '&pdf=1')) ?>"><span class="mi"><?= $icon('print') ?>Print / Download</span><small data-pdf-state></small></button>
                                     <form method="post" action="<?= e(url('/invoices/copy')) ?>">
                                         <?= csrf_field() ?>
@@ -101,11 +128,15 @@ $extraJs = 'js/quotations-list.js';
                                         <button type="submit" role="menuitem"><span class="mi"><?= $icon('copy') ?>Make a copy</span></button>
                                     </form>
                                     <div class="menu-sep" role="separator"></div>
-                                    <form method="post" action="<?= e(url('/invoices/delete')) ?>" onsubmit="return confirm('Delete invoice <?= e($inv['invoice_number']) ?>?<?= !empty($inv['quotation_number']) ? ' Quotation ' . e($inv['quotation_number']) . ' will go back to the quotation list.' : '' ?>');">
-                                        <?= csrf_field() ?>
-                                        <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
-                                        <button type="submit" role="menuitem" class="is-danger"><span class="mi"><?= $icon('delete') ?>Delete</span></button>
-                                    </form>
+                                    <?php if ($issued): ?>
+                                        <button type="button" role="menuitem" disabled><span class="mi"><?= $icon('delete') ?>Delete</span><small>Issued: use a credit note</small></button>
+                                    <?php else: ?>
+                                        <form method="post" action="<?= e(url('/invoices/delete')) ?>" onsubmit="return confirm('Delete <?= e($label) ?>?<?= !empty($inv['quotation_number']) ? ' Quotation ' . e($inv['quotation_number']) . ' will go back to the quotation list.' : '' ?>');">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
+                                            <button type="submit" role="menuitem" class="is-danger"><span class="mi"><?= $icon('delete') ?>Delete</span></button>
+                                        </form>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         </td>

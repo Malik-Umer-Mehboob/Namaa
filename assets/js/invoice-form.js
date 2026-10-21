@@ -250,6 +250,39 @@
       if (el.matches('[data-required]') && el.value.trim() !== '') el.setAttribute('aria-invalid', 'false');
     });
 
+    /* ---------- Invoice type: standard (B2B) or simplified (B2C) ---------- */
+    // On a simplified invoice the customer's VAT number and address are optional.
+    function syncType() {
+      const simplified = form.querySelector('[data-type-radio]:checked')?.value === 'simplified';
+      form.classList.toggle('is-simplified', simplified);
+      form.querySelectorAll('[data-std-required]').forEach((input) => {
+        if (simplified) {
+          input.removeAttribute('data-required');
+          input.setAttribute('aria-invalid', 'false');
+          input.closest('.field')?.querySelector('.error')?.remove();
+        } else {
+          input.setAttribute('data-required', '');
+        }
+      });
+    }
+    form.querySelectorAll('[data-type-radio]').forEach((radio) => radio.addEventListener('change', syncType));
+    syncType();
+
+    /* ---------- Save draft / Save & issue ---------- */
+    const saveAction = form.querySelector('[data-save-action]');
+    form.querySelectorAll('[data-save]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        if (btn.dataset.save === 'issue') {
+          const ok = window.confirm('Issue this invoice now?\n\nIt gets its invoice number and the ZATCA QR code, and after that it can no longer be edited or deleted.');
+          if (!ok) {
+            e.preventDefault();
+            return;
+          }
+        }
+        if (saveAction) saveAction.value = btn.dataset.save;
+      });
+    });
+
     /* ---------- Check required fields before sending ---------- */
     function lineIsEmpty(row) {
       return ['textarea', '[name$="[quantity]"]', '[name$="[unit_price]"]']

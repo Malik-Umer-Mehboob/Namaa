@@ -89,7 +89,9 @@ final class InvoiceService
         }
 
         // Customer VAT number and address: all required on an invoice, except the additional number.
-        $errors += self::validateCustomer($input, (string) ($customer['country_code'] ?? 'SA'));
+        // Standard (B2B) or simplified (B2C) tax invoice.
+        $type = (string) ($input['invoice_type'] ?? 'standard') === 'simplified' ? 'simplified' : 'standard';
+        $errors += self::validateCustomer($input, (string) ($customer['country_code'] ?? 'SA'), $type === 'standard');
 
         $items = self::validateItems($input['items'] ?? [], $errors);
 
@@ -126,6 +128,7 @@ final class InvoiceService
             'errors' => $errors,
             'customer' => $customerData,
             'header' => [
+                'invoice_type' => $type,
                 'customer_id' => (int) ($customer['id'] ?? 0),
                 'salesman_id' => $salesmanId,
                 'invoice_date' => $date,
@@ -153,24 +156,26 @@ final class InvoiceService
     }
 
     /** @return array<string,string> */
-    private static function validateCustomer(array $input, string $countryCode): array
+    /**
+     * Customer VAT number and address. Required on a standard (B2B) invoice; optional on a simplified
+     * (B2C) invoice, where anything filled in is still checked.
+     */
+    private static function validateCustomer(array $input, string $countryCode, bool $required = true): array
     {
         $v = Validator::make($input);
 
-        $v->required('customer_vat_number', 'Customer VAT number');
+        if ($required) {
+            $v->required('customer_vat_number', 'Customer VAT number');
+            $v->required('customer_building_number', 'Building number');
+            $v->required('customer_street_address', 'Street');
+            $v->required('customer_district', 'District');
+            $v->required('customer_city', 'City');
+            $v->required('customer_postal_code', 'Postal code');
+        }
         $v->vatNumber('customer_vat_number', false);
-
-        $v->required('customer_building_number', 'Building number');
-        $v->required('customer_street_address', 'Street')
-            ->max('customer_street_address', 255, 'Street')
-            ->addressText('customer_street_address', 'Street');
-        $v->required('customer_district', 'District')
-            ->max('customer_district', 150, 'District')
-            ->addressText('customer_district', 'District');
-        $v->required('customer_city', 'City')
-            ->max('customer_city', 150, 'City')
-            ->addressText('customer_city', 'City');
-        $v->required('customer_postal_code', 'Postal code');
+        $v->max('customer_street_address', 255, 'Street')->addressText('customer_street_address', 'Street');
+        $v->max('customer_district', 150, 'District')->addressText('customer_district', 'District');
+        $v->max('customer_city', 150, 'City')->addressText('customer_city', 'City');
 
         // Saudi National Address uses fixed-length numbers; other GCC countries are more flexible.
         if ($countryCode === 'SA') {

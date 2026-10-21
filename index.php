@@ -59,6 +59,7 @@ $router->post('/quotations/preview', [QuotationController::class, 'preview']);
 $router->post('/quotations/copy', [QuotationController::class, 'copy']);
 $router->post('/invoices/copy', [InvoiceController::class, 'copy']);
 $router->post('/invoices/delete', [InvoiceController::class, 'delete']);
+$router->post('/invoices/issue', [InvoiceController::class, 'issue']);
 $router->post('/invoices/preview', [InvoiceController::class, 'preview']);
 $router->get('/invoices', [InvoiceController::class, 'index']);
 $router->get('/invoices/create', [InvoiceController::class, 'create']);

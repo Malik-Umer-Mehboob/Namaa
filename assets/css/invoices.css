@@ -88,3 +88,53 @@
   .form-alert:not([hidden]) { animation: none; }
   [data-customer-fields].is-filled input { animation: none; }
 }
+
+/* ===== Draft / issued, standard / simplified ===== */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.status-draft { color: #b54708; background: #fff6e8; border: 1px solid #fde1b4; }
+.status-issued { color: var(--success); background: var(--success-bg); border: 1px solid #b9e6df; }
+.mode-badge.status-badge { margin-left: 8px; vertical-align: middle; }
+.draft-label { color: var(--text-muted); font-style: italic; }
+.icon-action.is-locked { cursor: default; opacity: 0.55; }
+.icon-action.is-locked:hover { color: var(--text-muted); border-color: var(--border); background: var(--surface); }
+.kebab-menu [role="menuitem"].is-primary { color: var(--success); font-weight: 600; }
+.kebab-menu [role="menuitem"].is-primary:hover { background: var(--success-bg); color: var(--success); }
+
+/* Invoice type picker on the form */
+.type-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 16px; }
+.type-option { position: relative; cursor: pointer; }
+.type-option input { position: absolute; opacity: 0; pointer-events: none; }
+.type-card {
+  display: grid;
+  gap: 3px;
+  height: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+.type-card strong { font-size: 0.92rem; color: var(--navy-800); }
+.type-card strong .ar { margin-left: 6px; font-weight: 600; color: var(--text-muted); }
+.type-card small { font-size: 0.78rem; color: var(--text-muted); }
+.type-option:hover .type-card { border-color: #c7d7fb; }
+.type-option input:checked + .type-card { border-color: var(--blue-500); background: #f5f8ff; box-shadow: 0 0 0 1px var(--blue-500) inset; }
+.type-option input:focus-visible + .type-card { box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2); }
+
+/* Required on standard invoices, optional on simplified ones */
+[data-simp-only] { display: none; }
+.is-simplified [data-simp-only] { display: inline; }
+.is-simplified p[data-simp-only] { display: block; }
+.is-simplified [data-std-only] { display: none; }
+
+@media (max-width: 640px) {
+  .type-switch { grid-template-columns: 1fr; }
+}

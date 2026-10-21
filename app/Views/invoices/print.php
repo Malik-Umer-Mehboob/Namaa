@@ -23,6 +23,12 @@ $isPreview = !empty($preview) || $isPdf;
 // The invoice stamp is printed when the organization has one and it is switched on for this invoice.
 $showStamp = !empty($org['invoice_stamp_path']) && (int) ($inv['show_stamp'] ?? 1) === 1;
 $notesHtml = \App\Core\RichText::render($inv['notes'] ?? null);
+// Draft or issued; standard (B2B) or simplified (B2C). Only issued invoices carry a number and the ZATCA QR code.
+$isIssued = ($inv['status'] ?? 'draft') === 'issued';
+$isSimplified = ($inv['invoice_type'] ?? 'standard') === 'simplified';
+$numberLabel = !empty($inv['invoice_number']) ? (string) $inv['invoice_number'] : 'Draft';
+$issueTime = $isIssued && !empty($inv['issued_at']) ? date('H:i', strtotime($inv['issued_at'])) : '';
+$qr = $qr ?? null;
 
 // Customer address as saved on the invoice.
 $customerCountry = $countries[$inv['customer_country_code']] ?? (string) $inv['customer_country_code'];
@@ -43,12 +49,33 @@ $customerAddress = implode(', ', array_filter(
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= e($inv['invoice_number']) ?> · <?= e($inv['customer_name']) ?></title>
+    <title><?= e($numberLabel) ?> · <?= e($inv['customer_name']) ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= e(asset('css/quote-print.css')) ?>">
     <style>
+        /* Draft watermark: a draft is not a tax invoice until it is issued. */
+        .draft-mark {
+            position: absolute; top: 38%; left: 0; right: 0; text-align: center; pointer-events: none;
+            font: 700 72px/1 Inter, sans-serif; letter-spacing: 8px; color: rgba(180, 35, 24, 0.09);
+            transform: rotate(-24deg);
+        }
+        .draft-note { margin: -4px 0 12px; font-size: 10px; color: #b42318; font-weight: 600; text-align: center; }
+        /* QR code next to the totals */
+        .totals-row { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
+        .totals-row .totals { margin: 0 0 0 auto; }
+        .qr-box { flex: none; width: 118px; text-align: center; font-size: 8.5px; color: #5c6b80; }
+        .qr-box svg, .qr-box img { display: block; width: 110px; height: 110px; margin: 0 auto 4px; }
+        /* Toolbar extras on the invoice page */
+        .tb-form { display: inline; margin: 0; }
+        .tb-issue { background: #0f766e; border-color: #0f766e; color: #fff; cursor: pointer; }
+        .tb-tag { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+        .tb-issued { background: #f0fdfa; color: #0f766e; border: 1px solid #b9e6df; }
+        .tb-toast { max-width: 794px; margin: 10px auto 0; padding: 10px 14px; border-radius: 10px; font-size: 13px; border: 1px solid #b9e6df; background: #f0fdfa; color: #0f766e; animation: tb-in 220ms ease; }
+        .tb-toast-error { border-color: #fecdca; background: #fef3f2; color: #b42318; }
+        @keyframes tb-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+        .qr-placeholder { display: grid; place-items: center; width: 110px; height: 110px; margin: 0 auto 4px; border: 1px dashed #cfd8e6; border-radius: 6px; font-size: 9px; color: #8a97a8; padding: 8px; }
         /* Notes from the text editor */
         .notes-text p, .notes-text div { margin: 0; }
         .notes-text ul, .notes-text ol { margin: 4px 0; padding-left: 20px; }
@@ -64,10 +91,23 @@ $customerAddress = implode(', ', array_filter(
 <?php if (!$isPreview): ?>
 <div class="toolbar no-print">
     <a class="tb-btn" href="<?= e(url('/invoices')) ?>">← Back to invoices</a>
-    <a class="tb-btn" href="<?= e(url('/invoices/edit?id=' . (int) $inv['id'])) ?>">Edit</a>
+    <?php if ($isIssued): ?>
+        <span class="tb-tag tb-issued">Issued<?= $issueTime !== '' ? ' ' . e(date('Y-m-d', strtotime($inv['issued_at']))) . ' ' . e($issueTime) : '' ?> · locked</span>
+    <?php else: ?>
+        <a class="tb-btn" href="<?= e(url('/invoices/edit?id=' . (int) $inv['id'])) ?>">Edit</a>
+        <form method="post" action="<?= e(url('/invoices/issue')) ?>" class="tb-form"
+              onsubmit="return confirm('Issue this invoice now? It gets its invoice number and the ZATCA QR code, and can no longer be edited or deleted.');">
+            <?= csrf_field() ?>
+            <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
+            <button class="tb-btn tb-issue" type="submit">Issue invoice</button>
+        </form>
+    <?php endif; ?>
     <button class="tb-btn primary" type="button" data-print>Print / Download PDF</button>
     <span class="tb-hint">To save a PDF, choose “Save as PDF” as the destination in the print window.</span>
 </div>
+<?php foreach (($toasts ?? []) as $toast): ?>
+    <div class="tb-toast no-print tb-toast-<?= e((string) ($toast['type'] ?? 'info')) ?>" role="status"><?= e((string) ($toast['message'] ?? '')) ?></div>
+<?php endforeach; ?>
 <?php endif; ?>
 
 <main class="sheet">
@@ -94,7 +134,17 @@ $customerAddress = implode(', ', array_filter(
         </div>
     </header>
 
-    <h1 class="doc-title">Tax Invoice <span class="ar">فاتورة ضريبية</span></h1>
+    <?php if (!$isIssued): ?>
+        <div class="draft-mark" aria-hidden="true">DRAFT</div>
+    <?php endif; ?>
+    <?php if ($isSimplified): ?>
+        <h1 class="doc-title">Simplified Tax Invoice <span class="ar">فاتورة ضريبية مبسطة</span></h1>
+    <?php else: ?>
+        <h1 class="doc-title">Tax Invoice <span class="ar">فاتورة ضريبية</span></h1>
+    <?php endif; ?>
+    <?php if (!$isIssued && !$isPreview): ?>
+        <p class="draft-note">Draft: not issued yet, not valid as a tax invoice.</p>
+    <?php endif; ?>
 
     <table class="info">
         <tr>
@@ -102,11 +152,13 @@ $customerAddress = implode(', ', array_filter(
             <td colspan="4" dir="auto"><?= e($inv['customer_name']) ?></td>
             <th class="ar" dir="rtl">العميل</th>
         </tr>
+        <?php if (!empty($inv['customer_vat_number'])): ?>
         <tr>
             <th>Customer VAT</th>
             <td colspan="4"><?= e($inv['customer_vat_number']) ?></td>
             <th class="ar" dir="rtl">الرقم الضريبي للعميل</th>
         </tr>
+        <?php endif; ?>
         <tr>
             <th>Address</th>
             <td colspan="4" dir="auto"><?= e($customerAddress) ?></td>
@@ -114,10 +166,10 @@ $customerAddress = implode(', ', array_filter(
         </tr>
         <tr>
             <th>Number</th>
-            <td><?= e($inv['invoice_number']) ?></td>
+            <td><?= e($numberLabel) ?></td>
             <th class="ar" dir="rtl">رقم الفاتورة</th>
             <th>Date of issue</th>
-            <td><?= e($inv['invoice_date']) ?></td>
+            <td><?= e($inv['invoice_date']) ?><?= $issueTime !== '' ? ' ' . e($issueTime) : '' ?></td>
             <th class="ar" dir="rtl">تاريخ الإصدار</th>
         </tr>
         <?php if (!empty($inv['expiry_date'])): ?>
@@ -174,6 +226,17 @@ $customerAddress = implode(', ', array_filter(
         </tbody>
     </table>
 
+    <div class="totals-row">
+    <?php if ($isIssued && $qr): ?>
+        <div class="qr-box">
+            <div data-qr="<?= e($qr) ?>"></div>
+            ZATCA QR
+        </div>
+    <?php elseif (!$isIssued): ?>
+        <div class="qr-box"><div class="qr-placeholder">ZATCA QR code is added when the invoice is issued</div></div>
+    <?php else: ?>
+        <div class="qr-box"><div class="qr-placeholder">Add the company VAT number in Settings → Organization to print the ZATCA QR code</div></div>
+    <?php endif; ?>
     <table class="totals">
         <tr><th>Subtotal <span class="ar">المجموع الفرعي</span></th><td class="cur">SAR</td><td class="num"><?= e(fmt_money($inv['subtotal'])) ?></td></tr>
         <?php if ((float) ($inv['discount_amount'] ?? 0) > 0): ?>
@@ -182,6 +245,21 @@ $customerAddress = implode(', ', array_filter(
         <tr><th>Total VAT <span class="ar">إجمالي ضريبة القيمة المضافة</span></th><td class="cur">SAR</td><td class="num"><?= e(fmt_money($inv['vat_total'])) ?></td></tr>
         <tr class="grand"><th>Total <span class="ar">المجموع شامل القيمة المضافة</span></th><td class="cur">SAR</td><td class="num"><?= e(fmt_money($inv['total'])) ?></td></tr>
     </table>
+    </div>
+    <?php if ($isIssued && $qr): ?>
+    <script src="<?= e(asset('vendor/qrcode.js')) ?>"></script>
+    <script>
+        // Draws the ZATCA QR code (Base64 TLV text) as SVG, before printing or PDF export starts.
+        (function () {
+            var box = document.querySelector('[data-qr]');
+            if (!box || typeof qrcode !== 'function') return;
+            var qr = qrcode(0, 'M');
+            qr.addData(box.getAttribute('data-qr'));
+            qr.make();
+            box.innerHTML = qr.createSvgTag({ cellSize: 3, margin: 0, scalable: true });
+        })();
+    </script>
+    <?php endif; ?>
 
     <?php if ($notesHtml !== '' || $showStamp): ?>
     <section class="notes-row">
@@ -201,7 +279,7 @@ $customerAddress = implode(', ', array_filter(
         <div class="foot-name">
             <?= e($names['en']) ?><?= ($names['en'] !== '' && $names['ar'] !== '') ? ' · ' : '' ?><span class="ar"><?= e($names['ar']) ?></span>
         </div>
-        <div class="foot-num"><?= e($inv['invoice_number']) ?></div>
+        <div class="foot-num"><?= e($numberLabel) ?></div>
     </footer>
 </main>
 
@@ -217,7 +295,7 @@ $customerAddress = implode(', ', array_filter(
 <script>
     // Builds the PDF from this page and downloads it, then tells the list page it is done.
     (function () {
-        var fileName = <?= json_encode((string) $inv['invoice_number'] . '.pdf') ?>;
+        var fileName = <?= json_encode($numberLabel . '.pdf') ?>;
         function done(ok) {
             try { window.parent.postMessage({ type: 'pdf-done', ok: ok, file: fileName }, window.location.origin); } catch (e) {}
         }

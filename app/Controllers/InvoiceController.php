@@ -17,6 +17,7 @@ use App\Services\CustomerService;
 use App\Services\InvoiceService;
 use App\Services\OrganizationService;
 use App\Services\QuotationService;
+use App\Services\ZatcaQr;
 
 final class InvoiceController
 {
@@ -63,6 +64,7 @@ final class InvoiceController
         $org = Auth::requireCompleteSetup();
 
         $invoice = [
+            'invoice_type' => Invoice::TYPE_STANDARD,
             'customer_id' => '',
             'customer_country_code' => 'SA',
             'salesman_id' => '',
@@ -109,6 +111,7 @@ final class InvoiceController
         }
 
         $invoice = [
+            'invoice_type' => Invoice::TYPE_STANDARD,
             'quotation_id' => (int) $quotation['id'],
             'quotation_number' => $quotation['quote_number'],
             'customer_id' => (string) $quotation['customer_id'],
@@ -165,16 +168,13 @@ final class InvoiceController
             $id = Invoice::createDirect((int) $org['id'], $result['header'], $result['items'], $result['customer']);
         }
 
-        $saved = Invoice::find((int) $org['id'], $id);
         AuditLog::record((int) $org['id'], (int) $user['id'], 'invoice.created', [
             'invoice_id' => $id,
-            'number' => $saved['invoice_number'] ?? null,
             'quotation_id' => $quotation ? $quotationId : null,
         ], $request->ip);
 
         $from = $quotation ? ' from ' . $quotation['quote_number'] : '';
-        Session::toast('success', 'Invoice ' . ($saved['invoice_number'] ?? '') . ' created' . $from . '.');
-        redirect('/invoices/view?id=' . $id);
+        $this->finishSave($request, (int) $org['id'], (int) $user['id'], $id, 'Draft invoice saved' . $from . '.');
     }
 
     public function edit(Request $request): void
@@ -187,6 +187,7 @@ final class InvoiceController
             Session::toast('error', 'Invoice not found.');
             redirect('/invoices');
         }
+        $this->denyIfIssued($invoice);
 
         $items = [];
         foreach ($invoice['items'] as $row) {
@@ -213,13 +214,13 @@ final class InvoiceController
         }
 
         $this->renderForm($user, $org, [
-            'title' => 'Edit ' . $invoice['invoice_number'],
+            'title' => 'Edit ' . Invoice::label($invoice),
             'invoice' => $invoice,
             'isEdit' => true,
             'quotation' => $this->sourceQuotation($invoice),
             'customerOptions' => Customer::options((int) $org['id'], (int) $invoice['customer_id']),
             'salesmanOptions' => Salesman::options((int) $org['id'], (int) $invoice['salesman_id']),
-            'crumb' => 'Edit ' . $invoice['invoice_number'],
+            'crumb' => 'Edit ' . Invoice::label($invoice),
         ]);
     }
 
@@ -238,12 +239,12 @@ final class InvoiceController
         }
 
         AuditLog::record((int) $org['id'], (int) $user['id'], 'invoice.copied', [
-            'from' => $source['invoice_number'],
+            'from' => Invoice::label($source),
             'invoice_id' => $copy['id'],
             'number' => $copy['invoice_number'],
         ], $request->ip);
 
-        Session::toast('success', 'Copy ' . $copy['invoice_number'] . ' created from ' . $source['invoice_number'] . '.');
+        Session::toast('success', 'Copy saved as ' . $copy['invoice_number'] . ' (draft) from ' . Invoice::label($source) . '. It gets its invoice number when you issue it.');
         redirect('/invoices?new=' . $copy['id']);
     }
 
@@ -255,13 +256,17 @@ final class InvoiceController
 
         $id = (int) $request->string('id');
         $invoice = Invoice::find((int) $org['id'], $id);
+        if ($invoice && Invoice::isIssued($invoice)) {
+            Session::toast('error', 'Issued invoices cannot be deleted. Correct them with a credit note.');
+            redirect('/invoices');
+        }
         if ($invoice && Invoice::delete((int) $org['id'], $id)) {
             AuditLog::record((int) $org['id'], (int) $user['id'], 'invoice.deleted', [
                 'invoice_id' => $id,
-                'number' => $invoice['invoice_number'],
+                'number' => Invoice::label($invoice),
             ], $request->ip);
             $back = !empty($invoice['quotation_number']) ? ' Quotation ' . $invoice['quotation_number'] . ' is back in the quotation list.' : '';
-            Session::toast('success', 'Invoice ' . $invoice['invoice_number'] . ' deleted.' . $back);
+            Session::toast('success', Invoice::label($invoice) . ' deleted.' . $back);
         } else {
             Session::toast('error', 'Invoice not found.');
         }
@@ -279,6 +284,7 @@ final class InvoiceController
             Session::toast('error', 'Invoice not found.');
             redirect('/invoices');
         }
+        $this->denyIfIssued($existing);
 
         $input = $this->input($request);
         $customerId = (int) $input['customer_id'];
@@ -302,8 +308,7 @@ final class InvoiceController
         Invoice::update((int) $org['id'], $id, $result['header'], $result['items'], $result['customer']);
         AuditLog::record((int) $org['id'], (int) $user['id'], 'invoice.updated', ['invoice_id' => $id], $request->ip);
 
-        Session::toast('success', 'Invoice ' . $existing['invoice_number'] . ' updated.');
-        redirect('/invoices/view?id=' . $id);
+        $this->finishSave($request, (int) $org['id'], (int) $user['id'], $id, Invoice::label($existing) . ' saved.');
     }
 
     /**
@@ -341,7 +346,8 @@ final class InvoiceController
         $salesman = $header['salesman_id'] > 0 ? Salesman::find((int) $org['id'], (int) $header['salesman_id']) : null;
         $invoice = array_merge($header, [
             'id' => $existing['id'] ?? 0,
-            'invoice_number' => $existing['invoice_number'] ?? Invoice::nextNumberPreview((int) $org['id']),
+            'invoice_number' => !empty($existing['invoice_number']) ? $existing['invoice_number'] : Invoice::nextNumberPreview((int) $org['id']),
+            'status' => 'draft',
             'invoice_date' => $header['invoice_date'] !== '' ? $header['invoice_date'] : '—',
             'expiry_date' => $header['expiry_date'] ?? null,
             'quotation_number' => $existing['quotation_number'] ?? ($quotation['quote_number'] ?? null),
@@ -380,9 +386,11 @@ final class InvoiceController
         }
 
         View::render('invoices/print', [
-            'title' => $invoice['invoice_number'],
+            'title' => Invoice::label($invoice),
             'organization' => $org,
             'invoice' => $invoice,
+            // ZATCA QR code (Phase 1: 5 fields), only on issued invoices.
+            'qr' => Invoice::isIssued($invoice) ? ZatcaQr::forInvoice($org, $invoice) : null,
             'countryAr' => QuotationService::COUNTRY_AR,
             'countries' => CustomerService::COUNTRIES,
             // "Print / Download" from the list opens the page and the print window straight away.
@@ -430,6 +438,50 @@ final class InvoiceController
         return $quotation;
     }
 
+    /** Issues a draft: gives it its INV- number and issue time, and locks it. */
+    public function issue(Request $request): void
+    {
+        $user = Auth::requireUser();
+        $org = Auth::requireCompleteSetup();
+
+        $id = (int) $request->string('id');
+        $result = Invoice::issue((int) $org['id'], $id);
+        if (!$result['ok']) {
+            Session::toast('error', $result['error']);
+            redirect($request->string('back') === 'list' ? '/invoices' : '/invoices/view?id=' . $id);
+        }
+
+        AuditLog::record((int) $org['id'], (int) $user['id'], 'invoice.issued', ['invoice_id' => $id, 'number' => $result['number']], $request->ip);
+        Session::toast('success', 'Invoice ' . $result['number'] . ' issued. It is now locked and carries the ZATCA QR code.');
+        redirect('/invoices/view?id=' . $id);
+    }
+
+    /** After saving: issue straight away when "Save & issue" was pressed, otherwise keep the draft. */
+    private function finishSave(Request $request, int $organizationId, int $userId, int $id, string $draftMessage): never
+    {
+        if ($request->string('save_action') === 'issue') {
+            $result = Invoice::issue($organizationId, $id);
+            if ($result['ok']) {
+                AuditLog::record($organizationId, $userId, 'invoice.issued', ['invoice_id' => $id, 'number' => $result['number']], $request->ip);
+                Session::toast('success', 'Invoice ' . $result['number'] . ' issued. It is now locked and carries the ZATCA QR code.');
+            } else {
+                Session::toast('error', 'Saved as a draft, but not issued: ' . $result['error']);
+            }
+        } else {
+            Session::toast('success', $draftMessage . ' Issue it when it is final.');
+        }
+        redirect('/invoices/view?id=' . $id);
+    }
+
+    /** Issued invoices are locked (ZATCA): no editing. */
+    private function denyIfIssued(array $invoice): void
+    {
+        if (Invoice::isIssued($invoice)) {
+            Session::toast('error', 'Invoice ' . Invoice::label($invoice) . ' is issued and cannot be changed. Corrections are made with a credit note.');
+            redirect('/invoices/view?id=' . (int) $invoice['id']);
+        }
+    }
+
     /** For an invoice made from a quotation: the quotation's customer, which the invoice must keep. */
     private function sourceQuotation(array $invoice): ?array
     {
@@ -454,7 +506,7 @@ final class InvoiceController
             'invoice' => $data['invoice'],
             'isEdit' => $data['isEdit'],
             'copyOf' => $data['copyOf'] ?? null,
-            'nextNumber' => $data['isEdit'] ? null : Invoice::nextNumberPreview((int) $org['id']),
+            'nextNumber' => Invoice::nextNumberPreview((int) $org['id']),
             'quotation' => $data['quotation'],
             'customerOptions' => $data['customerOptions'],
             'salesmanOptions' => $data['salesmanOptions'],
@@ -472,6 +524,7 @@ final class InvoiceController
     {
         $items = $request->input('items', []);
         $input = [
+            'invoice_type' => $request->string('invoice_type', Invoice::TYPE_STANDARD),
             'customer_id' => $request->string('customer_id'),
             'salesman_id' => $request->string('salesman_id'),
             'invoice_date' => $request->string('invoice_date'),

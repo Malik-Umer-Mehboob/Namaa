@@ -11,6 +11,9 @@
 
 $extraJs = 'js/invoice-form.js';
 $val = static fn (string $key, string $default = ''): string => (string) old($key, $invoice[$key] ?? $default);
+// Standard (B2B) or simplified (B2C) tax invoice.
+$invoiceType = $val('invoice_type', 'standard') === 'simplified' ? 'simplified' : 'standard';
+$isSimplified = $invoiceType === 'simplified';
 $salesmanId = $val('salesman_id');
 $customerId = $val('customer_id');
 $invoiceDate = $val('invoice_date');
@@ -69,13 +72,14 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
 };
 
 // One customer field (VAT number / address). Every one is required except the additional number.
-$customerField = static function (string $name, string $label, bool $required, string $attrs = '') use ($val): void {
+// On a simplified (B2C) invoice these become optional; the script switches the markers and checks.
+$customerField = static function (string $name, string $label, bool $required, string $attrs = '') use ($val, $isSimplified): void {
     $value = $val($name);
     $err = error($name);
     ?>
     <div class="field">
-        <label for="<?= e($name) ?>"><?= e($label) ?><?php if ($required): ?> <span class="req">*</span><?php else: ?> <span class="muted">(optional)</span><?php endif; ?></label>
-        <input id="<?= e($name) ?>" name="<?= e($name) ?>" type="text" value="<?= e($value) ?>" <?= $required ? 'data-required' : '' ?> <?= $attrs ?>
+        <label for="<?= e($name) ?>"><?= e($label) ?><?php if ($required): ?> <span class="req" data-std-only>*</span> <span class="muted" data-simp-only>(optional)</span><?php else: ?> <span class="muted">(optional)</span><?php endif; ?></label>
+        <input id="<?= e($name) ?>" name="<?= e($name) ?>" type="text" value="<?= e($value) ?>" <?= $required ? 'data-std-required' . ($isSimplified ? '' : ' data-required') : '' ?> <?= $attrs ?>
                aria-invalid="<?= $err ? 'true' : 'false' ?>">
         <?php if ($err): ?><p class="error"><?= e($err) ?></p><?php endif; ?>
     </div>
@@ -89,12 +93,12 @@ $customerField = static function (string $name, string $label, bool $required, s
 <link rel="stylesheet" href="<?= e(asset('css/invoices.css')) ?>">
 <div class="page-head">
     <div>
-        <h1><?= $isEdit ? 'Edit invoice ' . e($invoice['invoice_number']) : (!empty($copyOf) ? 'Copy of ' . e($copyOf) : 'New invoice') ?> <span class="mode-badge invoice-badge">Tax invoice</span></h1>
-        <?php if (!$isEdit && !empty($nextNumber)): ?>
+        <h1><?= $isEdit ? 'Edit ' . e(\App\Models\Invoice::label($invoice)) : (!empty($copyOf) ? 'Copy of ' . e($copyOf) : 'New invoice') ?> <span class="mode-badge status-badge status-draft">Draft</span></h1>
+        <?php if (!empty($nextNumber)): ?>
             <div class="number-preview">
-                <span>Invoice number</span>
+                <span>Next invoice number</span>
                 <strong><?= e($nextNumber) ?></strong>
-                <small>Unique, given automatically when you save</small>
+                <small>Given when you issue it; drafts have no number, so issued numbers never have gaps</small>
             </div>
         <?php endif; ?>
         <p>
@@ -110,7 +114,7 @@ $customerField = static function (string $name, string $label, bool $required, s
 
 <div class="doc-split" data-doc-split>
 <div class="doc-split-main">
-<form method="post" id="invoice-form" data-preview-url="<?= e(url('/invoices/preview')) ?>" action="<?= e(url($isEdit ? '/invoices/update' : '/invoices')) ?>"
+<form method="post" id="invoice-form" class="<?= $isSimplified ? 'is-simplified' : '' ?>" data-preview-url="<?= e(url('/invoices/preview')) ?>" action="<?= e(url($isEdit ? '/invoices/update' : '/invoices')) ?>"
       data-customer-url="<?= e(url('/invoices/customer')) ?>" data-busy novalidate>
     <?= csrf_field() ?>
     <?php if ($isEdit): ?>
@@ -119,8 +123,27 @@ $customerField = static function (string $name, string $label, bool $required, s
         <input type="hidden" name="quotation_id" value="<?= (int) $invoice['quotation_id'] ?>">
     <?php endif; ?>
 
+    <input type="hidden" name="save_action" value="draft" data-save-action>
+
     <section class="card">
         <h2>Invoice details</h2>
+
+        <div class="type-switch" role="radiogroup" aria-label="Invoice type">
+            <label class="type-option">
+                <input type="radio" name="invoice_type" value="standard" data-type-radio <?= $isSimplified ? '' : 'checked' ?>>
+                <span class="type-card">
+                    <strong>Standard tax invoice <span class="ar">فاتورة ضريبية</span></strong>
+                    <small>B2B: customer VAT number and address required</small>
+                </span>
+            </label>
+            <label class="type-option">
+                <input type="radio" name="invoice_type" value="simplified" data-type-radio <?= $isSimplified ? 'checked' : '' ?>>
+                <span class="type-card">
+                    <strong>Simplified tax invoice <span class="ar">فاتورة ضريبية مبسطة</span></strong>
+                    <small>B2C: customer VAT number and address optional</small>
+                </span>
+            </label>
+        </div>
 
         <div class="issuer-box">
             <div class="issuer-logo">
@@ -205,7 +228,8 @@ $customerField = static function (string $name, string $label, bool $required, s
             <h2>Customer VAT and address</h2>
             <span class="country-chip" data-country-chip><?= e($countries[$countryCode] ?? $countryCode) ?></span>
         </div>
-        <p class="section-copy">Required on a tax invoice. Picking a customer fills in their saved details; whatever you enter here is also saved to the customer.</p>
+        <p class="section-copy" data-std-only>Required on a standard tax invoice. Picking a customer fills in their saved details; whatever you enter here is also saved to the customer.</p>
+        <p class="section-copy" data-simp-only>Optional on a simplified tax invoice. Anything you enter is printed on the invoice; the customer record is not changed.</p>
 
         <div class="form-grid two" data-customer-fields data-country="<?= e($countryCode) ?>">
             <?php
@@ -296,7 +320,8 @@ $customerField = static function (string $name, string $label, bool $required, s
     ?>
 
     <div class="actions-bar">
-        <button class="btn btn-primary" type="submit"><?= $isEdit ? 'Save changes' : 'Save invoice' ?></button>
+        <button class="btn btn-secondary" type="submit" data-save="draft">Save draft</button>
+        <button class="btn btn-primary" type="submit" data-save="issue">Save &amp; issue</button>
         <a class="btn btn-secondary" href="<?= e(url(!$isEdit && !empty($invoice['quotation_id']) ? '/quotations' : '/invoices')) ?>">Cancel</a>
         <p class="error form-alert" data-form-alert hidden>Please fill in the highlighted fields.</p>
     </div>
