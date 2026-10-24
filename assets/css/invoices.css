@@ -138,3 +138,38 @@
 @media (max-width: 640px) {
   .type-switch { grid-template-columns: 1fr; }
 }
+
+/* ===== Credit and debit notes ===== */
+.note-ref {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 6px 0 4px;
+  padding: 8px 14px;
+  border: 1px solid #d6e2fd;
+  border-radius: var(--radius-sm);
+  background: #f5f8ff;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+.note-ref-label { font-weight: 600; color: var(--navy-800); }
+.note-ref a { color: var(--blue-600); }
+.note-type-card {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--blue-500);
+  border-radius: var(--radius-sm);
+  background: #f5f8ff;
+}
+.note-type-card strong { color: var(--navy-800); }
+.note-type-card small { color: var(--text-muted); }
+input[readonly] { background: var(--surface-muted); color: var(--text-muted); cursor: not-allowed; }
+
+/* ===== ZATCA status in lists ===== */
+.zatca-badge { display: inline-flex; margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; }
+.zb-cleared, .zb-reported { color: var(--success); background: var(--success-bg); }
+.zb-pending, .zb-retry_required { color: #b54708; background: #fff6e8; }
+.zb-rejected, .zb-failed { color: var(--danger); background: var(--danger-bg); }

@@ -26,6 +26,22 @@ $notesHtml = \App\Core\RichText::render($inv['notes'] ?? null);
 // Draft or issued; standard (B2B) or simplified (B2C). Only issued invoices carry a number and the ZATCA QR code.
 $isIssued = ($inv['status'] ?? 'draft') === 'issued';
 $isSimplified = ($inv['invoice_type'] ?? 'standard') === 'simplified';
+// Invoice, credit note or debit note.
+$docType = in_array($inv['document_type'] ?? 'invoice', ['credit_note', 'debit_note'], true) ? $inv['document_type'] : 'invoice';
+$titles = [
+    'invoice' => [$isSimplified ? 'Simplified Tax Invoice' : 'Tax Invoice', $isSimplified ? 'فاتورة ضريبية مبسطة' : 'فاتورة ضريبية'],
+    'credit_note' => [$isSimplified ? 'Simplified Credit Note' : 'Credit Note', $isSimplified ? 'إشعار دائن مبسط' : 'إشعار دائن'],
+    'debit_note' => [$isSimplified ? 'Simplified Debit Note' : 'Debit Note', $isSimplified ? 'إشعار مدين مبسط' : 'إشعار مدين'],
+];
+[$titleEn, $titleAr] = $titles[$docType];
+$relatedNotes = $relatedNotes ?? [];
+// ZATCA (Phase 2) status of this document, if it was prepared for ZATCA.
+$zatcaDoc = $zatcaDoc ?? null;
+$zStatus = $zatcaDoc['status'] ?? null;
+$zMessages = $zatcaDoc && !empty($zatcaDoc['messages']) ? (json_decode((string) $zatcaDoc['messages'], true) ?: []) : [];
+$zLabels = ['CLEARED' => 'Cleared by ZATCA', 'REPORTED' => 'Reported to ZATCA', 'PENDING' => 'Waiting to be sent to ZATCA',
+    'RETRY_REQUIRED' => 'ZATCA did not confirm', 'REJECTED' => 'Rejected by ZATCA', 'FAILED' => 'ZATCA XML failed'];
+$notCleared = $zatcaDoc && !$isSimplified && $zStatus !== 'CLEARED';
 $numberLabel = !empty($inv['invoice_number']) ? (string) $inv['invoice_number'] : 'Draft';
 $issueTime = $isIssued && !empty($inv['issued_at']) ? date('H:i', strtotime($inv['issued_at'])) : '';
 $qr = $qr ?? null;
@@ -68,6 +84,22 @@ $customerAddress = implode(', ', array_filter(
         .qr-box { flex: none; width: 118px; text-align: center; font-size: 8.5px; color: #5c6b80; }
         .qr-box svg, .qr-box img { display: block; width: 110px; height: 110px; margin: 0 auto 4px; }
         /* Toolbar extras on the invoice page */
+        .tb-zatca { max-width: 794px; margin: 10px auto 0; padding: 10px 14px; border-radius: 10px; font-size: 12.5px; border: 1px solid #e4e9f0; background: #f8f9fc; }
+        .tb-zatca-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+        .tb-zatca-head span { color: #5c6b80; }
+        .tb-zatca-head form { margin-left: auto; }
+        .zs-cleared, .zs-reported { border-color: #b9e6df; background: #f0fdfa; }
+        .zs-cleared strong, .zs-reported strong { color: #0f766e; }
+        .zs-pending, .zs-retry_required { border-color: #fde1b4; background: #fff6e8; }
+        .zs-pending strong, .zs-retry_required strong { color: #b54708; }
+        .zs-rejected, .zs-failed { border-color: #fecdca; background: #fef3f2; }
+        .zs-rejected strong, .zs-failed strong { color: #b42318; }
+        .tb-zatca-err { margin-top: 6px; color: #b42318; }
+        .tb-zatca-warn { margin-top: 6px; color: #b54708; }
+        .tb-zatca-help { margin-top: 6px; color: #152033; font-weight: 600; }
+        .tb-notes { max-width: 794px; margin: 10px auto 0; padding: 10px 14px; border: 1px solid #e4e9f0; border-radius: 10px; background: #f8f9fc; font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+        .tb-notes a { color: #2563eb; text-decoration: none; }
+        .tb-notes a:hover { text-decoration: underline; }
         .tb-form { display: inline; margin: 0; }
         .tb-issue { background: #0f766e; border-color: #0f766e; color: #fff; cursor: pointer; }
         .tb-tag { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; font-size: 12px; font-weight: 700; }
@@ -91,20 +123,73 @@ $customerAddress = implode(', ', array_filter(
 <?php if (!$isPreview): ?>
 <div class="toolbar no-print">
     <a class="tb-btn" href="<?= e(url('/invoices')) ?>">← Back to invoices</a>
+    <?php if ($isIssued && $docType === 'invoice'): ?>
+        <a class="tb-btn" href="<?= e(url('/invoices/credit-note?invoice_id=' . (int) $inv['id'])) ?>">Credit note</a>
+        <a class="tb-btn" href="<?= e(url('/invoices/debit-note?invoice_id=' . (int) $inv['id'])) ?>">Debit note</a>
+    <?php endif; ?>
+    <?php if ($docType !== 'invoice' && !empty($inv['original_invoice_id'])): ?>
+        <a class="tb-btn" href="<?= e(url('/invoices/view?id=' . (int) $inv['original_invoice_id'])) ?>">Open <?= e((string) $inv['original_invoice_number']) ?></a>
+    <?php endif; ?>
     <?php if ($isIssued): ?>
         <span class="tb-tag tb-issued">Issued<?= $issueTime !== '' ? ' ' . e(date('Y-m-d', strtotime($inv['issued_at']))) . ' ' . e($issueTime) : '' ?> · locked</span>
     <?php else: ?>
         <a class="tb-btn" href="<?= e(url('/invoices/edit?id=' . (int) $inv['id'])) ?>">Edit</a>
         <form method="post" action="<?= e(url('/invoices/issue')) ?>" class="tb-form"
-              onsubmit="return confirm('Issue this invoice now? It gets its invoice number and the ZATCA QR code, and can no longer be edited or deleted.');">
+              onsubmit="return confirm('Issue this document now? It gets its number and the ZATCA QR code, and can no longer be edited or deleted.');">
             <?= csrf_field() ?>
             <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
-            <button class="tb-btn tb-issue" type="submit">Issue invoice</button>
+            <button class="tb-btn tb-issue" type="submit">Issue <?= $docType === 'invoice' ? 'invoice' : str_replace('_', ' ', $docType) ?></button>
         </form>
+    <?php endif; ?>
+    <?php if ($isIssued && $zatcaDoc && !empty($zatcaDoc['signed_xml'])): ?>
+        <a class="tb-btn" href="<?= e(url('/invoices/zatca-xml?id=' . (int) $inv['id'])) ?>" title="The signed XML sent to ZATCA">ZATCA XML</a>
+        <?php if (!empty($zatcaDoc['cleared_xml'])): ?>
+            <a class="tb-btn" href="<?= e(url('/invoices/zatca-xml?id=' . (int) $inv['id'] . '&cleared=1')) ?>" title="ZATCA's cleared copy">Cleared XML</a>
+        <?php endif; ?>
+    <?php elseif ($isIssued): ?>
+        <a class="tb-btn" href="<?= e(url('/invoices/zatca-xml?id=' . (int) $inv['id'])) ?>" title="Signed ZATCA XML for checking with ZATCA's SDK (nothing is sent)">ZATCA XML (test)</a>
     <?php endif; ?>
     <button class="tb-btn primary" type="button" data-print>Print / Download PDF</button>
     <span class="tb-hint">To save a PDF, choose “Save as PDF” as the destination in the print window.</span>
 </div>
+<?php if ($zatcaDoc): ?>
+    <div class="tb-zatca no-print zs-<?= e(strtolower((string) $zStatus)) ?>">
+        <div class="tb-zatca-head">
+            <strong><?= e($zLabels[$zStatus] ?? (string) $zStatus) ?></strong>
+            <span>
+                <?= e(ucfirst((string) $zatcaDoc['environment'])) ?>
+                <?php if (!empty($zatcaDoc['icv'])): ?> · ICV <?= (int) $zatcaDoc['icv'] ?><?php endif; ?>
+                · <?= (int) $zatcaDoc['attempts'] ?> attempt<?= (int) $zatcaDoc['attempts'] === 1 ? '' : 's' ?>
+                <?php if (!empty($zatcaDoc['submitted_at'])): ?> · last <?= e((string) $zatcaDoc['submitted_at']) ?><?php endif; ?>
+            </span>
+            <?php if (in_array($zStatus, ['PENDING', 'RETRY_REQUIRED', 'FAILED'], true)): ?>
+                <form method="post" action="<?= e(url('/invoices/zatca-retry')) ?>" class="tb-form">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
+                    <button class="tb-btn" type="submit">Send to ZATCA again</button>
+                </form>
+            <?php endif; ?>
+        </div>
+        <?php foreach (($zMessages['errors'] ?? []) as $msg): ?><div class="tb-zatca-err"><?= e((string) $msg) ?></div><?php endforeach; ?>
+        <?php foreach (($zMessages['warnings'] ?? []) as $msg): ?><div class="tb-zatca-warn"><?= e((string) $msg) ?></div><?php endforeach; ?>
+        <?php if ($zStatus === 'REJECTED'): ?>
+            <div class="tb-zatca-help"><?= $isSimplified || $docType !== 'invoice'
+                ? 'Correct the problem, then issue a credit note for this document and a new, corrected one.'
+                : 'This invoice is not a valid tax invoice. Correct the problem and issue a new invoice.' ?></div>
+        <?php endif; ?>
+    </div>
+<?php endif; ?>
+<?php if ($relatedNotes): ?>
+    <div class="tb-notes no-print">
+        <strong>Credit &amp; debit notes for this invoice:</strong>
+        <?php foreach ($relatedNotes as $n): ?>
+            <a href="<?= e(url('/invoices/view?id=' . (int) $n['id'])) ?>">
+                <?= e(!empty($n['invoice_number']) ? $n['invoice_number'] : ($n['document_type'] === 'credit_note' ? 'Draft credit note' : 'Draft debit note') . ' #' . (int) $n['id']) ?>
+                (<?= $n['document_type'] === 'credit_note' ? '−' : '+' ?>SAR <?= e(fmt_money($n['total'])) ?><?= $n['status'] !== 'issued' ? ', draft' : '' ?>)
+            </a>
+        <?php endforeach; ?>
+    </div>
+<?php endif; ?>
 <?php foreach (($toasts ?? []) as $toast): ?>
     <div class="tb-toast no-print tb-toast-<?= e((string) ($toast['type'] ?? 'info')) ?>" role="status"><?= e((string) ($toast['message'] ?? '')) ?></div>
 <?php endforeach; ?>
@@ -136,12 +221,10 @@ $customerAddress = implode(', ', array_filter(
 
     <?php if (!$isIssued): ?>
         <div class="draft-mark" aria-hidden="true">DRAFT</div>
+    <?php elseif ($notCleared): ?>
+        <div class="draft-mark" aria-hidden="true" style="font-size:44px">NOT CLEARED</div>
     <?php endif; ?>
-    <?php if ($isSimplified): ?>
-        <h1 class="doc-title">Simplified Tax Invoice <span class="ar">فاتورة ضريبية مبسطة</span></h1>
-    <?php else: ?>
-        <h1 class="doc-title">Tax Invoice <span class="ar">فاتورة ضريبية</span></h1>
-    <?php endif; ?>
+    <h1 class="doc-title"><?= e($titleEn) ?> <span class="ar"><?= e($titleAr) ?></span></h1>
     <?php if (!$isIssued && !$isPreview): ?>
         <p class="draft-note">Draft: not issued yet, not valid as a tax invoice.</p>
     <?php endif; ?>
@@ -190,6 +273,18 @@ $customerAddress = implode(', ', array_filter(
             <td dir="auto"><?= !empty($inv['salesman_name']) ? e($inv['salesman_name']) . ' (' . e($inv['salesman_code']) . ')' : '—' ?></td>
             <th class="ar" dir="rtl">المندوب</th>
         </tr>
+        <?php if ($docType !== 'invoice'): ?>
+        <tr>
+            <th>Original invoice</th>
+            <td colspan="4"><?= e((string) ($inv['original_invoice_number'] ?? '')) ?><?= !empty($inv['original_invoice_date']) ? ' · ' . e((string) $inv['original_invoice_date']) : '' ?></td>
+            <th class="ar" dir="rtl">الفاتورة الأصلية</th>
+        </tr>
+        <tr>
+            <th>Reason</th>
+            <td colspan="4" dir="auto"><?= e((string) ($inv['note_reason'] ?? '')) ?></td>
+            <th class="ar" dir="rtl">سبب الإصدار</th>
+        </tr>
+        <?php endif; ?>
         <?php if (!empty($inv['quotation_number'])): ?>
         <tr>
             <th>Quotation</th>

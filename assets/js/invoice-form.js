@@ -26,6 +26,7 @@
     /* ---------- Totals (same rules as the server) ---------- */
     function recalc() {
       let subtotal = 0;
+      let taxable15 = 0;
       let vatTotal = 0;
       body.querySelectorAll('[data-line]').forEach((row) => {
         const desc = row.querySelector('textarea').value.trim();
@@ -41,6 +42,7 @@
         const vat = round2((taxable * rate) / 100);
         subtotal += taxable;
         vatTotal += vat;
+        if (rate > 0) taxable15 += taxable;
         out.textContent = fmt(round2(taxable + vat));
       });
       subtotal = round2(subtotal);
@@ -49,8 +51,10 @@
       // Discount is a fixed amount taken off before VAT.
       let discount = discountToggle?.checked ? round2(num(discountInput?.value || '')) : 0;
       discount = Math.min(Math.max(discount, 0), subtotal);
-      if (discount > 0 && subtotal > 0) {
-        vatTotal = round2((vatTotal * (subtotal - discount)) / subtotal);
+      // Same rule as the server: VAT on the total after discount (15% lines only).
+      if (subtotal > 0) {
+        const share = taxable15 / subtotal;
+        vatTotal = round2(Math.max(0, taxable15 - discount * share) * 0.15);
       }
 
       form.querySelector('[data-subtotal]').textContent = fmt(subtotal);
@@ -253,7 +257,9 @@
     /* ---------- Invoice type: standard (B2B) or simplified (B2C) ---------- */
     // On a simplified invoice the customer's VAT number and address are optional.
     function syncType() {
-      const simplified = form.querySelector('[data-type-radio]:checked')?.value === 'simplified';
+      // A credit/debit note has a fixed type (a hidden field) taken from its invoice.
+      const type = form.querySelector('[data-type-radio]:checked')?.value ?? form.querySelector('[data-fixed-type]')?.value;
+      const simplified = type === 'simplified';
       form.classList.toggle('is-simplified', simplified);
       form.querySelectorAll('[data-std-required]').forEach((input) => {
         if (simplified) {
@@ -273,7 +279,7 @@
     form.querySelectorAll('[data-save]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         if (btn.dataset.save === 'issue') {
-          const ok = window.confirm('Issue this invoice now?\n\nIt gets its invoice number and the ZATCA QR code, and after that it can no longer be edited or deleted.');
+          const ok = window.confirm('Issue this document now?\n\nIt gets its number and the ZATCA QR code, and after that it can no longer be edited or deleted.');
           if (!ok) {
             e.preventDefault();
             return;

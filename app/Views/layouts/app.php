@@ -23,6 +23,7 @@ $setupComplete = \App\Services\OrganizationService::isComplete($organization);
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('css/zatca.css')) ?>">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
@@ -50,6 +51,7 @@ $setupComplete = \App\Services\OrganizationService::isComplete($organization);
                 <summary>Settings</summary>
                 <div class="nav-sub">
                     <a href="<?= e(url('/settings/organization')) ?>" class="<?= is_active_path('/settings/organization') ? 'active' : '' ?>">Organization</a>
+                    <a href="<?= e(url('/settings/zatca')) ?>" class="<?= is_active_path('/settings/zatca') ? 'active' : '' ?>">ZATCA e-invoicing</a>
                 </div>
             </details>
         </nav>
@@ -90,6 +92,40 @@ $setupComplete = \App\Services\OrganizationService::isComplete($organization);
         </header>
 
         <main class="content" id="main">
+            <?php
+            // While ZATCA is set to a test environment, say so on every page.
+            $zatcaDevice = null;
+            if (!empty($organization['id'])) {
+                try {
+                    $zatcaDevice = \App\Models\ZatcaDevice::active((int) $organization['id']);
+                } catch (\Throwable $e) {
+                    $zatcaDevice = null; // table not migrated yet
+                }
+            }
+            ?>
+            <?php
+            // Documents not yet accepted by ZATCA: warn on every page (simplified ones have a 24-hour limit).
+            $zatcaWaiting = null;
+            if ($zatcaDevice) {
+                try {
+                    $zatcaWaiting = \App\Services\ZatcaHealth::waiting((int) $organization['id']);
+                } catch (\Throwable $e) {
+                    $zatcaWaiting = null;
+                }
+            }
+            ?>
+            <?php if ($zatcaWaiting && $zatcaWaiting['count'] > 0): ?>
+                <div class="zatca-test-strip <?= $zatcaWaiting['oldest_hours'] >= 20 ? 'is-urgent' : '' ?>" role="alert">
+                    <?= (int) $zatcaWaiting['count'] ?> document<?= $zatcaWaiting['count'] === 1 ? '' : 's' ?> not yet accepted by ZATCA (oldest <?= e((string) $zatcaWaiting['oldest_hours']) ?> h).
+                    <a href="<?= e(url('/invoices')) ?>">Open invoices</a>
+                </div>
+            <?php endif; ?>
+            <?php if ($zatcaDevice && $zatcaDevice['environment'] !== 'production'): ?>
+                <div class="zatca-test-strip" role="note">
+                    ZATCA TEST MODE (<?= e(ucfirst((string) $zatcaDevice['environment'])) ?>): documents are not sent to the real ZATCA system.
+                    <a href="<?= e(url('/settings/zatca')) ?>">ZATCA settings</a>
+                </div>
+            <?php endif; ?>
             <?php if (!empty($breadcrumbs)): ?>
                 <nav class="crumbs" aria-label="Breadcrumb">
                     <?php foreach ($breadcrumbs as $i => $crumb): ?>

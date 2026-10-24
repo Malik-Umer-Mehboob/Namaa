@@ -14,6 +14,15 @@ $val = static fn (string $key, string $default = ''): string => (string) old($ke
 // Standard (B2B) or simplified (B2C) tax invoice.
 $invoiceType = $val('invoice_type', 'standard') === 'simplified' ? 'simplified' : 'standard';
 $isSimplified = $invoiceType === 'simplified';
+// Credit / debit note against an issued invoice ($original), or a normal invoice.
+$docType = \App\Models\Invoice::docType($invoice);
+$isNote = $docType !== 'invoice';
+$docLabel = \App\Models\Invoice::DOC_LABEL[$docType];
+$original = $original ?? null;
+if ($isNote) {
+    $invoiceType = ($invoice['invoice_type'] ?? 'standard') === 'simplified' ? 'simplified' : 'standard';
+    $isSimplified = $invoiceType === 'simplified';
+}
 $salesmanId = $val('salesman_id');
 $customerId = $val('customer_id');
 $invoiceDate = $val('invoice_date');
@@ -73,7 +82,11 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
 
 // One customer field (VAT number / address). Every one is required except the additional number.
 // On a simplified (B2C) invoice these become optional; the script switches the markers and checks.
-$customerField = static function (string $name, string $label, bool $required, string $attrs = '') use ($val, $isSimplified): void {
+$customerField = static function (string $name, string $label, bool $required, string $attrs = '') use ($val, $isSimplified, $isNote): void {
+    // On a credit/debit note the customer details come from the original invoice and cannot change.
+    if ($isNote) {
+        $attrs .= ' readonly';
+    }
     $value = $val($name);
     $err = error($name);
     ?>
@@ -93,16 +106,29 @@ $customerField = static function (string $name, string $label, bool $required, s
 <link rel="stylesheet" href="<?= e(asset('css/invoices.css')) ?>">
 <div class="page-head">
     <div>
-        <h1><?= $isEdit ? 'Edit ' . e(\App\Models\Invoice::label($invoice)) : (!empty($copyOf) ? 'Copy of ' . e($copyOf) : 'New invoice') ?> <span class="mode-badge status-badge status-draft">Draft</span></h1>
+        <h1><?= $isEdit ? 'Edit ' . e(\App\Models\Invoice::label($invoice)) : (!empty($copyOf) ? 'Copy of ' . e($copyOf) : 'New ' . e(strtolower($docLabel))) ?> <span class="mode-badge status-badge status-draft">Draft</span></h1>
         <?php if (!empty($nextNumber)): ?>
             <div class="number-preview">
-                <span>Next invoice number</span>
+                <span>Next <?= e(strtolower($docLabel)) ?> number</span>
                 <strong><?= e($nextNumber) ?></strong>
                 <small>Given when you issue it; drafts have no number, so issued numbers never have gaps</small>
             </div>
         <?php endif; ?>
+        <?php if ($isNote): ?>
+            <div class="note-ref">
+                <span class="note-ref-label"><?= e($docLabel) ?> for</span>
+                <a href="<?= e(url('/invoices/view?id=' . (int) $invoice['original_invoice_id'])) ?>" target="_blank" rel="noopener"><strong><?= e((string) $invoice['original_invoice_number']) ?></strong></a>
+                <span>dated <?= e((string) $invoice['original_invoice_date']) ?></span>
+                <span>· <?= e((string) ($invoice['customer_name'] ?? '')) ?></span>
+                <?php if ($original): ?><span>· invoice total SAR <?= e(fmt_money($original['total'])) ?></span><?php endif; ?>
+            </div>
+        <?php endif; ?>
         <p>
-            <?php if (!empty($copyOf)): ?>
+            <?php if ($isNote): ?>
+                <?= $docType === 'credit_note'
+                    ? 'A credit note lowers what the customer owes (returns, price corrections, discounts given later).'
+                    : 'A debit note adds to what the customer owes (extra charges, price increases).' ?>
+            <?php elseif (!empty($copyOf)): ?>
                 A new invoice filled from <strong><?= e($copyOf) ?></strong>.
             <?php elseif (!empty($invoice['quotation_number'])): ?>
                 Created from quotation <strong><?= e($invoice['quotation_number']) ?></strong>.
@@ -122,12 +148,23 @@ $customerField = static function (string $name, string $label, bool $required, s
     <?php elseif (!empty($invoice['quotation_id'])): ?>
         <input type="hidden" name="quotation_id" value="<?= (int) $invoice['quotation_id'] ?>">
     <?php endif; ?>
+    <?php if ($isNote): ?>
+        <input type="hidden" name="document_type" value="<?= e($docType) ?>">
+        <input type="hidden" name="original_invoice_id" value="<?= (int) $invoice['original_invoice_id'] ?>">
+    <?php endif; ?>
 
     <input type="hidden" name="save_action" value="draft" data-save-action>
 
     <section class="card">
         <h2>Invoice details</h2>
 
+        <?php if ($isNote): ?>
+            <input type="hidden" name="invoice_type" value="<?= e($invoiceType) ?>" data-fixed-type>
+            <div class="note-type-card">
+                <strong><?= $isSimplified ? 'Simplified' : 'Standard' ?> <?= e(strtolower($docLabel)) ?></strong>
+                <small>Same type as the invoice it corrects (<?= $isSimplified ? 'B2C, simplified' : 'B2B, standard' ?>).</small>
+            </div>
+        <?php else: ?>
         <div class="type-switch" role="radiogroup" aria-label="Invoice type">
             <label class="type-option">
                 <input type="radio" name="invoice_type" value="standard" data-type-radio <?= $isSimplified ? '' : 'checked' ?>>
@@ -144,6 +181,7 @@ $customerField = static function (string $name, string $label, bool $required, s
                 </span>
             </label>
         </div>
+        <?php endif; ?>
 
         <div class="issuer-box">
             <div class="issuer-logo">
@@ -161,6 +199,13 @@ $customerField = static function (string $name, string $label, bool $required, s
         </div>
 
         <div class="form-grid two">
+            <?php if ($isNote): ?>
+            <div class="field">
+                <label>Customer</label>
+                <div class="readonly-value" dir="auto"><?= e((string) ($invoice['customer_name'] ?? '')) ?></div>
+                <input type="hidden" name="customer_id" value="<?= (int) $invoice['customer_id'] ?>">
+            </div>
+            <?php else: ?>
             <div class="field">
                 <label for="customer_id">Customer <span class="req">*</span></label>
                 <input type="search" class="select-search" data-filter-for="customer_id" placeholder="Search customers…" aria-label="Search customers" autocomplete="off">
@@ -179,6 +224,7 @@ $customerField = static function (string $name, string $label, bool $required, s
                     <p class="error" data-customer-mismatch hidden>Customer must match quotation <?= e($quotation['quote_number']) ?> (<?= e($quotation['customer_name']) ?>).</p>
                 <?php endif; ?>
             </div>
+            <?php endif; ?>
 
             <div class="field">
                 <label for="salesman_id">Salesman <span class="req">*</span></label>
@@ -202,6 +248,7 @@ $customerField = static function (string $name, string $label, bool $required, s
                 <?php endif; ?>
             </div>
 
+            <?php if (!$isNote): ?>
             <div class="field">
                 <label for="expiry_date">Expiry date <span class="req">*</span></label>
                 <input id="expiry_date" name="expiry_date" type="date" value="<?= e($expiryDate) ?>" data-required data-expiry-date
@@ -213,6 +260,7 @@ $customerField = static function (string $name, string $label, bool $required, s
                     <p class="hint" id="expiry_date-hint">Filled in automatically (<?= (int) \App\Services\InvoiceService::DEFAULT_VALID_DAYS ?> days after the date of issue). You can change it.</p>
                 <?php endif; ?>
             </div>
+            <?php endif; ?>
 
             <div class="field">
                 <label for="project_name">Project name</label>
@@ -228,8 +276,12 @@ $customerField = static function (string $name, string $label, bool $required, s
             <h2>Customer VAT and address</h2>
             <span class="country-chip" data-country-chip><?= e($countries[$countryCode] ?? $countryCode) ?></span>
         </div>
+        <?php if ($isNote): ?>
+        <p class="section-copy">Copied from <?= e((string) $invoice['original_invoice_number']) ?> and cannot be changed on a <?= e(strtolower($docLabel)) ?>.</p>
+        <?php else: ?>
         <p class="section-copy" data-std-only>Required on a standard tax invoice. Picking a customer fills in their saved details; whatever you enter here is also saved to the customer.</p>
         <p class="section-copy" data-simp-only>Optional on a simplified tax invoice. Anything you enter is printed on the invoice; the customer record is not changed.</p>
+        <?php endif; ?>
 
         <div class="form-grid two" data-customer-fields data-country="<?= e($countryCode) ?>">
             <?php
@@ -244,9 +296,43 @@ $customerField = static function (string $name, string $label, bool $required, s
         </div>
     </section>
 
+    <?php if ($isNote): ?>
+    <section class="card">
+        <h2>Reason <span class="req">*</span></h2>
+        <p class="section-copy">Printed on the <?= e(strtolower($docLabel)) ?> and required by ZATCA.</p>
+        <div class="field">
+            <label for="note_reason" class="sr-only">Reason</label>
+            <input id="note_reason" name="note_reason" type="text" maxlength="255" dir="auto" list="note-reasons" data-required
+                   value="<?= e($val('note_reason')) ?>" placeholder="e.g. Goods returned by the customer"
+                   aria-invalid="<?= error('note_reason') ? 'true' : 'false' ?>">
+            <datalist id="note-reasons">
+                <?php if ($docType === 'credit_note'): ?>
+                    <option value="Goods returned by the customer">
+                    <option value="Price correction">
+                    <option value="Discount given after the invoice">
+                    <option value="Invoice cancelled">
+                    <option value="Quantity correction">
+                <?php else: ?>
+                    <option value="Additional goods or services">
+                    <option value="Price increase">
+                    <option value="Quantity correction">
+                    <option value="Additional charges">
+                <?php endif; ?>
+            </datalist>
+            <?php if (error('note_reason')): ?><p class="error"><?= e(error('note_reason')) ?></p><?php endif; ?>
+        </div>
+    </section>
+    <?php endif; ?>
+
     <section class="card">
         <h2>Items</h2>
+        <?php if ($docType === 'credit_note'): ?>
+            <p class="section-copy">The lines being credited, copied from the invoice. Lower the quantities or prices, or remove lines, to credit only part of it.</p>
+        <?php elseif ($docType === 'debit_note'): ?>
+            <p class="section-copy">Add the extra amounts being charged on top of the invoice.</p>
+        <?php else: ?>
         <p class="section-copy">Description, quantity, price and VAT are required on every line.</p>
+        <?php endif; ?>
 
         <div class="table-wrap">
             <table class="lines-table">

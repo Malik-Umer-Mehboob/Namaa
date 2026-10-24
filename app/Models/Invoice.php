@@ -14,6 +14,13 @@ final class Invoice
     /** Number prefix of the invoice series. */
     public const PREFIX = 'INV-';
 
+    /** Document kinds sharing this table, each with its own number series. */
+    public const DOC_INVOICE = 'invoice';
+    public const DOC_CREDIT = 'credit_note';
+    public const DOC_DEBIT = 'debit_note';
+    public const DOC_PREFIX = [self::DOC_INVOICE => 'INV-', self::DOC_CREDIT => 'CRN-', self::DOC_DEBIT => 'DBN-'];
+    public const DOC_LABEL = [self::DOC_INVOICE => 'Invoice', self::DOC_CREDIT => 'Credit note', self::DOC_DEBIT => 'Debit note'];
+
     public const TYPE_STANDARD = 'standard';   // B2B tax invoice
     public const TYPE_SIMPLIFIED = 'simplified'; // B2C simplified tax invoice
 
@@ -23,7 +30,22 @@ final class Invoice
      */
     public static function label(array $invoice): string
     {
-        return !empty($invoice['invoice_number']) ? (string) $invoice['invoice_number'] : 'Draft #' . (int) ($invoice['id'] ?? 0);
+        if (!empty($invoice['invoice_number'])) {
+            return (string) $invoice['invoice_number'];
+        }
+        $doc = self::docType($invoice);
+        return ($doc === self::DOC_INVOICE ? 'Draft' : 'Draft ' . strtolower(self::DOC_LABEL[$doc])) . ' #' . (int) ($invoice['id'] ?? 0);
+    }
+
+    public static function docType(array $invoice): string
+    {
+        $doc = (string) ($invoice['document_type'] ?? self::DOC_INVOICE);
+        return isset(self::DOC_PREFIX[$doc]) ? $doc : self::DOC_INVOICE;
+    }
+
+    public static function isNote(array $invoice): bool
+    {
+        return self::docType($invoice) !== self::DOC_INVOICE;
     }
 
     public static function isIssued(array $invoice): bool
@@ -57,27 +79,60 @@ final class Invoice
      * The number the next saved invoice will most likely get, for display only.
      * The real number is taken inside the save transaction, so two users can never get the same one.
      */
-    public static function nextNumberPreview(int $organizationId): string
+    public static function nextNumberPreview(int $organizationId, string $docType = self::DOC_INVOICE): string
     {
+        $docType = isset(self::DOC_PREFIX[$docType]) ? $docType : self::DOC_INVOICE;
         $stmt = Database::pdo()->prepare(
             'SELECT value FROM organization_counters WHERE organization_id = ? AND counter_key = ?'
         );
-        $stmt->execute([$organizationId, 'invoice']);
+        $stmt->execute([$organizationId, $docType === self::DOC_INVOICE ? 'invoice' : $docType]);
         $next = (int) $stmt->fetchColumn() + 1;
-        return self::PREFIX . str_pad((string) $next, 6, '0', STR_PAD_LEFT);
+        return self::DOC_PREFIX[$docType] . str_pad((string) $next, 6, '0', STR_PAD_LEFT);
+    }
+
+    /** Credit and debit notes written against one invoice (newest first), drafts included. */
+    public static function notesFor(int $organizationId, int $invoiceId): array
+    {
+        $stmt = Database::pdo()->prepare(
+            'SELECT id, document_type, invoice_number, status, invoice_date, total, note_reason
+             FROM invoices
+             WHERE organization_id = ? AND original_invoice_id = ? AND deleted_at IS NULL
+             ORDER BY id DESC'
+        );
+        $stmt->execute([$organizationId, $invoiceId]);
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * How much of an invoice can still be credited: its total, plus issued debit notes,
+     * minus every other credit note against it (drafts too, so two drafts cannot over-credit).
+     */
+    public static function creditableAmount(int $organizationId, int $invoiceId, int $excludeNoteId = 0): float
+    {
+        $stmt = Database::pdo()->prepare(
+            "SELECT
+                (SELECT total FROM invoices WHERE id = ? AND organization_id = ?) AS original_total,
+                COALESCE((SELECT SUM(total) FROM invoices WHERE organization_id = ? AND original_invoice_id = ?
+                          AND document_type = 'debit_note' AND status = 'issued' AND deleted_at IS NULL), 0) AS debits,
+                COALESCE((SELECT SUM(total) FROM invoices WHERE organization_id = ? AND original_invoice_id = ?
+                          AND document_type = 'credit_note' AND id <> ? AND deleted_at IS NULL), 0) AS credits"
+        );
+        $stmt->execute([$invoiceId, $organizationId, $organizationId, $invoiceId, $organizationId, $invoiceId, $excludeNoteId]);
+        $row = $stmt->fetch();
+        return round((float) $row['original_total'] + (float) $row['debits'] - (float) $row['credits'], 2);
     }
 
     /** @return array{rows:array<int,array>,total:int} */
-    public static function paginate(int $organizationId, string $search, int $salesmanId, int $page): array
+    public static function paginate(int $organizationId, string $search, int $salesmanId, int $page, string $docType = self::DOC_INVOICE): array
     {
         // Newest first by creation, so a new invoice or a copy is always at the top.
-        $where = 'i.organization_id = ? AND i.deleted_at IS NULL';
-        $params = [$organizationId];
+        $where = 'i.organization_id = ? AND i.document_type = ? AND i.deleted_at IS NULL';
+        $params = [$organizationId, isset(self::DOC_PREFIX[$docType]) ? $docType : self::DOC_INVOICE];
 
         if ($search !== '') {
-            $where .= ' AND (i.invoice_number LIKE ? OR i.quotation_number LIKE ? OR i.customer_name LIKE ? OR i.project_name LIKE ? OR s.name LIKE ?)';
+            $where .= ' AND (i.invoice_number LIKE ? OR i.quotation_number LIKE ? OR i.original_invoice_number LIKE ? OR i.customer_name LIKE ? OR i.project_name LIKE ? OR s.name LIKE ?)';
             $like = '%' . addcslashes($search, '%_\\') . '%';
-            array_push($params, $like, $like, $like, $like, $like);
+            array_push($params, $like, $like, $like, $like, $like, $like);
         }
         if ($salesmanId > 0) {
             $where .= ' AND i.salesman_id = ?';
@@ -149,7 +204,7 @@ final class Invoice
     {
         Database::transaction(static function (\PDO $pdo) use ($organizationId, $id, $header, $items, $customerData): void {
             $stmt = $pdo->prepare(
-                'UPDATE invoices SET invoice_type = ?, customer_id = ?, customer_name = ?, customer_country_code = ?, salesman_id = ?,
+                'UPDATE invoices SET invoice_type = ?, note_reason = ?, customer_id = ?, customer_name = ?, customer_country_code = ?, salesman_id = ?,
                     invoice_date = ?, expiry_date = ?, date_pending = 0, project_name = ?, notes = ?,
                     customer_vat_number = ?, customer_building_number = ?, customer_street_address = ?,
                     customer_district = ?, customer_city = ?, customer_postal_code = ?, customer_additional_number = ?,
@@ -158,6 +213,7 @@ final class Invoice
             );
             $stmt->execute([
                 $header['invoice_type'],
+                $header['note_reason'] ?? null,
                 $header['customer_id'],
                 $header['customer_name'],
                 $header['customer_country_code'],
@@ -196,16 +252,22 @@ final class Invoice
     {
         $stmt = $pdo->prepare(
             'INSERT INTO invoices
-                (organization_id, invoice_number, invoice_type, status, quotation_id, quotation_number, customer_id, salesman_id, invoice_date,
+                (organization_id, invoice_number, invoice_type, document_type, original_invoice_id, original_invoice_number,
+                 original_invoice_date, note_reason, status, quotation_id, quotation_number, customer_id, salesman_id, invoice_date,
                  expiry_date, project_name, currency, notes, customer_name, customer_country_code, customer_vat_number,
                  customer_building_number, customer_street_address, customer_district, customer_city,
                  customer_postal_code, customer_additional_number, subtotal, discount_amount, vat_total, total,
                  show_stamp, created_at, updated_at)
-             VALUES (?, NULL, ?, \'draft\', ?, ?, ?, ?, ?, ?, ?, \'SAR\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())'
+             VALUES (?, NULL, ?, ?, ?, ?, ?, ?, \'draft\', ?, ?, ?, ?, ?, ?, ?, \'SAR\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())'
         );
         $stmt->execute([
             $organizationId,
             $header['invoice_type'],
+            $header['document_type'] ?? self::DOC_INVOICE,
+            $header['original_invoice_id'] ?? null,
+            $header['original_invoice_number'] ?? null,
+            $header['original_invoice_date'] ?? null,
+            $header['note_reason'] ?? null,
             $quotationId,
             $quotationNumber,
             $header['customer_id'],
@@ -309,7 +371,9 @@ final class Invoice
      */
     private static function saveCustomerDetails(int $organizationId, array $header, array $data): void
     {
-        if (($header['invoice_type'] ?? self::TYPE_STANDARD) !== self::TYPE_STANDARD) {
+        // Notes copy the customer from the original invoice and never change the customer record.
+        if (($header['invoice_type'] ?? self::TYPE_STANDARD) !== self::TYPE_STANDARD
+            || ($header['document_type'] ?? self::DOC_INVOICE) !== self::DOC_INVOICE) {
             return;
         }
         $customerId = (int) $header['customer_id'];
@@ -341,7 +405,7 @@ final class Invoice
     {
         return Database::transaction(static function (\PDO $pdo) use ($organizationId, $id): array {
             $stmt = $pdo->prepare(
-                'SELECT id, status, invoice_number, date_pending FROM invoices
+                'SELECT id, status, invoice_number, date_pending, document_type, invoice_date FROM invoices
                  WHERE id = ? AND organization_id = ? AND deleted_at IS NULL FOR UPDATE'
             );
             $stmt->execute([$id, $organizationId]);
@@ -355,12 +419,18 @@ final class Invoice
             if ((int) $row['date_pending'] === 1) {
                 return ['ok' => false, 'error' => 'Pick the date of issue and save the invoice before issuing it.'];
             }
+            // ZATCA rejects documents dated in the future (rule BR-KSA-04).
+            if ((string) $row['invoice_date'] > date('Y-m-d')) {
+                return ['ok' => false, 'error' => 'The date of issue is in the future. ZATCA does not accept that; change it to today or an earlier date.'];
+            }
 
             // Old drafts may already carry a number; new drafts get the next one now.
             $number = $row['invoice_number'];
             if (empty($number)) {
-                $sequence = CounterService::next($organizationId, 'invoice', 1);
-                $number = self::PREFIX . str_pad((string) $sequence, 6, '0', STR_PAD_LEFT);
+                // Invoices, credit notes and debit notes each have their own gap-free series.
+                $doc = self::docType($row);
+                $sequence = CounterService::next($organizationId, $doc === self::DOC_INVOICE ? 'invoice' : $doc, 1);
+                $number = self::DOC_PREFIX[$doc] . str_pad((string) $sequence, 6, '0', STR_PAD_LEFT);
             }
 
             $pdo->prepare(

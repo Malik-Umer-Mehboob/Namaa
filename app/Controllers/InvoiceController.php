@@ -18,6 +18,11 @@ use App\Services\InvoiceService;
 use App\Services\OrganizationService;
 use App\Services\QuotationService;
 use App\Services\ZatcaQr;
+use App\Models\ZatcaDevice;
+use App\Services\ZatcaDocuments;
+use App\Services\ZatcaXml;
+use App\Services\ZatcaSubmission;
+use App\Models\ZatcaDocument;
 
 final class InvoiceController
 {
@@ -29,16 +34,21 @@ final class InvoiceController
         $search = mb_substr($request->string('q'), 0, 100);
         $salesmanId = (int) $request->string('salesman');
         $page = max(1, (int) $request->string('page', '1'));
+        // Tabs: invoices, credit notes, debit notes.
+        $docType = $request->string('doc', Invoice::DOC_INVOICE);
+        $docType = isset(Invoice::DOC_PREFIX[$docType]) ? $docType : Invoice::DOC_INVOICE;
 
-        $result = Invoice::paginate((int) $org['id'], $search, $salesmanId, $page);
+        $result = Invoice::paginate((int) $org['id'], $search, $salesmanId, $page, $docType);
         $pages = max(1, (int) ceil($result['total'] / Invoice::PER_PAGE));
         if ($page > $pages) {
             $page = $pages;
-            $result = Invoice::paginate((int) $org['id'], $search, $salesmanId, $page);
+            $result = Invoice::paginate((int) $org['id'], $search, $salesmanId, $page, $docType);
         }
 
         View::render('invoices/index', [
-            'title' => 'Invoices',
+            'title' => $docType === Invoice::DOC_INVOICE ? 'Invoices' : Invoice::DOC_LABEL[$docType] . 's',
+            'docType' => $docType,
+            'zatcaStatuses' => ZatcaDocument::statuses((int) $org['id'], array_column($result['rows'] ?? $result['items'] ?? [], 'id')),
             'user' => $user,
             'organization' => $org,
             'displayName' => OrganizationService::displayName($org),
@@ -139,17 +149,141 @@ final class InvoiceController
         ]);
     }
 
+    /** New credit note for an issued invoice (lines start as the invoice's lines). */
+    public function creditNote(Request $request): void
+    {
+        $this->newNote($request, Invoice::DOC_CREDIT);
+    }
+
+    /** New debit note for an issued invoice (starts with one empty line for the extra amount). */
+    public function debitNote(Request $request): void
+    {
+        $this->newNote($request, Invoice::DOC_DEBIT);
+    }
+
+    private function newNote(Request $request, string $docType): void
+    {
+        $user = Auth::requireUser();
+        $org = Auth::requireCompleteSetup();
+        $original = $this->noteOriginal((int) $org['id'], (int) $request->string('invoice_id'));
+
+        $items = [];
+        if ($docType === Invoice::DOC_CREDIT) {
+            foreach ($original['items'] as $row) {
+                $items[] = [
+                    'description' => $row['description'],
+                    'quantity' => fmt_qty($row['quantity']),
+                    'unit_price' => number_format((float) $row['unit_price'], 2, '.', ''),
+                    'vat_rate' => (string) (int) $row['vat_rate'],
+                ];
+            }
+        }
+        $note = [
+            'document_type' => $docType,
+            'invoice_type' => $original['invoice_type'],
+            'original_invoice_id' => (int) $original['id'],
+            'original_invoice_number' => $original['invoice_number'],
+            'original_invoice_date' => $original['invoice_date'],
+            'note_reason' => '',
+            'customer_id' => (string) $original['customer_id'],
+            'customer_name' => $original['customer_name'],
+            'customer_country_code' => $original['customer_country_code'],
+            'salesman_id' => (string) $original['salesman_id'],
+            'invoice_date' => '',
+            'expiry_date' => '',
+            'project_name' => $original['project_name'] ?? '',
+            'notes' => '',
+            'show_stamp' => $original['show_stamp'] ?? 1,
+            'items' => $items ?: [['description' => '', 'quantity' => '1', 'unit_price' => '', 'vat_rate' => '15']],
+        ];
+        foreach (array_keys(InvoiceService::CUSTOMER_FIELDS) as $field) {
+            $note[$field] = (string) ($original[$field] ?? '');
+        }
+
+        $label = Invoice::DOC_LABEL[$docType];
+        $this->renderForm($user, $org, [
+            'title' => 'New ' . strtolower($label) . ' for ' . $original['invoice_number'],
+            'invoice' => $note,
+            'isEdit' => false,
+            'quotation' => null,
+            'original' => $original,
+            'customerOptions' => [],
+            'salesmanOptions' => Salesman::options((int) $org['id'], (int) $original['salesman_id']),
+            'crumb' => 'New ' . strtolower($label),
+        ]);
+    }
+
+    /** The issued invoice a credit/debit note is written against, or back to the list. */
+    private function noteOriginal(int $organizationId, int $invoiceId): array
+    {
+        $original = Invoice::find($organizationId, $invoiceId);
+        if (!$original || Invoice::isNote($original) || !Invoice::isIssued($original)) {
+            Session::toast('error', 'Credit and debit notes can only be made for an issued invoice.');
+            redirect('/invoices');
+        }
+        return $original;
+    }
+
+    /**
+     * For a note, the customer and its VAT/address are always those of the original invoice
+     * (whatever was posted), so a note can never move to another customer.
+     */
+    private function applyOriginalCustomer(array &$input, array $original): array
+    {
+        $input['customer_id'] = (string) $original['customer_id'];
+        foreach (array_keys(InvoiceService::CUSTOMER_FIELDS) as $field) {
+            $input[$field] = (string) ($original[$field] ?? '');
+        }
+        return ['id' => (int) $original['customer_id'], 'contact_name' => $original['customer_name'], 'country_code' => $original['customer_country_code']];
+    }
+
+    /** A credit note may not take back more than is left on the invoice. */
+    private function checkCreditLimit(array &$result, int $organizationId, array $original, int $noteId = 0): void
+    {
+        if (($result['header']['document_type'] ?? '') !== Invoice::DOC_CREDIT || !$result['ok']) {
+            return;
+        }
+        $left = Invoice::creditableAmount($organizationId, (int) $original['id'], $noteId);
+        if ((float) $result['header']['total'] > $left + 0.001) {
+            $result['ok'] = false;
+            $result['errors']['items'] = 'This credit note (SAR ' . fmt_money($result['header']['total']) . ') is more than what is left to credit on '
+                . $original['invoice_number'] . ' (SAR ' . fmt_money(max(0, $left)) . ').';
+        }
+    }
+
     /** Saves a new invoice: converted from a quotation when quotation_id is sent, otherwise a direct invoice. */
     public function store(Request $request): void
     {
         $user = Auth::requireUser();
         $org = Auth::requireCompleteSetup();
 
+        $input = $this->input($request);
+
+        // Credit or debit note against an issued invoice.
+        $original = null;
+        if (in_array($input['document_type'], [Invoice::DOC_CREDIT, Invoice::DOC_DEBIT], true)) {
+            $original = $this->noteOriginal((int) $org['id'], (int) $request->string('original_invoice_id'));
+            $customer = $this->applyOriginalCustomer($input, $original);
+            $result = InvoiceService::validate($input, (int) $org['id'], $customer, (int) $original['salesman_id'], null, $original);
+            $this->checkCreditLimit($result, (int) $org['id'], $original);
+            $path = $input['document_type'] === Invoice::DOC_CREDIT ? '/invoices/credit-note' : '/invoices/debit-note';
+            if (!$result['ok']) {
+                Session::flashErrors($result['errors'], $input);
+                Session::toast('error', 'Please fill in the highlighted fields.');
+                redirect($path . '?invoice_id=' . (int) $original['id']);
+            }
+            $id = Invoice::createDirect((int) $org['id'], $result['header'], $result['items'], $result['customer']);
+            AuditLog::record((int) $org['id'], (int) $user['id'], 'invoice.note_created', [
+                'invoice_id' => $id, 'type' => $input['document_type'], 'original' => $original['invoice_number'],
+            ], $request->ip);
+            $this->finishSave($request, (int) $org['id'], (int) $user['id'], $id,
+                'Draft ' . strtolower(Invoice::DOC_LABEL[$input['document_type']]) . ' for ' . $original['invoice_number'] . ' saved.');
+        }
+
         $quotationId = (int) $request->string('quotation_id');
         $quotation = $quotationId > 0 ? $this->convertibleQuotation((int) $org['id'], $quotationId) : null;
         $back = $quotation ? '/invoices/convert?quotation_id=' . $quotationId : '/invoices/create';
 
-        $input = $this->input($request);
         $customer = Customer::find((int) $org['id'], (int) $input['customer_id']);
         $result = InvoiceService::validate($input, (int) $org['id'], $customer, $quotation ? (int) ($quotation['salesman_id'] ?? 0) : null, $quotation);
         if (!$result['ok']) {
@@ -218,6 +352,7 @@ final class InvoiceController
             'invoice' => $invoice,
             'isEdit' => true,
             'quotation' => $this->sourceQuotation($invoice),
+            'original' => Invoice::isNote($invoice) ? Invoice::find((int) $org['id'], (int) $invoice['original_invoice_id']) : null,
             'customerOptions' => Customer::options((int) $org['id'], (int) $invoice['customer_id']),
             'salesmanOptions' => Salesman::options((int) $org['id'], (int) $invoice['salesman_id']),
             'crumb' => 'Edit ' . Invoice::label($invoice),
@@ -232,6 +367,10 @@ final class InvoiceController
 
         $id = (int) $request->string('id');
         $source = Invoice::find((int) $org['id'], $id);
+        if ($source && Invoice::isNote($source)) {
+            Session::toast('error', 'Credit and debit notes cannot be copied. Make a new one from the invoice.');
+            redirect('/invoices?doc=' . Invoice::docType($source));
+        }
         $copy = $source ? Invoice::duplicate((int) $org['id'], $id) : null;
         if (!$copy) {
             Session::toast('error', 'Invoice not found.');
@@ -270,7 +409,7 @@ final class InvoiceController
         } else {
             Session::toast('error', 'Invoice not found.');
         }
-        redirect('/invoices');
+        redirect('/invoices' . ($invoice && Invoice::isNote($invoice) ? '?doc=' . Invoice::docType($invoice) : ''));
     }
 
     public function update(Request $request): void
@@ -287,6 +426,24 @@ final class InvoiceController
         $this->denyIfIssued($existing);
 
         $input = $this->input($request);
+
+        if (Invoice::isNote($existing)) {
+            $original = $this->noteOriginal((int) $org['id'], (int) $existing['original_invoice_id']);
+            $input['document_type'] = Invoice::docType($existing);
+            $customer = $this->applyOriginalCustomer($input, $original);
+            $result = InvoiceService::validate($input, (int) $org['id'], $customer, (int) $existing['salesman_id'], null, $original);
+            $this->checkCreditLimit($result, (int) $org['id'], $original, $id);
+            if (!$result['ok']) {
+                Session::flashErrors($result['errors'], $input);
+                Session::toast('error', 'Please fill in the highlighted fields.');
+                redirect('/invoices/edit?id=' . $id);
+            }
+            Invoice::update((int) $org['id'], $id, $result['header'], $result['items'], $result['customer']);
+            AuditLog::record((int) $org['id'], (int) $user['id'], 'invoice.updated', ['invoice_id' => $id], $request->ip);
+            $this->finishSave($request, (int) $org['id'], (int) $user['id'], $id, Invoice::label($existing) . ' saved.');
+        }
+        $input['document_type'] = Invoice::DOC_INVOICE;
+
         $customerId = (int) $input['customer_id'];
         $customer = Customer::find((int) $org['id'], $customerId);
         if (!$customer && $customerId === (int) $existing['customer_id']) {
@@ -326,12 +483,25 @@ final class InvoiceController
         $quotation = !$existing && $quotationId > 0 ? Quotation::find((int) $org['id'], $quotationId) : null;
 
         $input = $this->input($request);
-        $customer = Customer::find((int) $org['id'], (int) $input['customer_id']);
-        if (!$customer && $existing && (int) $input['customer_id'] === (int) $existing['customer_id']) {
-            $customer = ['id' => (int) $existing['customer_id'], 'contact_name' => $existing['customer_name'], 'country_code' => $existing['customer_country_code']];
+        $original = null;
+        $originalId = $existing ? (int) ($existing['original_invoice_id'] ?? 0) : (int) $request->string('original_invoice_id');
+        if ($existing && Invoice::isNote($existing)) {
+            $input['document_type'] = Invoice::docType($existing);
+        }
+        if ($originalId > 0 && $input['document_type'] !== Invoice::DOC_INVOICE) {
+            $original = Invoice::find((int) $org['id'], $originalId);
+        }
+        if ($original) {
+            $customer = $this->applyOriginalCustomer($input, $original);
+        } else {
+            $input['document_type'] = Invoice::DOC_INVOICE;
+            $customer = Customer::find((int) $org['id'], (int) $input['customer_id']);
+            if (!$customer && $existing && (int) $input['customer_id'] === (int) $existing['customer_id']) {
+                $customer = ['id' => (int) $existing['customer_id'], 'contact_name' => $existing['customer_name'], 'country_code' => $existing['customer_country_code']];
+            }
         }
 
-        $result = InvoiceService::validate($input, (int) $org['id'], $customer, null, null);
+        $result = InvoiceService::validate($input, (int) $org['id'], $customer, null, null, $original);
         $header = $result['header'];
 
         // Lines are shown as typed, even when something required is still missing.
@@ -339,14 +509,14 @@ final class InvoiceController
         $subtotal = round(array_sum(array_map(static fn (array $i): float => (float) $i['taxable_amount'], $items)), 2);
         $vatTotal = round(array_sum(array_map(static fn (array $i): float => (float) $i['vat_amount'], $items)), 2);
         $discount = min((float) $header['discount_amount'], $subtotal);
-        if ($discount > 0 && $subtotal > 0) {
-            $vatTotal = round($vatTotal * ($subtotal - $discount) / $subtotal, 2);
-        }
+        // Same rule as saving: VAT on the total after discount (15% lines only).
+        $taxable15 = round(array_sum(array_map(static fn (array $i): float => (float) $i['vat_rate'] > 0 ? (float) $i['taxable_amount'] : 0.0, $items)), 2);
+        $vatTotal = $subtotal > 0 ? round(max(0, $taxable15 - $discount * $taxable15 / $subtotal) * 15 / 100, 2) : 0.0;
 
         $salesman = $header['salesman_id'] > 0 ? Salesman::find((int) $org['id'], (int) $header['salesman_id']) : null;
         $invoice = array_merge($header, [
             'id' => $existing['id'] ?? 0,
-            'invoice_number' => !empty($existing['invoice_number']) ? $existing['invoice_number'] : Invoice::nextNumberPreview((int) $org['id']),
+            'invoice_number' => !empty($existing['invoice_number']) ? $existing['invoice_number'] : Invoice::nextNumberPreview((int) $org['id'], $header['document_type']),
             'status' => 'draft',
             'invoice_date' => $header['invoice_date'] !== '' ? $header['invoice_date'] : '—',
             'expiry_date' => $header['expiry_date'] ?? null,
@@ -384,13 +554,17 @@ final class InvoiceController
             Session::toast('error', 'Invoice not found.');
             redirect('/invoices');
         }
+        $zatcaDoc = ZatcaDocument::forInvoice((int) $org['id'], (int) $invoice['id']);
 
         View::render('invoices/print', [
             'title' => Invoice::label($invoice),
             'organization' => $org,
             'invoice' => $invoice,
             // ZATCA QR code (Phase 1: 5 fields), only on issued invoices.
-            'qr' => Invoice::isIssued($invoice) ? ZatcaQr::forInvoice($org, $invoice) : null,
+            'qr' => Invoice::isIssued($invoice) ? self::printQr($org, $invoice, $zatcaDoc) : null,
+            'zatcaDoc' => $zatcaDoc,
+            // Credit/debit notes written against this invoice (shown on screen only).
+            'relatedNotes' => Invoice::isNote($invoice) ? [] : Invoice::notesFor((int) $org['id'], (int) $invoice['id']),
             'countryAr' => QuotationService::COUNTRY_AR,
             'countries' => CustomerService::COUNTRIES,
             // "Print / Download" from the list opens the page and the print window straight away.
@@ -438,6 +612,48 @@ final class InvoiceController
         return $quotation;
     }
 
+    /**
+     * Test download: the issued document as signed ZATCA XML (compliance certificate, counter 1,
+     * first-invoice hash). For checking with ZATCA's SDK (fatoora -validate); nothing is sent or saved.
+     */
+    public function zatcaXml(Request $request): void
+    {
+        Auth::requireUser();
+        $org = Auth::requireCompleteSetup();
+
+        $invoice = Invoice::find((int) $org['id'], (int) $request->string('id'));
+        if (!$invoice || !Invoice::isIssued($invoice)) {
+            Session::toast('error', 'Only issued documents have ZATCA XML.');
+            redirect('/invoices');
+        }
+        // A document already prepared for ZATCA: give exactly what was (or will be) sent, or ZATCA's cleared copy.
+        $stored = ZatcaDocument::forInvoice((int) $org['id'], (int) $invoice['id']);
+        if ($stored && !empty($stored['signed_xml'])) {
+            $cleared = $request->string('cleared') === '1' && !empty($stored['cleared_xml']);
+            header('Content-Type: application/xml; charset=utf-8');
+            header('Content-Disposition: attachment; filename="' . preg_replace('/[^A-Za-z0-9_-]/', '', (string) $invoice['invoice_number']) . ($cleared ? '_cleared' : '_signed') . '.xml"');
+            header('Cache-Control: no-store');
+            echo $cleared ? $stored['cleared_xml'] : $stored['signed_xml'];
+            exit;
+        }
+        $device = ZatcaDevice::active((int) $org['id']);
+        if (!$device || empty($device['compliance_token_enc'])) {
+            Session::toast('error', 'Connect to ZATCA in Settings → ZATCA e-invoicing first.');
+            redirect('/invoices/view?id=' . (int) $invoice['id']);
+        }
+        try {
+            $signed = ZatcaDocuments::sign($org, $device, $invoice, 1, ZatcaXml::INITIAL_PIH, 'compliance');
+        } catch (\Throwable $e) {
+            Session::toast('error', 'Could not build the XML: ' . $e->getMessage());
+            redirect('/invoices/view?id=' . (int) $invoice['id']);
+        }
+        header('Content-Type: application/xml; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . preg_replace('/[^A-Za-z0-9_-]/', '', (string) $invoice['invoice_number']) . '_zatca_test.xml"');
+        header('Cache-Control: no-store');
+        echo $signed['xml'];
+        exit;
+    }
+
     /** Issues a draft: gives it its INV- number and issue time, and locks it. */
     public function issue(Request $request): void
     {
@@ -452,7 +668,7 @@ final class InvoiceController
         }
 
         AuditLog::record((int) $org['id'], (int) $user['id'], 'invoice.issued', ['invoice_id' => $id, 'number' => $result['number']], $request->ip);
-        Session::toast('success', 'Invoice ' . $result['number'] . ' issued. It is now locked and carries the ZATCA QR code.');
+        $this->toastIssued($org, $id, $result['number']);
         redirect('/invoices/view?id=' . $id);
     }
 
@@ -463,13 +679,51 @@ final class InvoiceController
             $result = Invoice::issue($organizationId, $id);
             if ($result['ok']) {
                 AuditLog::record($organizationId, $userId, 'invoice.issued', ['invoice_id' => $id, 'number' => $result['number']], $request->ip);
-                Session::toast('success', 'Invoice ' . $result['number'] . ' issued. It is now locked and carries the ZATCA QR code.');
+                $this->toastIssued(Auth::requireCompleteSetup(), $id, $result['number']);
             } else {
                 Session::toast('error', 'Saved as a draft, but not issued: ' . $result['error']);
             }
         } else {
             Session::toast('success', $draftMessage . ' Issue it when it is final.');
         }
+        redirect('/invoices/view?id=' . $id);
+    }
+
+    /**
+     * QR printed on an issued document: ZATCA's own QR from the cleared copy (standard documents),
+     * else the signed 9-field QR, else (ZATCA not connected) the Phase 1 five-field QR.
+     */
+    private static function printQr(array $org, array $invoice, ?array $zatcaDoc): ?string
+    {
+        if ($zatcaDoc) {
+            $cleared = ZatcaDocument::qrFromXml($zatcaDoc['cleared_xml'] ?? null);
+            if ($cleared) {
+                return $cleared;
+            }
+            if (!empty($zatcaDoc['qr'])) {
+                return (string) $zatcaDoc['qr'];
+            }
+        }
+        return ZatcaQr::forInvoice($org, $invoice);
+    }
+
+    /** After issuing: send to ZATCA (when connected) and say what happened. */
+    private function toastIssued(array $org, int $id, string $number): void
+    {
+        $z = ZatcaSubmission::afterIssue($org, $id);
+        $ok = $z['status'] === null || in_array($z['status'], ['CLEARED', 'REPORTED', 'PENDING'], true);
+        Session::toast($ok ? 'success' : 'error', $number . ' issued and locked. ' . $z['message']);
+    }
+
+    /** "Send to ZATCA again" for a pending or unconfirmed document. */
+    public function zatcaRetry(Request $request): void
+    {
+        $user = Auth::requireUser();
+        $org = Auth::requireCompleteSetup();
+        $id = (int) $request->string('id');
+        $z = ZatcaSubmission::retry($org, $id);
+        AuditLog::record((int) $org['id'], (int) $user['id'], 'invoice.zatca_retry', ['invoice_id' => $id, 'status' => $z['status']], $request->ip);
+        Session::toast($z['sent'] ? 'success' : 'error', $z['message']);
         redirect('/invoices/view?id=' . $id);
     }
 
@@ -506,15 +760,18 @@ final class InvoiceController
             'invoice' => $data['invoice'],
             'isEdit' => $data['isEdit'],
             'copyOf' => $data['copyOf'] ?? null,
-            'nextNumber' => Invoice::nextNumberPreview((int) $org['id']),
+            'nextNumber' => Invoice::nextNumberPreview((int) $org['id'], Invoice::docType($data['invoice'])),
             'quotation' => $data['quotation'],
+            'original' => $data['original'] ?? null,
             'customerOptions' => $data['customerOptions'],
             'salesmanOptions' => $data['salesmanOptions'],
             'vatRates' => InvoiceService::VAT_RATES,
             'countries' => CustomerService::COUNTRIES,
             'breadcrumbs' => [
                 ['label' => 'Dashboard', 'href' => url('/dashboard')],
-                ['label' => 'Invoices', 'href' => url('/invoices')],
+                Invoice::isNote($data['invoice'])
+                    ? ['label' => Invoice::DOC_LABEL[Invoice::docType($data['invoice'])] . 's', 'href' => url('/invoices?doc=' . Invoice::docType($data['invoice']))]
+                    : ['label' => 'Invoices', 'href' => url('/invoices')],
                 ['label' => $data['crumb']],
             ],
         ]);
@@ -525,6 +782,9 @@ final class InvoiceController
         $items = $request->input('items', []);
         $input = [
             'invoice_type' => $request->string('invoice_type', Invoice::TYPE_STANDARD),
+            'document_type' => in_array($request->string('document_type'), [Invoice::DOC_CREDIT, Invoice::DOC_DEBIT], true)
+                ? $request->string('document_type') : Invoice::DOC_INVOICE,
+            'note_reason' => $request->string('note_reason'),
             'customer_id' => $request->string('customer_id'),
             'salesman_id' => $request->string('salesman_id'),
             'invoice_date' => $request->string('invoice_date'),

@@ -18,7 +18,7 @@ final class SalesReport
         $stmt = Database::pdo()->prepare(
             'SELECT id, invoice_number, invoice_date, customer_name, subtotal, discount_amount, vat_total, total
              FROM invoices
-             WHERE organization_id = ? AND salesman_id = ? AND deleted_at IS NULL AND status = \'issued\'
+             WHERE organization_id = ? AND salesman_id = ? AND deleted_at IS NULL AND status = \'issued\' AND document_type = \'invoice\'
                AND invoice_date BETWEEN ? AND ?
              ORDER BY invoice_date ASC, id ASC'
         );

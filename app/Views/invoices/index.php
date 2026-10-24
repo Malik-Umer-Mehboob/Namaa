@@ -7,9 +7,13 @@
 /** @var int $salesmanId */
 /** @var array $salesmen */
 
-$query = static function (array $extra) use ($search, $salesmanId): string {
+$docType = $docType ?? 'invoice';
+$zatcaStatuses = $zatcaStatuses ?? [];
+$isNoteTab = $docType !== 'invoice';
+$docWord = ['invoice' => 'invoice', 'credit_note' => 'credit note', 'debit_note' => 'debit note'][$docType];
+$query = static function (array $extra) use ($search, $salesmanId, $docType): string {
     $params = array_filter(
-        array_merge(['q' => $search, 'salesman' => $salesmanId ?: ''], $extra),
+        array_merge(['doc' => $docType === 'invoice' ? '' : $docType, 'q' => $search, 'salesman' => $salesmanId ?: ''], $extra),
         static fn ($v) => $v !== '' && $v !== null
     );
     return url('/invoices') . ($params ? '?' . http_build_query($params) : '');
@@ -23,14 +27,29 @@ $extraJs = 'js/quotations-list.js';
 <link rel="stylesheet" href="<?= e(asset('css/quotations-list.css')) ?>">
 <div class="page-head page-head-row">
     <div>
-        <h1>Invoices</h1>
-        <p><?= (int) $total ?> <?= $total === 1 ? 'invoice' : 'invoices' ?><?= $filtered ? ' found' : '' ?>.</p>
+        <h1><?= $isNoteTab ? e(ucfirst($docWord)) . 's' : 'Invoices' ?></h1>
+        <p><?= (int) $total ?> <?= e($docWord) ?><?= $total === 1 ? '' : 's' ?><?= $filtered ? ' found' : '' ?>.</p>
     </div>
-    <a class="btn btn-primary btn-sm" href="<?= e(url('/invoices/create')) ?>">+ Create invoice</a>
+    <?php if (!$isNoteTab): ?>
+        <a class="btn btn-primary btn-sm" href="<?= e(url('/invoices/create')) ?>">+ Create invoice</a>
+    <?php endif; ?>
 </div>
+
+<nav class="mode-tabs" aria-label="Document type">
+    <a href="<?= e(url('/invoices')) ?>" class="<?= $docType === 'invoice' ? 'is-active' : '' ?>">
+        <strong>Invoices</strong><small>Tax invoices</small>
+    </a>
+    <a href="<?= e(url('/invoices?doc=credit_note')) ?>" class="<?= $docType === 'credit_note' ? 'is-active' : '' ?>">
+        <strong>Credit notes</strong><small>Returns, corrections</small>
+    </a>
+    <a href="<?= e(url('/invoices?doc=debit_note')) ?>" class="<?= $docType === 'debit_note' ? 'is-active' : '' ?>">
+        <strong>Debit notes</strong><small>Extra charges</small>
+    </a>
+</nav>
 
 <section class="card">
     <form class="toolbar" method="get" action="<?= e(url('/invoices')) ?>">
+        <?php if ($isNoteTab): ?><input type="hidden" name="doc" value="<?= e($docType) ?>"><?php endif; ?>
         <input type="search" name="q" value="<?= e($search) ?>" placeholder="Search invoice, quotation, customer or salesman" aria-label="Search invoices">
         <select name="salesman" aria-label="Salesman">
             <option value="">All salesmen</option>
@@ -40,14 +59,16 @@ $extraJs = 'js/quotations-list.js';
         </select>
         <button class="btn btn-secondary btn-sm" type="submit">Search</button>
         <?php if ($filtered): ?>
-            <a class="btn btn-ghost btn-sm" href="<?= e(url('/invoices')) ?>">Reset</a>
+            <a class="btn btn-ghost btn-sm" href="<?= e(url('/invoices' . ($isNoteTab ? '?doc=' . $docType : ''))) ?>">Reset</a>
         <?php endif; ?>
     </form>
 
     <?php if (!$invoices): ?>
         <div class="empty-state">
-            <strong><?= $filtered ? 'No invoices match your search.' : 'No invoices yet.' ?></strong>
-            <p><?= $filtered ? 'Try a different search or clear the filters.' : 'Create one here, or convert a Mode 1 quotation with “To invoice”.' ?></p>
+            <strong><?= $filtered ? 'Nothing matches your search.' : 'No ' . e($docWord) . 's yet.' ?></strong>
+            <p><?= $filtered ? 'Try a different search or clear the filters.' : ($isNoteTab
+                ? 'Open an issued invoice and choose “' . e(ucfirst($docWord)) . '” in its ⋮ menu or on its page.'
+                : 'Create one here, or convert a Mode 1 quotation with “To invoice”.') ?></p>
             <?php if (!$filtered): ?>
                 <a class="btn btn-primary btn-sm" href="<?= e(url('/invoices/create')) ?>">+ Create invoice</a>
             <?php endif; ?>
@@ -80,6 +101,7 @@ $extraJs = 'js/quotations-list.js';
                             <div class="muted ref-line">
                                 <?= ($inv['invoice_type'] ?? 'standard') === 'simplified' ? 'Simplified' : 'Standard' ?>
                                 <?php if (!empty($inv['quotation_number'])): ?> · from <?= e($inv['quotation_number']) ?><?php endif; ?>
+                                <?php if (!empty($inv['original_invoice_number'])): ?> · for <?= e($inv['original_invoice_number']) ?><?php endif; ?>
                             </div>
                         </td>
                         <td>
@@ -97,6 +119,12 @@ $extraJs = 'js/quotations-list.js';
                         <td>
                             <?php if ($issued): ?>
                                 <span class="status-badge status-issued" title="Issued <?= e((string) $inv['issued_at']) ?>">ISSUED</span>
+                                <?php $z = $zatcaStatuses[(int) $inv['id']] ?? null; ?>
+                                <?php if ($z): ?>
+                                    <span class="zatca-badge zb-<?= e(strtolower($z['status'])) ?>" title="ZATCA (<?= e($z['environment']) ?>)">
+                                        <?= e(['CLEARED' => 'Cleared', 'REPORTED' => 'Reported', 'PENDING' => 'Pending', 'RETRY_REQUIRED' => 'Retry', 'REJECTED' => 'Rejected', 'FAILED' => 'Failed'][$z['status']] ?? $z['status']) ?>
+                                    </span>
+                                <?php endif; ?>
                             <?php else: ?>
                                 <span class="status-badge status-draft">DRAFT</span>
                             <?php endif; ?>
@@ -117,16 +145,23 @@ $extraJs = 'js/quotations-list.js';
                                             <?= csrf_field() ?>
                                             <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
                                             <input type="hidden" name="back" value="list">
-                                            <button type="submit" role="menuitem" class="is-primary"><span class="mi"><?= $icon('issue') ?>Issue invoice</span></button>
+                                            <button type="submit" role="menuitem" class="is-primary"><span class="mi"><?= $icon('issue') ?>Issue <?= e($docWord) ?></span></button>
                                         </form>
                                         <div class="menu-sep" role="separator"></div>
                                     <?php endif; ?>
+                                    <?php if ($issued && !$isNoteTab): ?>
+                                        <a role="menuitem" href="<?= e(url('/invoices/credit-note?invoice_id=' . (int) $inv['id'])) ?>"><span class="mi"><?= $icon('credit') ?>Credit note</span></a>
+                                        <a role="menuitem" href="<?= e(url('/invoices/debit-note?invoice_id=' . (int) $inv['id'])) ?>"><span class="mi"><?= $icon('debit') ?>Debit note</span></a>
+                                        <div class="menu-sep" role="separator"></div>
+                                    <?php endif; ?>
                                     <button type="button" role="menuitem" data-download-pdf data-url="<?= e(url('/invoices/view?id=' . (int) $inv['id'] . '&pdf=1')) ?>"><span class="mi"><?= $icon('print') ?>Print / Download</span><small data-pdf-state></small></button>
+                                    <?php if (!$isNoteTab): ?>
                                     <form method="post" action="<?= e(url('/invoices/copy')) ?>">
                                         <?= csrf_field() ?>
                                         <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
                                         <button type="submit" role="menuitem"><span class="mi"><?= $icon('copy') ?>Make a copy</span></button>
                                     </form>
+                                    <?php endif; ?>
                                     <div class="menu-sep" role="separator"></div>
                                     <?php if ($issued): ?>
                                         <button type="button" role="menuitem" disabled><span class="mi"><?= $icon('delete') ?>Delete</span><small>Issued: use a credit note</small></button>

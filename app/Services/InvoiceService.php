@@ -38,9 +38,25 @@ final class InvoiceService
      * @param array|null $quotation When converting: the customer must be the quotation's customer.
      * @return array{ok:bool,errors:array<string,string>,header:array,items:array,customer:array}
      */
-    public static function validate(array $input, int $organizationId, ?array $customer, ?int $currentSalesmanId = null, ?array $quotation = null): array
+    /**
+     * @param array|null $original For a credit/debit note: the issued invoice it corrects.
+     */
+    public static function validate(array $input, int $organizationId, ?array $customer, ?int $currentSalesmanId = null, ?array $quotation = null, ?array $original = null): array
     {
         $errors = [];
+
+        // Invoice, credit note or debit note. A note always follows its original invoice.
+        $docType = (string) ($input['document_type'] ?? 'invoice');
+        $docType = in_array($docType, ['credit_note', 'debit_note'], true) && $original !== null ? $docType : 'invoice';
+        $isNote = $docType !== 'invoice';
+        $reason = trim((string) ($input['note_reason'] ?? ''));
+        if ($isNote) {
+            if ($reason === '') {
+                $errors['note_reason'] = 'Write the reason for this ' . str_replace('_', ' ', $docType) . '.';
+            } elseif (mb_strlen($reason) > 255) {
+                $errors['note_reason'] = 'Reason must be at most 255 characters.';
+            }
+        }
 
         // The customer always comes from the dropdown, so it must exist.
         if ($customer === null) {
@@ -67,9 +83,12 @@ final class InvoiceService
         }
 
         // Expiry date: filled in automatically from the date of issue, can be changed by hand.
-        $expiry = trim((string) ($input['expiry_date'] ?? ''));
+        // Credit and debit notes have no expiry date.
+        $expiry = $isNote ? '' : trim((string) ($input['expiry_date'] ?? ''));
         $parsedExpiry = $expiry !== '' ? \DateTime::createFromFormat('Y-m-d', $expiry) : null;
-        if ($expiry === '') {
+        if ($isNote) {
+            // nothing to check
+        } elseif ($expiry === '') {
             $errors['expiry_date'] = 'Expiry date is required.';
         } elseif (!$parsedExpiry || $parsedExpiry->format('Y-m-d') !== $expiry) {
             $errors['expiry_date'] = 'Enter a valid date.';
@@ -91,6 +110,10 @@ final class InvoiceService
         // Customer VAT number and address: all required on an invoice, except the additional number.
         // Standard (B2B) or simplified (B2C) tax invoice.
         $type = (string) ($input['invoice_type'] ?? 'standard') === 'simplified' ? 'simplified' : 'standard';
+        if ($isNote) {
+            // A note has the same type (standard/simplified) as the invoice it corrects.
+            $type = ($original['invoice_type'] ?? 'standard') === 'simplified' ? 'simplified' : 'standard';
+        }
         $errors += self::validateCustomer($input, (string) ($customer['country_code'] ?? 'SA'), $type === 'standard');
 
         $items = self::validateItems($input['items'] ?? [], $errors);
@@ -112,10 +135,9 @@ final class InvoiceService
             }
         }
 
-        // VAT is charged on the amount after discount, so it goes down in the same ratio.
-        if ($discount > 0 && $subtotal > 0) {
-            $vatTotal = round($vatTotal * ($subtotal - $discount) / $subtotal, 2);
-        }
+        // One 15% rate: VAT is worked out on the total after discount, so the document VAT always equals
+        // taxable amount × 15% (ZATCA checks this). Lines keep their own VAT for display.
+        $vatTotal = round(($subtotal - $discount) * 15 / 100, 2);
 
         $customerData = [];
         foreach (self::CUSTOMER_FIELDS as $field => $column) {
@@ -129,6 +151,11 @@ final class InvoiceService
             'customer' => $customerData,
             'header' => [
                 'invoice_type' => $type,
+                'document_type' => $docType,
+                'original_invoice_id' => $isNote ? (int) $original['id'] : null,
+                'original_invoice_number' => $isNote ? (string) $original['invoice_number'] : null,
+                'original_invoice_date' => $isNote ? (string) $original['invoice_date'] : null,
+                'note_reason' => $isNote ? $reason : null,
                 'customer_id' => (int) ($customer['id'] ?? 0),
                 'salesman_id' => $salesmanId,
                 'invoice_date' => $date,
