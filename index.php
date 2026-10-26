@@ -22,6 +22,7 @@ use App\Controllers\RegisterController;
 use App\Controllers\SalesmanController;
 use App\Controllers\SettingsController;
 use App\Controllers\ZatcaController;
+use App\Controllers\AdminController;
 
 $router = new Router();
 
@@ -81,11 +82,38 @@ $router->get('/settings', [SettingsController::class, 'index']);
 $router->get('/settings/profile', [ProfileController::class, 'edit']);
 $router->post('/settings/profile', [ProfileController::class, 'update']);
 $router->get('/settings/organization', [OrganizationController::class, 'edit']);
-$router->get('/settings/zatca', [ZatcaController::class, 'show']);
-$router->post('/settings/zatca', [ZatcaController::class, 'save']);
-$router->post('/settings/zatca/connect', [ZatcaController::class, 'connect']);
-$router->post('/settings/zatca/reset', [ZatcaController::class, 'reset']);
-$router->post('/settings/zatca/finish', [ZatcaController::class, 'finish']);
+$router->get('/settings/zatca', [ZatcaController::class, 'clientNotice']);
+
+// Super admin: only on the secret address set in ADMIN_PATH (.env); otherwise it does not exist.
+if (admin_enabled()) {
+    $router->get(admin_path('/login'), [AdminController::class, 'loginForm']);
+    $router->post(admin_path('/login'), [AdminController::class, 'login']);
+    $router->post(admin_path('/logout'), [AdminController::class, 'logout']);
+    $router->get(admin_path('/password'), [AdminController::class, 'passwordForm']);
+    $router->post(admin_path('/password'), [AdminController::class, 'passwordSave']);
+    $router->get(admin_path(), [AdminController::class, 'dashboard']);
+    $router->get(admin_path('/clients/create'), [AdminController::class, 'createForm']);
+    $router->post(admin_path('/clients'), [AdminController::class, 'create']);
+    $router->get(admin_path('/clients/view'), [AdminController::class, 'view']);
+    $router->post(admin_path('/clients/account'), [AdminController::class, 'account']);
+    $router->post(admin_path('/clients/toggle'), [AdminController::class, 'toggle']);
+    $router->post(admin_path('/clients/user-password'), [AdminController::class, 'userPassword']);
+    $router->post(admin_path('/clients/impersonate'), [AdminController::class, 'impersonate']);
+    $router->post(admin_path('/impersonate/stop'), [AdminController::class, 'stopImpersonate']);
+    $router->get(admin_path('/clients/document'), [AdminController::class, 'document']);
+    $router->get(admin_path('/documents'), [AdminController::class, 'documents']);
+    $router->get(admin_path('/zatca'), [AdminController::class, 'zatca']);
+    $router->post(admin_path('/clients/zatca-send'), [AdminController::class, 'zatcaSend']);
+    $router->get(admin_path('/activity'), [AdminController::class, 'activity']);
+    $router->get(admin_path('/settings'), [AdminController::class, 'settings']);
+    $router->post(admin_path('/settings'), [AdminController::class, 'settingsSave']);
+    $router->post(admin_path('/clients/approval'), [AdminController::class, 'approval']);
+    $router->get(admin_path('/clients/zatca'), [ZatcaController::class, 'show']);
+    $router->post(admin_path('/clients/zatca'), [ZatcaController::class, 'save']);
+    $router->post(admin_path('/clients/zatca/connect'), [ZatcaController::class, 'connect']);
+    $router->post(admin_path('/clients/zatca/finish'), [ZatcaController::class, 'finish']);
+    $router->post(admin_path('/clients/zatca/reset'), [ZatcaController::class, 'reset']);
+}
 $router->post('/settings/organization', [OrganizationController::class, 'update']);
 $router->post('/settings/organization/logo/remove', [OrganizationController::class, 'removeLogo']);
 $router->post('/settings/organization/stamp/remove', [OrganizationController::class, 'removeStamp']);

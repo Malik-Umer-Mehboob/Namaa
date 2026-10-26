@@ -1,0 +1,72 @@
+/* ===== Super admin panel ===== */
+.admin-sidebar { background: linear-gradient(180deg, #0b1f3a 0%, #1a1240 100%); }
+.admin-mark { background: linear-gradient(135deg, #6d5ae6, #2563eb); }
+.admin-topbar-title { display: grid; line-height: 1.2; }
+.admin-topbar-title strong { color: var(--navy-900); }
+.admin-topbar-title span { font-size: 0.8rem; color: var(--text-muted); }
+.admin-who { font-size: 0.84rem; color: var(--text-muted); }
+.admin-badge { display: inline-block; margin-bottom: 10px; padding: 4px 10px; border-radius: 999px; background: #efeafe; color: #5b45d6; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+
+.ad-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.ad-stat { display: grid; gap: 2px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-sm); animation: ad-in 240ms ease both; }
+.ad-stat small { font-size: 0.76rem; color: var(--text-muted); }
+.ad-stat strong { font-size: 1.35rem; color: var(--navy-900); }
+.ad-stat span { font-size: 0.76rem; color: var(--text-muted); }
+.ad-stat.is-good strong { color: var(--success); }
+.ad-stat.is-warn strong { color: #b54708; }
+.ad-stat.is-bad strong { color: var(--danger); }
+.ad-alert { margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; border: 1px solid #fde1b4; background: #fff6e8; color: #b54708; font-size: 0.86rem; }
+
+.ad-badge { display: inline-flex; padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; vertical-align: middle; }
+.ad-active { color: var(--success); background: var(--success-bg); }
+.ad-blocked, .ad-expired { color: var(--danger); background: var(--danger-bg); }
+.ad-pending { color: #b54708; background: #fff6e8; }
+.ad-table td { vertical-align: top; }
+.ad-table .col-actions { white-space: nowrap; }
+
+.ad-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ad-head-actions form { margin: 0; }
+.ad-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.ad-dl { margin: 8px 0 0; display: grid; gap: 8px; font-size: 0.88rem; }
+.ad-dl div { display: grid; grid-template-columns: 120px 1fr; gap: 8px; }
+.ad-dl dt { color: var(--text-muted); }
+.ad-dl dd { margin: 0; color: var(--navy-900); word-break: break-word; }
+.ad-inline { display: flex; gap: 6px; margin: 0; }
+.ad-inline input { width: 150px; height: 32px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 8px; font: inherit; font-size: 0.82rem; }
+
+/* Shown inside a client's workspace while a super admin is looking in */
+.admin-view-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; background: #efeafe; border: 1px solid #d8cffb; color: #3b2aa8; font-size: 0.86rem; }
+.admin-view-strip button { padding: 6px 12px; border: 0; border-radius: 8px; background: #5b45d6; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.admin-view-strip button:hover { background: #4a36c4; }
+
+@keyframes ad-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (max-width: 1100px) { .ad-grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .ad-stat { animation: none; } }
+
+/* Tabs on a client's page */
+.ad-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; padding: 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.ad-tabs a { padding: 8px 14px; border-radius: 9px; color: var(--text-muted); font-size: 0.86rem; font-weight: 600; text-decoration: none; transition: background-color 150ms ease, color 150ms ease; }
+.ad-tabs a:hover { background: var(--surface-muted); color: var(--navy-800); text-decoration: none; }
+.ad-tabs a.is-active { background: #eef3ff; color: var(--blue-600); }
+.ad-grid-2 { grid-template-columns: minmax(0, 560px); }
+.toolbar select { height: 38px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 10px; font: inherit; font-size: 0.86rem; background: var(--surface); }
+
+/* Approval switch and banner */
+.ad-toggle { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: start; margin: 10px 0 12px; cursor: pointer; }
+.ad-toggle input { position: absolute; opacity: 0; pointer-events: none; }
+.ad-toggle-track { position: relative; width: 46px; height: 26px; margin-top: 2px; border-radius: 999px; background: #cfd8e6; transition: background-color 180ms ease; }
+.ad-toggle-thumb { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform 180ms ease; }
+.ad-toggle input:checked + .ad-toggle-track { background: var(--success); }
+.ad-toggle input:checked + .ad-toggle-track .ad-toggle-thumb { transform: translateX(20px); }
+.ad-toggle input:focus-visible + .ad-toggle-track { box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25); }
+.ad-toggle strong { display: block; color: var(--navy-900); }
+.ad-toggle small { display: block; margin-top: 3px; color: var(--text-muted); font-size: 0.82rem; }
+.ad-toggle-state { margin-bottom: 12px; font-size: 0.86rem; color: var(--text-muted); }
+a.ad-stat { text-decoration: none; transition: border-color 150ms ease, transform 150ms ease; }
+a.ad-stat:hover { border-color: #c7d7fb; transform: translateY(-1px); text-decoration: none; }
+.ad-pending, .ad-badge.ad-pending { color: #b54708; background: #fff6e8; }
+.ad-rejected { color: var(--danger); background: var(--danger-bg); }
+.ad-approval { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; font-size: 0.88rem; }
+.ad-approval form { display: flex; gap: 8px; margin: 0; }
+.ad-approval.is-pending { background: #fff6e8; border: 1px solid #fde1b4; color: #b54708; }
+.ad-approval.is-rejected { background: var(--danger-bg); border: 1px solid #fecdca; color: var(--danger); }

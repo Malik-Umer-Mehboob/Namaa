@@ -195,6 +195,32 @@
       });
     });
 
+    /* ---------- Quantity and price are required on every used line ---------- */
+    function lineUsed(row) {
+      return ['textarea', '[name$="[quantity]"]', '[name$="[unit_price]"]']
+        .some((sel) => (row.querySelector(sel)?.value || '').trim() !== '');
+    }
+    form.addEventListener('input', (e) => {
+      if (e.target.matches('[data-line-required]') && e.target.value.trim() !== '') e.target.setAttribute('aria-invalid', 'false');
+    });
+    // Capture phase: runs before the shared "busy" handler, so a blocked save never leaves the button disabled.
+    document.addEventListener('submit', (e) => {
+      if (e.target !== form) return;
+      const missing = [];
+      body.querySelectorAll('[data-line]').forEach((row) => {
+        if (!lineUsed(row)) return;
+        row.querySelectorAll('[data-line-required]').forEach((el) => {
+          if (el.value.trim() === '') missing.push(el);
+        });
+      });
+      if (missing.length === 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      missing.forEach((el) => el.setAttribute('aria-invalid', 'true'));
+      missing[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => missing[0].focus({ preventScroll: true }), 250);
+    }, true);
+
     /* ---------- Dialogs + quick add ---------- */
     document.querySelectorAll('[data-open-dialog]').forEach((btn) => {
       btn.addEventListener('click', () => {

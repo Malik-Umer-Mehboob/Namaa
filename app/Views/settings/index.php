@@ -12,13 +12,6 @@
             <p style="margin:4px 0 0">Branding, bilingual names, address, CRN, and VAT.</p>
         </div>
     </a>
-    <a class="settings-link" href="<?= e(url('/settings/zatca')) ?>">
-        <div class="ico">ZT</div>
-        <div>
-            <strong>ZATCA e-invoicing</strong>
-            <p style="margin:4px 0 0">Environment, device and connection to ZATCA (FATOORA).</p>
-        </div>
-    </a>
     <a class="settings-link" href="<?= e(url('/settings/profile')) ?>">
         <div class="ico">ME</div>
         <div>

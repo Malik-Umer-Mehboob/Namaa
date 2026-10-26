@@ -83,7 +83,25 @@ final class Auth
             Session::toast('error', 'You do not have access to this organization.');
             redirect('/login');
         }
+        // Blocked or expired accounts are signed out (a super admin looking inside is not affected).
+        $state = \App\Models\AdminClients::state($org);
+        if ($state !== 'active' && !AdminAuth::impersonating()) {
+            Session::forget('user_id');
+            Session::forget('organization_id');
+            Session::toast('error', self::blockedMessage($state));
+            redirect('/login');
+        }
         return $org;
+    }
+
+    public static function blockedMessage(string $state): string
+    {
+        return match ($state) {
+            'expired' => 'Your subscription has ended. Please contact your software provider.',
+            'pending' => 'Your account is waiting for approval. You can sign in as soon as it is approved.',
+            'rejected' => 'Your account was not approved. Please contact your software provider.',
+            default => 'This account is disabled. Please contact your software provider.',
+        };
     }
 
     public static function requireCompleteSetup(): array

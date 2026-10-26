@@ -234,6 +234,7 @@ $customerField = static function (string $name, string $label, bool $required, s
                         <option value="<?= (int) $s['id'] ?>" <?= $salesmanId === (string) $s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?> (<?= e($s['code']) ?>)</option>
                     <?php endforeach; ?>
                 </select>
+                <button type="button" class="link-btn" data-open-dialog="salesman-dialog">+ Add salesman</button>
                 <?php if (error('salesman_id')): ?><p class="error"><?= e(error('salesman_id')) ?></p><?php endif; ?>
             </div>
 
@@ -244,7 +245,9 @@ $customerField = static function (string $name, string $label, bool $required, s
                 <?php if (error('invoice_date')): ?>
                     <p class="error"><?= e(error('invoice_date')) ?></p>
                 <?php else: ?>
-                    <p class="hint date-hint" id="invoice_date-hint"><?= (int) ($invoice['date_pending'] ?? 0) === 1 ? 'This is a copy. Pick the date of issue, then save.' : 'The invoice is saved only after you pick a date.' ?></p>
+                    <p class="hint date-hint" id="invoice_date-hint"><?= (int) ($invoice['date_pending'] ?? 0) === 1
+                        ? 'This is a copy. Pick the date of issue, then save.'
+                        : ($invoiceDate !== '' ? 'Today’s date is filled in. You can change it.' : 'The invoice is saved only after you pick a date.') ?></p>
                 <?php endif; ?>
             </div>
 
@@ -419,3 +422,19 @@ $customerField = static function (string $name, string $label, bool $required, s
 <template id="line-template">
     <?php $renderRow('__I__', ['description' => '', 'quantity' => '1', 'unit_price' => '', 'vat_rate' => '15']); ?>
 </template>
+
+<dialog class="modal" id="salesman-dialog">
+    <form data-quick-form data-url="<?= e(url('/salesmen/quick')) ?>" data-target="salesman_id" data-kind="salesman">
+        <h2>Add salesman</h2>
+        <p class="section-copy">The system gives the salesman a unique 4-digit ID. It is also added to the Salesmen list.</p>
+        <div class="field">
+            <label for="quick_salesman_name">Salesman name <span class="req">*</span></label>
+            <input id="quick_salesman_name" name="name" type="text" maxlength="150" dir="auto" required>
+        </div>
+        <p class="error" data-quick-error hidden></p>
+        <div class="modal-actions">
+            <button class="btn btn-secondary btn-sm" type="button" data-close-dialog>Cancel</button>
+            <button class="btn btn-primary btn-sm" type="submit">Add salesman</button>
+        </div>
+    </form>
+</dialog>

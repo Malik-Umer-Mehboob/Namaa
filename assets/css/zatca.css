@@ -91,3 +91,7 @@
 .zt-golive li.is-done::marker { content: "✓  "; }
 .zt-golive code { font-size: 0.8rem; }
 .zatca-test-strip.is-urgent { border-color: #fecdca; background: var(--danger-bg); color: var(--danger); }
+
+/* Strip shown inside a client's workspace while a super admin is looking in */
+.admin-view-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; background: #efeafe; border: 1px solid #d8cffb; color: #3b2aa8; font-size: 0.86rem; }
+.admin-view-strip button { padding: 6px 12px; border: 0; border-radius: 8px; background: #5b45d6; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }

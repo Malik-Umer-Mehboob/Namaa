@@ -80,7 +80,12 @@ final class AuthService
                 'country_code' => 'SA',
             ]);
             Organization::attachUser($orgId, $userId, 'owner');
-            AuditLog::record($orgId, $userId, 'organization.created', ['source' => 'signup'], $ip);
+            // With approval switched on, the new company waits for the super admin.
+            $needsApproval = \App\Models\AppSetting::signupRequiresApproval();
+            if ($needsApproval) {
+                $pdo->prepare("UPDATE organizations SET approval_status = 'pending' WHERE id = ?")->execute([$orgId]);
+            }
+            AuditLog::record($orgId, $userId, 'organization.created', ['source' => 'signup', 'pending' => $needsApproval], $ip);
             $pdo->commit();
         } catch (PDOException $e) {
             if ($pdo->inTransaction()) {
@@ -94,9 +99,12 @@ final class AuthService
 
         $user = User::find($userId);
         $org = Organization::find($orgId);
+        if ($needsApproval) {
+            return ['ok' => true, 'pending' => true, 'user' => $user, 'organization' => $org];
+        }
         Auth::login($user, $orgId, false);
 
-        return ['ok' => true, 'user' => $user, 'organization' => $org];
+        return ['ok' => true, 'pending' => false, 'user' => $user, 'organization' => $org];
     }
 
     /** @return array{ok:true}|array{ok:false, message:string} */
@@ -123,6 +131,10 @@ final class AuthService
         $org = Organization::forUser((int) $user['id']);
         if (!$org) {
             return ['ok' => false, 'message' => 'Invalid credentials.'];
+        }
+        $state = \App\Models\AdminClients::state($org);
+        if ($state !== 'active') {
+            return ['ok' => false, 'message' => Auth::blockedMessage($state)];
         }
 
         Auth::login($user, (int) $org['id'], $remember);

@@ -8,6 +8,10 @@
 use App\Models\ZatcaDevice;
 
 $extraJs = 'js/zatca.js';
+// Managed by the super admin for one client company.
+$zBase = $zBase ?? admin_path('/clients/zatca');
+$orgId = (int) ($orgId ?? 0);
+$orgField = '<input type="hidden" name="org" value="' . $orgId . '">';
 $status = $device['status'] ?? 'new';
 $env = (string) old('environment', $device['environment'] ?? 'sandbox');
 $locked = $device && $status !== 'new';
@@ -35,7 +39,7 @@ $f = static fn (string $name, string $default = '') => (string) old($name, $devi
 
 <div class="page-head page-head-row">
     <div>
-        <h1>ZATCA e-invoicing</h1>
+        <h1>ZATCA e-invoicing <span class="muted" style="font-weight:500">· <?= e((string) ($clientName ?? '')) ?></span></h1>
         <p>Connect this installation to ZATCA (FATOORA) so issued invoices can be cleared and reported.</p>
     </div>
     <?php if ($device): ?>
@@ -50,7 +54,7 @@ $f = static fn (string $name, string $default = '') => (string) old($name, $devi
             <h2>1. Seller details</h2>
             <span class="zt-pill <?= $sellerReady ? 'is-ok' : 'is-warn' ?>"><?= $sellerReady ? 'Ready' : 'Incomplete' ?></span>
         </div>
-        <p class="section-copy">Taken from <a href="<?= e(url('/settings/organization')) ?>">Settings → Organization</a> and written into the certificate request.</p>
+        <p class="section-copy">The client’s company details (Settings → Organization in the client’s account; use “Login as client” to fix them), written into the certificate request.</p>
         <ul class="zt-checklist">
             <?php foreach ($checklist as $item): ?>
                 <li class="<?= $item['ok'] ? 'is-ok' : 'is-missing' ?>">
@@ -68,8 +72,8 @@ $f = static fn (string $name, string $default = '') => (string) old($name, $devi
             <h2>2. Environment &amp; device</h2>
             <?php if ($locked): ?><span class="zt-pill">Locked</span><?php endif; ?>
         </div>
-        <form method="post" action="<?= e(url('/settings/zatca')) ?>" class="zt-form" data-busy>
-            <?= csrf_field() ?>
+        <form method="post" action="<?= e(url($zBase)) ?>" class="zt-form" data-busy>
+            <?= csrf_field() ?><?= $orgField ?>
             <fieldset <?= $locked ? 'disabled' : '' ?>>
                 <div class="zt-envs" role="radiogroup" aria-label="Environment">
                     <?php foreach (ZatcaDevice::ENVIRONMENTS as $key => $label): ?>
@@ -127,8 +131,8 @@ $f = static fn (string $name, string $default = '') => (string) old($name, $devi
         </form>
         <?php if ($locked): ?>
             <p class="hint">These details are inside the certificate request, so they cannot change now. To change them or the environment, start over (a new device with new keys; the current one is kept in the history).</p>
-            <form method="post" action="<?= e(url('/settings/zatca/reset')) ?>" class="zt-reset" data-reset-form>
-                <?= csrf_field() ?>
+            <form method="post" action="<?= e(url($zBase . '/reset')) ?>" class="zt-reset" data-reset-form>
+                <?= csrf_field() ?><?= $orgField ?>
                 <input type="hidden" name="confirm" value="" data-reset-confirm>
                 <button class="btn btn-secondary btn-sm" type="submit">Start over…</button>
             </form>
@@ -162,8 +166,8 @@ $f = static fn (string $name, string $default = '') => (string) old($name, $devi
     <?php if (!$device): ?>
         <p class="zt-note">Save the environment and device details first.</p>
     <?php elseif (in_array($status, ['new', 'keys_ready'], true)): ?>
-        <form method="post" action="<?= e(url('/settings/zatca/connect')) ?>" class="zt-connect" data-connect-form>
-            <?= csrf_field() ?>
+        <form method="post" action="<?= e(url($zBase . '/connect')) ?>" class="zt-connect" data-connect-form>
+            <?= csrf_field() ?><?= $orgField ?>
             <div class="field">
                 <label for="otp">OTP from the FATOORA portal <span class="req">*</span></label>
                 <input id="otp" name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="e.g. 6 digits" required <?= $sellerReady ? '' : 'disabled' ?>>
@@ -185,8 +189,8 @@ $f = static fn (string $name, string $default = '') => (string) old($name, $devi
         </form>
     <?php else: ?>
         <?php if (in_array($status, ['compliance_csid', 'compliance_passed'], true)): ?>
-            <form method="post" action="<?= e(url('/settings/zatca/finish')) ?>" class="zt-connect" data-connect-form>
-                <?= csrf_field() ?>
+            <form method="post" action="<?= e(url($zBase . '/finish')) ?>" class="zt-connect" data-connect-form>
+                <?= csrf_field() ?><?= $orgField ?>
                 <button class="btn btn-primary" type="submit" data-connect-btn>
                     <span data-connect-label><?= $status === 'compliance_csid' ? 'Run compliance checks & get production certificate' : 'Get production certificate' ?></span>
                 </button>

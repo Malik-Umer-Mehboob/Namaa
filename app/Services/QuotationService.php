@@ -115,18 +115,25 @@ final class QuotationService
                 continue;
             }
 
-            // Description, quantity and price are optional; when filled in they must be valid.
+            // Mode 1: every line that is used needs a quantity and a price.
+            // The line is still kept (as 1 × 0) so the live preview shows it while it is being typed.
             $lineOk = true;
+            if ($quantity === '') {
+                $errors["items.$index.quantity"] = 'Quantity is required.';
+            }
+            if ($price === '') {
+                $errors["items.$index.unit_price"] = 'Price is required.';
+            }
             if (mb_strlen($description) > 1000) {
                 $errors["items.$index.description"] = 'Description must be at most 1000 characters.';
                 $lineOk = false;
             }
             if ($quantity !== '' && (!preg_match('/^\d{1,9}(\.\d{1,3})?$/', $quantity) || (float) $quantity <= 0)) {
-                $errors["items.$index.quantity"] = 'Enter a quantity above 0 or leave it empty.';
+                $errors["items.$index.quantity"] = 'Enter a quantity above 0.';
                 $lineOk = false;
             }
             if ($price !== '' && !preg_match('/^\d{1,10}(\.\d{1,2})?$/', $price)) {
-                $errors["items.$index.unit_price"] = 'Enter a valid price (up to 2 decimals) or leave it empty.';
+                $errors["items.$index.unit_price"] = 'Enter a valid price (up to 2 decimals).';
                 $lineOk = false;
             }
             if (!array_key_exists($rate, self::VAT_RATES)) {
@@ -137,7 +144,7 @@ final class QuotationService
                 continue;
             }
 
-            // No quantity counts as 1; no price means the line has no amount.
+            // While typing (preview only): no quantity counts as 1, no price as 0.
             $qty = $quantity !== '' ? (float) $quantity : 1.0;
             $unit = $price !== '' ? (float) $price : 0.0;
             $vatRate = (float) $rate;

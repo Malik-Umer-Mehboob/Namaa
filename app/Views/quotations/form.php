@@ -39,11 +39,11 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
             <?php if ($eDesc): ?><p class="error"><?= e($eDesc) ?></p><?php endif; ?>
         </td>
         <td class="c-qty">
-            <input type="text" inputmode="decimal" name="items[<?= e($i) ?>][quantity]" value="<?= e($qty) ?>" placeholder="1" aria-invalid="<?= $eQty ? 'true' : 'false' ?>">
+            <input type="text" inputmode="decimal" name="items[<?= e($i) ?>][quantity]" value="<?= e($qty) ?>" placeholder="Required" data-line-required aria-invalid="<?= $eQty ? 'true' : 'false' ?>">
             <?php if ($eQty): ?><p class="error"><?= e($eQty) ?></p><?php endif; ?>
         </td>
         <td class="c-price">
-            <input type="text" inputmode="decimal" name="items[<?= e($i) ?>][unit_price]" value="<?= e($price) ?>" placeholder="Optional" aria-invalid="<?= $ePrice ? 'true' : 'false' ?>">
+            <input type="text" inputmode="decimal" name="items[<?= e($i) ?>][unit_price]" value="<?= e($price) ?>" placeholder="Required" data-line-required aria-invalid="<?= $ePrice ? 'true' : 'false' ?>">
             <?php if ($ePrice): ?><p class="error"><?= e($ePrice) ?></p><?php endif; ?>
         </td>
         <td class="c-vat">
@@ -155,7 +155,7 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
 
     <section class="card">
         <h2>Items</h2>
-        <p class="section-copy">Only the customer is required. Description, quantity and price are optional: an empty quantity counts as 1 and a line without a price has no amount.</p>
+        <p class="section-copy">Every line needs a quantity and a price. Completely empty lines are ignored.</p>
 
         <div class="table-wrap">
             <table class="lines-table">
@@ -163,8 +163,8 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
                     <tr>
                         <th class="c-sn">#</th>
                         <th>Description</th>
-                        <th>Qty</th>
-                        <th>Price (SAR)</th>
+                        <th>Qty <span class="req">*</span></th>
+                        <th>Price (SAR) <span class="req">*</span></th>
                         <th>VAT</th>
                         <th class="num">Amount</th>
                         <th></th>

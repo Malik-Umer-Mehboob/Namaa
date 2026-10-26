@@ -119,3 +119,25 @@ function fmt_qty(float|int|string|null $value): string
     $text = rtrim(rtrim(number_format((float) $value, 3, '.', ''), '0'), '.');
     return $text === '' ? '0' : $text;
 }
+
+/**
+ * Secret address of the super admin panel. ADMIN_PATH in .env overrides it; without that line
+ * the built-in address below is used. Change both to your own secret value before going live.
+ */
+const DEFAULT_ADMIN_PATH = 'sa-7k2p9xq4m';
+
+function admin_base(): string
+{
+    $value = trim((string) \App\Core\Env::get('ADMIN_PATH', ''), "/ \t");
+    return $value !== '' ? $value : DEFAULT_ADMIN_PATH;
+}
+
+function admin_path(string $suffix = ''): string
+{
+    return '/' . admin_base() . $suffix;
+}
+
+function admin_enabled(): bool
+{
+    return (bool) preg_match('/^[A-Za-z0-9_-]{8,64}$/', admin_base());
+}

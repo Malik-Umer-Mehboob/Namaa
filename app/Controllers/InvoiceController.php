@@ -78,8 +78,9 @@ final class InvoiceController
             'customer_id' => '',
             'customer_country_code' => 'SA',
             'salesman_id' => '',
-            'invoice_date' => '',
-            'expiry_date' => '',
+            // A new invoice starts with today's date (it can be changed); expiry follows the usual gap.
+            'invoice_date' => date('Y-m-d'),
+            'expiry_date' => date('Y-m-d', strtotime('+' . InvoiceService::DEFAULT_VALID_DAYS . ' days')),
             'project_name' => '',
             'notes' => '',
             'items' => [['description' => '', 'quantity' => '1', 'unit_price' => '', 'vat_rate' => '15']],

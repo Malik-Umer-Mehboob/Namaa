@@ -51,7 +51,6 @@ $setupComplete = \App\Services\OrganizationService::isComplete($organization);
                 <summary>Settings</summary>
                 <div class="nav-sub">
                     <a href="<?= e(url('/settings/organization')) ?>" class="<?= is_active_path('/settings/organization') ? 'active' : '' ?>">Organization</a>
-                    <a href="<?= e(url('/settings/zatca')) ?>" class="<?= is_active_path('/settings/zatca') ? 'active' : '' ?>">ZATCA e-invoicing</a>
                 </div>
             </details>
         </nav>
@@ -92,6 +91,13 @@ $setupComplete = \App\Services\OrganizationService::isComplete($organization);
         </header>
 
         <main class="content" id="main">
+            <?php if (\App\Core\AdminAuth::impersonating()): ?>
+                <form method="post" action="<?= e(url(admin_path('/impersonate/stop'))) ?>" class="admin-view-strip">
+                    <?= csrf_field() ?>
+                    <span>Super admin: you are working inside <strong><?= e((string) ($displayName ?? '')) ?></strong> as its owner.</span>
+                    <button type="submit">Back to super admin</button>
+                </form>
+            <?php endif; ?>
             <?php
             // While ZATCA is set to a test environment, say so on every page.
             $zatcaDevice = null;
@@ -123,7 +129,6 @@ $setupComplete = \App\Services\OrganizationService::isComplete($organization);
             <?php if ($zatcaDevice && $zatcaDevice['environment'] !== 'production'): ?>
                 <div class="zatca-test-strip" role="note">
                     ZATCA TEST MODE (<?= e(ucfirst((string) $zatcaDevice['environment'])) ?>): documents are not sent to the real ZATCA system.
-                    <a href="<?= e(url('/settings/zatca')) ?>">ZATCA settings</a>
                 </div>
             <?php endif; ?>
             <?php if (!empty($breadcrumbs)): ?>

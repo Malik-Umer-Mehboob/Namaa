@@ -40,6 +40,10 @@ final class RegisterController
             redirect('/register');
         }
 
+        if (!empty($result['pending'])) {
+            Session::toast('success', 'Account created. It is waiting for approval; you can sign in as soon as it is approved.');
+            redirect('/login');
+        }
         Session::toast('success', 'Account created. Complete your organization profile to continue.');
         redirect('/settings/organization');
     }

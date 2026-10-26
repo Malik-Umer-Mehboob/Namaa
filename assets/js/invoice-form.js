@@ -289,6 +289,54 @@
       });
     });
 
+    /* ---------- "+ Add salesman" without leaving the invoice ---------- */
+    const csrf = form.querySelector('input[name="_token"]')?.value || '';
+    document.querySelectorAll('[data-open-dialog]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const dialog = document.getElementById(btn.getAttribute('data-open-dialog'));
+        if (!dialog) return;
+        dialog.showModal();
+        dialog.querySelector('input[type="text"]')?.focus();
+      });
+    });
+    document.querySelectorAll('dialog.modal').forEach((dialog) => {
+      dialog.querySelectorAll('[data-close-dialog]').forEach((b) => b.addEventListener('click', () => dialog.close()));
+      dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+    });
+    document.querySelectorAll('[data-quick-form]').forEach((quick) => {
+      const dialog = quick.closest('dialog');
+      const errorBox = quick.querySelector('[data-quick-error]');
+      const submit = quick.querySelector('[type="submit"]');
+      quick.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errorBox.hidden = true;
+        submit.disabled = true;
+        const data = new FormData(quick);
+        data.append('_token', csrf);
+        try {
+          const res = await fetch(quick.dataset.url, {
+            method: 'POST', body: data, credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
+          });
+          const json = await res.json();
+          if (!json.ok) throw new Error(json.error || 'Unable to save.');
+          const select = document.getElementById(quick.dataset.target);
+          const option = new Option(`${json.name} (${json.code})`, String(json.id), true, true);
+          select.add(option);
+          select.value = String(json.id);
+          select.setAttribute('aria-invalid', 'false');
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+          quick.reset();
+          dialog.close();
+        } catch (err) {
+          errorBox.textContent = err instanceof SyntaxError ? 'Your session may have expired. Reload the page and try again.' : err.message;
+          errorBox.hidden = false;
+        } finally {
+          submit.disabled = false;
+        }
+      });
+    });
+
     /* ---------- Check required fields before sending ---------- */
     function lineIsEmpty(row) {
       return ['textarea', '[name$="[quantity]"]', '[name$="[unit_price]"]']
@@ -304,6 +352,11 @@
         if (el.value.trim() === '') missing.push(el);
       });
       if (customerMismatch() && !missing.includes(customerSelect)) missing.unshift(customerSelect);
+      // At least one line is needed.
+      const rows = Array.from(form.querySelectorAll('[data-line]'));
+      if (rows.length && rows.every(lineIsEmpty)) {
+        rows[0].querySelectorAll('[data-required]').forEach((el) => missing.push(el));
+      }
       return missing;
     }
 
