@@ -13,6 +13,13 @@ $initials = mb_strtoupper(mb_substr($names['en'] !== '' ? $names['en'] : ($names
 $userInitial = mb_strtoupper(mb_substr(trim((string) ($user['contact_person_name'] ?? 'U')) ?: 'U', 0, 1));
 $hasLogo = !empty($organization['logo_path']);
 $setupComplete = \App\Services\OrganizationService::isComplete($organization);
+// Optional, set by a view: buttons on the right of the top bar, a page title with a close link,
+// and a full-width page (lists like Customers).
+$topActions = $topActions ?? '';
+$topTitle = $topTitle ?? null;
+$topClose = $topClose ?? null;
+$pageClass = $pageClass ?? '';
+$navIcon = static fn (string $n): string => \App\Core\Icon::svg('nav-' . $n, 20);
 ?><!DOCTYPE html>
 <html lang="en">
 <head>
@@ -24,73 +31,96 @@ $setupComplete = \App\Services\OrganizationService::isComplete($organization);
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/zatca.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('css/theme.css')) ?>">
 </head>
-<body>
+<body class="wf<?= str_contains($pageClass, 'is-doc') ? ' wf-nosidebar' : '' ?>">
 <a class="skip-link" href="#main">Skip to content</a>
 <div class="app-shell">
     <div class="backdrop" data-backdrop data-toggle-sidebar></div>
     <aside class="sidebar" data-sidebar>
-        <a class="sidebar-brand" href="<?= e($setupComplete ? url('/dashboard') : url('/settings/organization')) ?>">
-            <div class="brand-mark">MP</div>
-            <div>
-                <strong>Mash POS</strong>
-                <div style="font-size:12px;opacity:.7">Organization suite</div>
-            </div>
+        <div class="wf-brand-row">
+            <a class="wf-brand" href="<?= e($setupComplete ? url('/dashboard') : url('/settings/organization')) ?>">
+                <span class="wf-logo" aria-hidden="true">M</span>
+                <span class="wf-logo-text">Mash POS</span>
+            </a>
+        </div>
+
+        <a class="wf-org" href="<?= e(url('/settings/organization')) ?>" title="Organization settings">
+            <span class="wf-org-icon" data-topbar-logo>
+                <?php if ($hasLogo): ?>
+                    <img src="<?= e(url('/media/logo')) ?>" alt="">
+                <?php else: ?>
+                    <?= \App\Core\Icon::svg('building', 20) ?>
+                <?php endif; ?>
+            </span>
+            <span class="wf-org-names" data-topbar-names>
+                <span class="name-en" data-name-en <?= $names['en'] === '' ? 'hidden' : '' ?>><?= e($names['en']) ?></span>
+                <span class="name-ar" dir="rtl" data-name-ar <?= $names['ar'] === '' ? 'hidden' : '' ?>><?= e($names['ar']) ?></span>
+            </span>
         </a>
-        <nav aria-label="Primary">
+
+        <nav aria-label="Primary" class="wf-nav">
             <?php if ($setupComplete): ?>
-                <a href="<?= e(url('/dashboard')) ?>" class="<?= is_active_path('/dashboard') ? 'active' : '' ?>">Dashboard</a>
-                <a href="<?= e(url('/customers')) ?>" class="<?= is_active_path('/customers') ? 'active' : '' ?>">Customers</a>
-                <a href="<?= e(url('/salesmen')) ?>" class="<?= is_active_path('/salesmen') ? 'active' : '' ?>">Salesmen</a>
-                <a href="<?= e(url('/quotations')) ?>" class="<?= is_active_path('/quotations') ? 'active' : '' ?>">Quotations</a>
-                <a href="<?= e(url('/invoices')) ?>" class="<?= is_active_path('/invoices') ? 'active' : '' ?>">Invoices</a>
-                <a href="<?= e(url('/reports')) ?>" class="<?= is_active_path('/reports') ? 'active' : '' ?>">Reporting</a>
+                <a href="<?= e(url('/dashboard')) ?>" class="<?= is_active_path('/dashboard') ? 'active' : '' ?>"><?= $navIcon('dashboard') ?><span>Dashboard</span></a>
+                <a href="<?= e(url('/customers')) ?>" class="<?= is_active_path('/customers') ? 'active' : '' ?>"><?= $navIcon('customers') ?><span>Customers</span></a>
+                <a href="<?= e(url('/salesmen')) ?>" class="<?= is_active_path('/salesmen') ? 'active' : '' ?>"><?= $navIcon('salesmen') ?><span>Salesmen</span></a>
+                <a href="<?= e(url('/quotations')) ?>" class="<?= is_active_path('/quotations') ? 'active' : '' ?>"><?= $navIcon('quotations') ?><span>Quotations</span></a>
+                <a href="<?= e(url('/invoices')) ?>" class="<?= is_active_path('/invoices') ? 'active' : '' ?>"><?= $navIcon('invoices') ?><span>Invoices</span></a>
+                <a href="<?= e(url('/reports')) ?>" class="<?= is_active_path('/reports') ? 'active' : '' ?>"><?= $navIcon('reports') ?><span>Reporting</span></a>
             <?php endif; ?>
-            <?php $inSettings = is_active_path('/settings'); ?>
-            <details class="nav-group<?= $inSettings ? ' has-active' : '' ?>" <?= $inSettings ? 'open' : '' ?>>
-                <summary>Settings</summary>
-                <div class="nav-sub">
-                    <a href="<?= e(url('/settings/organization')) ?>" class="<?= is_active_path('/settings/organization') ? 'active' : '' ?>">Organization</a>
-                </div>
-            </details>
         </nav>
         <div class="spacer"></div>
-        <form method="post" action="<?= e(url('/logout')) ?>">
-            <?= csrf_field() ?>
-            <button class="btn btn-ghost" type="submit" style="width:100%;color:#d7e3f5">Sign out</button>
-        </form>
+        <nav aria-label="Account" class="wf-nav wf-nav-bottom">
+            <a href="<?= e(url('/settings')) ?>" class="<?= is_active_path('/settings') ? 'active' : '' ?>"><?= $navIcon('settings') ?><span>Settings</span></a>
+            <form method="post" action="<?= e(url('/logout')) ?>">
+                <?= csrf_field() ?>
+                <button type="submit"><?= $navIcon('signout') ?><span>Sign out</span></button>
+            </form>
+        </nav>
     </aside>
 
     <div class="content-wrap">
-        <header class="topbar">
-            <div class="identity">
+        <header class="topbar wf-topbar">
+            <div class="wf-top-left">
                 <button class="icon-btn menu-toggle" type="button" data-toggle-sidebar aria-label="Open menu">☰</button>
-                <div class="logo-slot" data-topbar-logo>
-                    <?php if ($hasLogo): ?>
-                        <img class="logo-chip" src="<?= e(url('/media/logo')) ?>" alt="Company logo">
-                    <?php else: ?>
-                        <div class="logo-placeholder" aria-hidden="true"><?= e($initials) ?></div>
+                <?php if ($topTitle !== null): ?>
+                    <?php if ($topClose): ?>
+                        <a class="wf-top-close" href="<?= e($topClose) ?>" aria-label="Close"><?= \App\Core\Icon::svg('close', 20) ?></a>
                     <?php endif; ?>
-                </div>
-                <div class="brand-names" data-topbar-names>
-                    <div class="name-ar" dir="rtl" data-name-ar <?= $names['ar'] === '' ? 'hidden' : '' ?>><?= e($names['ar']) ?></div>
-                    <div class="name-en" data-name-en <?= $names['en'] === '' ? 'hidden' : '' ?>><?= e($names['en']) ?></div>
-                </div>
+                    <h1 class="wf-top-title"><?= e($topTitle) ?></h1>
+                <?php elseif (!empty($breadcrumbs)): ?>
+                    <nav class="wf-crumbs" aria-label="Breadcrumb">
+                        <?php $lastCrumb = count($breadcrumbs) - 1; ?>
+                        <?php foreach ($breadcrumbs as $i => $crumb): ?>
+                            <?php if ($i > 0): ?><span class="wf-crumb-sep" aria-hidden="true"><?= \App\Core\Icon::svg('chevron-right', 14) ?></span><?php endif; ?>
+                            <?php if ($i === $lastCrumb): ?>
+                                <span class="wf-crumb-current"><?= e($crumb['label']) ?></span>
+                            <?php elseif (!empty($crumb['href'])): ?>
+                                <a href="<?= e($crumb['href']) ?>"><?= e($crumb['label']) ?></a>
+                            <?php else: ?>
+                                <span><?= e($crumb['label']) ?></span>
+                            <?php endif; ?>
+                        <?php endforeach; ?>
+                    </nav>
+                <?php endif; ?>
             </div>
-            <div class="menu" data-menu>
-                <button class="icon-btn avatar" type="button" data-menu-toggle aria-label="Profile menu"><?= e($userInitial) ?></button>
-                <div class="menu-panel" data-menu-panel>
-                    <div class="menu-user"><?= e($user['contact_person_name'] ?? '') ?></div>
-                    <a href="<?= e(url('/settings/profile')) ?>">Profile</a>
-                    <form method="post" action="<?= e(url('/logout')) ?>">
-                        <?= csrf_field() ?>
-                        <button type="submit">Sign out</button>
-                    </form>
+            <div class="wf-top-right">
+                <?= $topActions ?>
+                <div class="menu" data-menu>
+                    <button class="icon-btn avatar wf-avatar" type="button" data-menu-toggle aria-label="Profile menu"><?= e($userInitial) ?></button>
+                    <div class="menu-panel" data-menu-panel>
+                        <div class="menu-user"><?= e($user['contact_person_name'] ?? '') ?></div>
+                        <a href="<?= e(url('/settings/profile')) ?>">Profile</a>
+                        <form method="post" action="<?= e(url('/logout')) ?>">
+                            <?= csrf_field() ?>
+                            <button type="submit">Sign out</button>
+                        </form>
+                    </div>
                 </div>
             </div>
         </header>
 
-        <main class="content" id="main">
+        <main class="content <?= e($pageClass) ?>" id="main">
             <?php if (\App\Core\AdminAuth::impersonating()): ?>
                 <form method="post" action="<?= e(url(admin_path('/impersonate/stop'))) ?>" class="admin-view-strip">
                     <?= csrf_field() ?>
@@ -131,18 +161,7 @@ $setupComplete = \App\Services\OrganizationService::isComplete($organization);
                     ZATCA TEST MODE (<?= e(ucfirst((string) $zatcaDevice['environment'])) ?>): documents are not sent to the real ZATCA system.
                 </div>
             <?php endif; ?>
-            <?php if (!empty($breadcrumbs)): ?>
-                <nav class="crumbs" aria-label="Breadcrumb">
-                    <?php foreach ($breadcrumbs as $i => $crumb): ?>
-                        <?php if ($i > 0): ?><span aria-hidden="true">/</span><?php endif; ?>
-                        <?php if (!empty($crumb['href'])): ?>
-                            <a href="<?= e($crumb['href']) ?>"><?= e($crumb['label']) ?></a>
-                        <?php else: ?>
-                            <span><?= e($crumb['label']) ?></span>
-                        <?php endif; ?>
-                    <?php endforeach; ?>
-                </nav>
-            <?php endif; ?>
+
             <?= $content ?>
         </main>
     </div>

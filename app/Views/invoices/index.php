@@ -7,10 +7,16 @@
 /** @var int $salesmanId */
 /** @var array $salesmen */
 
+use App\Core\Icon;
+use App\Models\Invoice;
+
 $docType = $docType ?? 'invoice';
 $zatcaStatuses = $zatcaStatuses ?? [];
+$open = $open ?? null;
+$openZatca = $openZatca ?? null;
 $isNoteTab = $docType !== 'invoice';
 $docWord = ['invoice' => 'invoice', 'credit_note' => 'credit note', 'debit_note' => 'debit note'][$docType];
+$docTitle = ['invoice' => 'Invoice', 'credit_note' => 'Credit note', 'debit_note' => 'Debit note'];
 $query = static function (array $extra) use ($search, $salesmanId, $docType): string {
     $params = array_filter(
         array_merge(['doc' => $docType === 'invoice' ? '' : $docType, 'q' => $search, 'salesman' => $salesmanId ?: ''], $extra),
@@ -19,178 +25,241 @@ $query = static function (array $extra) use ($search, $salesmanId, $docType): st
     return url('/invoices') . ($params ? '?' . http_build_query($params) : '');
 };
 $filtered = $search !== '' || $salesmanId > 0;
-$icon = static fn (string $name): string => \App\Core\Icon::svg($name);
+$icon = static fn (string $name, int $size = 17): string => Icon::svg($name, $size);
+$money = static fn ($v): string => '<span class="wf-cur">SAR</span>' . e(fmt_money($v));
+$zLabel = ['CLEARED' => 'Cleared', 'REPORTED' => 'Reported', 'PENDING' => 'Pending', 'RETRY_REQUIRED' => 'Retry', 'REJECTED' => 'Rejected', 'FAILED' => 'Failed'];
 $extraJs = 'js/quotations-list.js';
+
+$pageClass = 'is-flush' . ($open ? ' is-split' : '');
+$topActions = ($open || $isNoteTab) ? '' : '<a class="btn btn-primary" href="' . e(url('/invoices/create')) . '">Create</a>';
+
+$statusPill = static function (array $inv) use ($zatcaStatuses, $zLabel): string {
+    $out = Invoice::isIssued($inv) ? '<span class="wf-status is-issued">ISSUED</span>' : '<span class="wf-status">DRAFT</span>';
+    $z = $zatcaStatuses[(int) $inv['id']] ?? null;
+    if ($z) {
+        $out .= ' <span class="zatca-badge zb-' . e(strtolower($z['status'])) . '" title="ZATCA (' . e($z['environment']) . ')">' . e($zLabel[$z['status']] ?? $z['status']) . '</span>';
+    }
+    return $out;
+};
+
+// The ⋮ menu of one document (list rows and the side panel share it).
+$menu = static function (array $inv) use ($icon, $isNoteTab, $docWord): void {
+    $label = Invoice::label($inv);
+    $issued = Invoice::isIssued($inv);
+    ?>
+    <div class="row-menu" data-row-menu>
+        <button type="button" class="icon-action" data-row-menu-toggle aria-haspopup="menu" aria-expanded="false" title="More actions" aria-label="More actions for <?= e($label) ?>"><?= $icon('more') ?></button>
+        <div class="kebab-menu row-menu-list" role="menu" data-row-menu-list hidden>
+            <?php if (!$issued): ?>
+                <a role="menuitem" href="<?= e(url('/invoices/edit?id=' . (int) $inv['id'])) ?>"><span class="mi"><?= $icon('edit') ?>Edit</span></a>
+                <form method="post" action="<?= e(url('/invoices/issue')) ?>"
+                      onsubmit="return confirm('Finalize <?= e($label) ?> now? It gets its number and the ZATCA QR code, and can no longer be edited or deleted.');">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
+                    <button type="submit" role="menuitem" class="is-primary"><span class="mi"><?= $icon('issue') ?>Finalize</span></button>
+                </form>
+                <div class="menu-sep" role="separator"></div>
+            <?php endif; ?>
+            <?php if ($issued && !$isNoteTab): ?>
+                <a role="menuitem" href="<?= e(url('/invoices/credit-note?invoice_id=' . (int) $inv['id'])) ?>"><span class="mi"><?= $icon('credit') ?>Credit note</span></a>
+                <a role="menuitem" href="<?= e(url('/invoices/debit-note?invoice_id=' . (int) $inv['id'])) ?>"><span class="mi"><?= $icon('debit') ?>Debit note</span></a>
+                <div class="menu-sep" role="separator"></div>
+            <?php endif; ?>
+            <button type="button" role="menuitem" data-download-pdf data-url="<?= e(url('/invoices/view?id=' . (int) $inv['id'] . '&pdf=1')) ?>"><span class="mi"><?= $icon('print') ?>Print / Download</span><small data-pdf-state></small></button>
+            <?php if ($issued): ?>
+                <a role="menuitem" href="<?= e(url('/invoices/zatca-xml?id=' . (int) $inv['id'])) ?>"><span class="mi"><?= $icon('invoice') ?>ZATCA XML</span></a>
+            <?php endif; ?>
+            <?php if (!$isNoteTab): ?>
+                <form method="post" action="<?= e(url('/invoices/copy')) ?>">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
+                    <button type="submit" role="menuitem"><span class="mi"><?= $icon('copy') ?>Make a copy</span></button>
+                </form>
+            <?php endif; ?>
+            <div class="menu-sep" role="separator"></div>
+            <?php if ($issued): ?>
+                <button type="button" role="menuitem" disabled><span class="mi"><?= $icon('delete') ?>Delete</span><small>Issued: use a credit note</small></button>
+            <?php else: ?>
+                <form method="post" action="<?= e(url('/invoices/delete')) ?>" onsubmit="return confirm('Delete <?= e($label) ?>?<?= !empty($inv['quotation_number']) ? ' Quotation ' . e($inv['quotation_number']) . ' will go back to the quotation list.' : '' ?>');">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
+                    <button type="submit" role="menuitem" class="is-danger"><span class="mi"><?= $icon('delete') ?>Delete</span></button>
+                </form>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php
+};
+$dateCell = static function (array $inv): string {
+    return (int) ($inv['date_pending'] ?? 0) === 1
+        ? '<a class="date-pending" href="' . e(url('/invoices/edit?id=' . (int) $inv['id'])) . '" title="This copy has no date yet. Open it and pick the date of issue.">Pick date</a>'
+        : e((string) $inv['invoice_date']);
+};
 ?>
 <link rel="stylesheet" href="<?= e(asset('css/quotations.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('css/invoices.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('css/quotations-list.css')) ?>">
-<div class="page-head page-head-row">
-    <div>
-        <h1><?= $isNoteTab ? e(ucfirst($docWord)) . 's' : 'Invoices' ?></h1>
-        <p><?= (int) $total ?> <?= e($docWord) ?><?= $total === 1 ? '' : 's' ?><?= $filtered ? ' found' : '' ?>.</p>
+
+<div class="<?= $open ? 'wf-split' : 'wf-split-off' ?>">
+<div class="wf-split-list">
+    <div class="wf-split-head" <?= $open && !$isNoteTab ? '' : 'hidden' ?>>
+        <a class="btn btn-primary btn-sm" href="<?= e(url('/invoices/create')) ?>">Create</a>
     </div>
-    <?php if (!$isNoteTab): ?>
-        <a class="btn btn-primary btn-sm" href="<?= e(url('/invoices/create')) ?>">+ Create invoice</a>
-    <?php endif; ?>
-</div>
-
-<nav class="mode-tabs" aria-label="Document type">
-    <a href="<?= e(url('/invoices')) ?>" class="<?= $docType === 'invoice' ? 'is-active' : '' ?>">
-        <strong>Invoices</strong><small>Tax invoices</small>
-    </a>
-    <a href="<?= e(url('/invoices?doc=credit_note')) ?>" class="<?= $docType === 'credit_note' ? 'is-active' : '' ?>">
-        <strong>Credit notes</strong><small>Returns, corrections</small>
-    </a>
-    <a href="<?= e(url('/invoices?doc=debit_note')) ?>" class="<?= $docType === 'debit_note' ? 'is-active' : '' ?>">
-        <strong>Debit notes</strong><small>Extra charges</small>
-    </a>
-</nav>
-
-<section class="card">
-    <form class="toolbar" method="get" action="<?= e(url('/invoices')) ?>">
+    <form class="wf-listbar" method="get" action="<?= e(url('/invoices')) ?>" role="search">
         <?php if ($isNoteTab): ?><input type="hidden" name="doc" value="<?= e($docType) ?>"><?php endif; ?>
-        <input type="search" name="q" value="<?= e($search) ?>" placeholder="Search invoice, quotation, customer or salesman" aria-label="Search invoices">
-        <select name="salesman" aria-label="Salesman">
-            <option value="">All salesmen</option>
-            <?php foreach ($salesmen as $s): ?>
-                <option value="<?= (int) $s['id'] ?>" <?= $salesmanId === (int) $s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?> (<?= e($s['code']) ?>)</option>
-            <?php endforeach; ?>
-        </select>
-        <button class="btn btn-secondary btn-sm" type="submit">Search</button>
-        <?php if ($filtered): ?>
-            <a class="btn btn-ghost btn-sm" href="<?= e(url('/invoices' . ($isNoteTab ? '?doc=' . $docType : ''))) ?>">Reset</a>
-        <?php endif; ?>
+        <label class="wf-search">
+            <?= $icon('search', 20) ?>
+            <input type="search" name="q" value="<?= e($search) ?>" placeholder="Search" aria-label="Search invoice, quotation, customer or salesman">
+        </label>
+        <span class="wf-listbar-sep" aria-hidden="true"></span>
+        <label class="wf-filter <?= $salesmanId > 0 ? 'is-on' : '' ?>">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
+            <select name="salesman" aria-label="Salesman" onchange="this.form.submit()">
+                <option value="">Salesman</option>
+                <?php foreach ($salesmen as $s): ?>
+                    <option value="<?= (int) $s['id'] ?>" <?= $salesmanId === (int) $s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?> (<?= e($s['code']) ?>)</option>
+                <?php endforeach; ?>
+            </select>
+            <?php if ($salesmanId > 0): ?><a class="wf-chip-clear" href="<?= e($query(['salesman' => ''])) ?>" aria-label="Clear salesman"><?= $icon('close', 14) ?></a><?php endif; ?>
+        </label>
+        <nav class="wf-seg" aria-label="Document type">
+            <a href="<?= e(url('/invoices')) ?>" class="<?= $docType === 'invoice' ? 'is-on' : '' ?>">Invoices</a>
+            <a href="<?= e(url('/invoices?doc=credit_note')) ?>" class="<?= $docType === 'credit_note' ? 'is-on' : '' ?>">Credit notes</a>
+            <a href="<?= e(url('/invoices?doc=debit_note')) ?>" class="<?= $docType === 'debit_note' ? 'is-on' : '' ?>">Debit notes</a>
+        </nav>
     </form>
 
     <?php if (!$invoices): ?>
-        <div class="empty-state">
-            <strong><?= $filtered ? 'Nothing matches your search.' : 'No ' . e($docWord) . 's yet.' ?></strong>
-            <p><?= $filtered ? 'Try a different search or clear the filters.' : ($isNoteTab
-                ? 'Open an issued invoice and choose “' . e(ucfirst($docWord)) . '” in its ⋮ menu or on its page.'
+        <div class="wf-empty">
+            <strong><?= $filtered ? 'Nothing matches your search' : 'No ' . e($docWord) . 's yet' ?></strong>
+            <p><?= $filtered ? 'Try a different search or clear the filter.' : ($isNoteTab
+                ? 'Open an issued invoice and choose “' . e(ucfirst($docWord)) . '” in its ⋮ menu.'
                 : 'Create one here, or convert a Mode 1 quotation with “To invoice”.') ?></p>
-            <?php if (!$filtered): ?>
-                <a class="btn btn-primary btn-sm" href="<?= e(url('/invoices/create')) ?>">+ Create invoice</a>
-            <?php endif; ?>
+            <?php if (!$filtered && !$isNoteTab): ?><a class="btn btn-primary" href="<?= e(url('/invoices/create')) ?>">Create invoice</a><?php endif; ?>
         </div>
+    <?php elseif ($open): ?>
+        <ul class="wf-cards">
+            <?php foreach ($invoices as $inv): ?>
+                <li>
+                    <a class="wf-card<?= (int) $inv['id'] === (int) $open['id'] ? ' is-active' : '' ?>" href="<?= e($query(['open' => (int) $inv['id'], 'page' => $page > 1 ? $page : ''])) ?>">
+                        <span class="wf-card-name" dir="auto"><?= e($inv['customer_name']) ?></span>
+                        <span class="wf-card-meta"><?= (int) ($inv['date_pending'] ?? 0) === 1 ? 'No date yet' : e((string) $inv['invoice_date']) ?> <i>|</i> <?= e(Invoice::label($inv)) ?></span>
+                        <span class="wf-card-foot"><span><?= $statusPill($inv) ?></span><span class="wf-amount"><?= $money($inv['total']) ?></span></span>
+                    </a>
+                </li>
+            <?php endforeach; ?>
+        </ul>
     <?php else: ?>
-        <div class="table-wrap fit-table">
-            <table class="data-table">
+        <div class="wf-table-wrap">
+            <table class="wf-table wf-rows-click">
                 <thead>
                     <tr>
-                        <th>Number</th>
                         <th>Date</th>
+                        <th>Number</th>
                         <th>Customer</th>
-                        <th class="num">Subtotal</th>
-                        <th class="num">VAT</th>
-                        <th class="num">Total</th>
-                        <th>Salesman</th>
+                        <th>Type</th>
                         <th>Status</th>
-                        <th class="col-actions">Actions</th>
+                        <th class="num">VAT</th>
+                        <th class="num">Amount</th>
+                        <th>Salesman</th>
+                        <th class="col-actions"><span class="sr-only">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
                 <?php foreach ($invoices as $inv): ?>
-                    <?php
-                    $label = \App\Models\Invoice::label($inv);
-                    $issued = \App\Models\Invoice::isIssued($inv);
-                    ?>
-                    <tr<?= !empty($newId) && (int) $inv['id'] === (int) $newId ? ' class="is-new"' : '' ?>>
+                    <?php $openUrl = $query(['open' => (int) $inv['id'], 'page' => $page > 1 ? $page : '']); ?>
+                    <tr<?= !empty($newId) && (int) $inv['id'] === (int) $newId ? ' class="is-new"' : '' ?> data-open-url="<?= e($openUrl) ?>">
+                        <td><?= $dateCell($inv) ?></td>
                         <td>
-                            <a href="<?= e(url('/invoices/view?id=' . (int) $inv['id'])) ?>"><strong class="<?= $issued ? '' : 'draft-label' ?>"><?= e($label) ?></strong></a>
-                            <div class="muted ref-line">
-                                <?= ($inv['invoice_type'] ?? 'standard') === 'simplified' ? 'Simplified' : 'Standard' ?>
-                                <?php if (!empty($inv['quotation_number'])): ?> · from <?= e($inv['quotation_number']) ?><?php endif; ?>
-                                <?php if (!empty($inv['original_invoice_number'])): ?> · for <?= e($inv['original_invoice_number']) ?><?php endif; ?>
-                            </div>
-                        </td>
-                        <td>
-                            <?php if ((int) ($inv['date_pending'] ?? 0) === 1): ?>
-                                <a class="date-pending" href="<?= e(url('/invoices/edit?id=' . (int) $inv['id'])) ?>" title="This copy has no date yet. Open it and pick the date of issue.">Pick date</a>
-                            <?php else: ?>
-                                <?= e($inv['invoice_date']) ?>
+                            <a class="wf-row-link<?= Invoice::isIssued($inv) ? '' : ' wf-draft-no' ?>" href="<?= e($openUrl) ?>"><?= e(Invoice::label($inv)) ?></a>
+                            <?php if (!empty($inv['quotation_number']) || !empty($inv['original_invoice_number'])): ?>
+                                <div class="wf-sub"><?= !empty($inv['quotation_number']) ? 'from ' . e($inv['quotation_number']) : 'for ' . e($inv['original_invoice_number']) ?></div>
                             <?php endif; ?>
                         </td>
-                        <td dir="auto"><?= e($inv['customer_name']) ?></td>
-                        <td class="num"><?= e(fmt_money($inv['subtotal'])) ?></td>
+                        <td class="wf-name" dir="auto"><?= e($inv['customer_name']) ?></td>
+                        <td><span class="wf-pill"><?= ($inv['invoice_type'] ?? 'standard') === 'simplified' ? 'Simplified' : 'Standard' ?></span></td>
+                        <td><?= $statusPill($inv) ?></td>
                         <td class="num"><?= e(fmt_money($inv['vat_total'])) ?></td>
-                        <td class="num"><span class="cur">SAR</span> <strong><?= e(fmt_money($inv['total'])) ?></strong></td>
-                        <td dir="auto"><?= e($inv['salesman_name']) ?> <span class="muted">#<?= e($inv['salesman_code']) ?></span></td>
-                        <td>
-                            <?php if ($issued): ?>
-                                <span class="status-badge status-issued" title="Issued <?= e((string) $inv['issued_at']) ?>">ISSUED</span>
-                                <?php $z = $zatcaStatuses[(int) $inv['id']] ?? null; ?>
-                                <?php if ($z): ?>
-                                    <span class="zatca-badge zb-<?= e(strtolower($z['status'])) ?>" title="ZATCA (<?= e($z['environment']) ?>)">
-                                        <?= e(['CLEARED' => 'Cleared', 'REPORTED' => 'Reported', 'PENDING' => 'Pending', 'RETRY_REQUIRED' => 'Retry', 'REJECTED' => 'Rejected', 'FAILED' => 'Failed'][$z['status']] ?? $z['status']) ?>
-                                    </span>
-                                <?php endif; ?>
-                            <?php else: ?>
-                                <span class="status-badge status-draft">DRAFT</span>
-                            <?php endif; ?>
-                        </td>
-                        <td class="col-actions">
-                            <a class="icon-action" href="<?= e(url('/invoices/view?id=' . (int) $inv['id'])) ?>" title="View" aria-label="View <?= e($label) ?>"><?= $icon('view') ?></a>
-                            <?php if ($issued): ?>
-                                <span class="icon-action is-locked" title="Issued invoices are locked" aria-label="<?= e($label) ?> is locked"><?= $icon('lock') ?></span>
-                            <?php else: ?>
-                                <a class="icon-action" href="<?= e(url('/invoices/edit?id=' . (int) $inv['id'])) ?>" title="Edit" aria-label="Edit <?= e($label) ?>"><?= $icon('edit') ?></a>
-                            <?php endif; ?>
-                            <div class="row-menu" data-row-menu>
-                                <button type="button" class="icon-action" data-row-menu-toggle aria-haspopup="menu" aria-expanded="false" title="More actions" aria-label="More actions for <?= e($label) ?>"><?= $icon('more') ?></button>
-                                <div class="kebab-menu row-menu-list" role="menu" data-row-menu-list hidden>
-                                    <?php if (!$issued): ?>
-                                        <form method="post" action="<?= e(url('/invoices/issue')) ?>"
-                                              onsubmit="return confirm('Issue <?= e($label) ?> now? It gets its invoice number and the ZATCA QR code, and can no longer be edited or deleted.');">
-                                            <?= csrf_field() ?>
-                                            <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
-                                            <input type="hidden" name="back" value="list">
-                                            <button type="submit" role="menuitem" class="is-primary"><span class="mi"><?= $icon('issue') ?>Issue <?= e($docWord) ?></span></button>
-                                        </form>
-                                        <div class="menu-sep" role="separator"></div>
-                                    <?php endif; ?>
-                                    <?php if ($issued && !$isNoteTab): ?>
-                                        <a role="menuitem" href="<?= e(url('/invoices/credit-note?invoice_id=' . (int) $inv['id'])) ?>"><span class="mi"><?= $icon('credit') ?>Credit note</span></a>
-                                        <a role="menuitem" href="<?= e(url('/invoices/debit-note?invoice_id=' . (int) $inv['id'])) ?>"><span class="mi"><?= $icon('debit') ?>Debit note</span></a>
-                                        <div class="menu-sep" role="separator"></div>
-                                    <?php endif; ?>
-                                    <button type="button" role="menuitem" data-download-pdf data-url="<?= e(url('/invoices/view?id=' . (int) $inv['id'] . '&pdf=1')) ?>"><span class="mi"><?= $icon('print') ?>Print / Download</span><small data-pdf-state></small></button>
-                                    <?php if (!$isNoteTab): ?>
-                                    <form method="post" action="<?= e(url('/invoices/copy')) ?>">
-                                        <?= csrf_field() ?>
-                                        <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
-                                        <button type="submit" role="menuitem"><span class="mi"><?= $icon('copy') ?>Make a copy</span></button>
-                                    </form>
-                                    <?php endif; ?>
-                                    <div class="menu-sep" role="separator"></div>
-                                    <?php if ($issued): ?>
-                                        <button type="button" role="menuitem" disabled><span class="mi"><?= $icon('delete') ?>Delete</span><small>Issued: use a credit note</small></button>
-                                    <?php else: ?>
-                                        <form method="post" action="<?= e(url('/invoices/delete')) ?>" onsubmit="return confirm('Delete <?= e($label) ?>?<?= !empty($inv['quotation_number']) ? ' Quotation ' . e($inv['quotation_number']) . ' will go back to the quotation list.' : '' ?>');">
-                                            <?= csrf_field() ?>
-                                            <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
-                                            <button type="submit" role="menuitem" class="is-danger"><span class="mi"><?= $icon('delete') ?>Delete</span></button>
-                                        </form>
-                                    <?php endif; ?>
-                                </div>
-                            </div>
-                        </td>
+                        <td class="num wf-amount"><?= $money($inv['total']) ?></td>
+                        <td dir="auto"><?= e((string) $inv['salesman_name']) ?></td>
+                        <td class="col-actions"><span class="wf-actions"><?php $menu($inv); ?></span></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
             </table>
         </div>
+    <?php endif; ?>
 
+    <div class="wf-foot">
+        <span><strong>Total records:</strong> <?= (int) $total ?></span>
         <?php if ($pages > 1): ?>
-            <nav class="pagination" aria-label="Pagination">
-                <?php if ($page > 1): ?>
-                    <a class="btn btn-secondary btn-sm" href="<?= e($query(['page' => $page - 1])) ?>">← Previous</a>
-                <?php endif; ?>
+            <nav class="wf-pager" aria-label="Pagination">
+                <?php if ($page > 1): ?><a href="<?= e($query(['page' => $page - 1, 'open' => $open ? (int) $open['id'] : ''])) ?>">← Previous</a><?php endif; ?>
                 <span>Page <?= (int) $page ?> of <?= (int) $pages ?></span>
-                <?php if ($page < $pages): ?>
-                    <a class="btn btn-secondary btn-sm" href="<?= e($query(['page' => $page + 1])) ?>">Next →</a>
-                <?php endif; ?>
+                <?php if ($page < $pages): ?><a href="<?= e($query(['page' => $page + 1, 'open' => $open ? (int) $open['id'] : ''])) ?>">Next →</a><?php endif; ?>
             </nav>
         <?php endif; ?>
-    <?php endif; ?>
-</section>
+    </div>
+</div>
+
+<?php if ($open): ?>
+    <?php
+    $oIssued = Invoice::isIssued($open);
+    $oTitle = ($docTitle[Invoice::docType($open)] ?? 'Invoice') . ' ' . Invoice::label($open);
+    $oZ = $openZatca['status'] ?? null;
+    $oMsgs = $openZatca && !empty($openZatca['messages']) ? (json_decode((string) $openZatca['messages'], true) ?: []) : [];
+    ?>
+    <section class="wf-panel" aria-label="<?= e($oTitle) ?>">
+        <header class="wf-panel-head">
+            <a class="wf-top-close" href="<?= e($query(['page' => $page > 1 ? $page : ''])) ?>" aria-label="Close"><?= $icon('close', 20) ?></a>
+            <div class="wf-panel-title">
+                <h1><?= e($oTitle) ?> <?= $oIssued ? '<span class="wf-status is-issued">ISSUED</span>' : '<span class="wf-status">DRAFT</span>' ?>
+                    <?php if ($oZ): ?><span class="zatca-badge zb-<?= e(strtolower($oZ)) ?>"><?= e($zLabel[$oZ] ?? $oZ) ?></span><?php endif; ?></h1>
+                <span dir="auto"><?= e((string) ($open['customer_name'] ?? '')) ?></span>
+            </div>
+        </header>
+        <div class="wf-panel-actions">
+            <?php if (!$oIssued): ?>
+                <a class="btn btn-secondary" href="<?= e(url('/invoices/edit?id=' . (int) $open['id'])) ?>">Edit</a>
+                <form method="post" action="<?= e(url('/invoices/issue')) ?>" onsubmit="return confirm('Finalize <?= e(Invoice::label($open)) ?> now? It gets its number and the ZATCA QR code, and can no longer be edited or deleted.');">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="id" value="<?= (int) $open['id'] ?>">
+                    <button class="btn btn-primary" type="submit"><?= $icon('issue') ?> Finalize</button>
+                </form>
+            <?php elseif (!Invoice::isNote($open)): ?>
+                <a class="btn btn-secondary" href="<?= e(url('/invoices/credit-note?invoice_id=' . (int) $open['id'])) ?>">Credit note</a>
+                <a class="btn btn-secondary" href="<?= e(url('/invoices/debit-note?invoice_id=' . (int) $open['id'])) ?>">Debit note</a>
+            <?php endif; ?>
+            <?php if (in_array($oZ, ['PENDING', 'RETRY_REQUIRED', 'FAILED'], true)): ?>
+                <form method="post" action="<?= e(url('/invoices/zatca-retry')) ?>">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="id" value="<?= (int) $open['id'] ?>">
+                    <input type="hidden" name="back" value="panel">
+                    <button class="btn btn-primary" type="submit">Send to ZATCA again</button>
+                </form>
+            <?php endif; ?>
+            <?php $menu($open); ?>
+        </div>
+        <?php if ($oMsgs && (!empty($oMsgs['errors']) || !empty($oMsgs['warnings']))): ?>
+            <div class="wf-zmsg <?= $oZ === 'REJECTED' || $oZ === 'FAILED' ? 'is-bad' : 'is-warn' ?>">
+                <?php foreach (($oMsgs['errors'] ?? []) as $m): ?><div><?= e((string) $m) ?></div><?php endforeach; ?>
+                <?php foreach (($oMsgs['warnings'] ?? []) as $m): ?><div><?= e((string) $m) ?></div><?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+        <div class="wf-panel-body">
+            <button type="button" class="wf-expand" data-panel-expand title="Open full screen" aria-label="Open full screen">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+            </button>
+            <div class="wf-paper">
+                <iframe title="<?= e($oTitle) ?>" src="<?= e(url('/invoices/view?id=' . (int) $open['id'] . '&embed=1')) ?>" data-auto-height loading="lazy"></iframe>
+            </div>
+        </div>
+    </section>
+    <?php
+    $viewerTitle = $oTitle;
+    $viewerSrc = url('/invoices/view?id=' . (int) $open['id'] . '&embed=1');
+    $viewerDownload = url('/invoices/view?id=' . (int) $open['id'] . '&pdf=1');
+    include VIEW_PATH . '/partials/doc_viewer.php';
+    ?>
+<?php endif; ?>
+</div>

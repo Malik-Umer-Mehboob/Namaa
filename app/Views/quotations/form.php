@@ -7,6 +7,20 @@
 /** @var array $organization */
 
 $extraJs = 'js/quotation-form.js';
+// Document page: ✕ and title on the left of the top bar, Save on the right.
+$pageClass = 'is-doc';
+$topTitle = $isEdit ? 'Edit quote' : (!empty($copyOf) ? 'Copy of ' . $copyOf : 'Create quote');
+$topClose = url('/quotations');
+// Top bar: Print / Download (saved quotes only), Hide preview, Save.
+$printIcon = \App\Core\Icon::svg('print', 18);
+$eyeIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg>';
+$previewTitle = 'Quote ' . (string) ($nextNumber ?? '');
+$previewDownload = $isEdit ? url('/quotations/view?id=' . (int) $quotation['id'] . '&pdf=1') : null;
+$topActions = ($previewDownload
+        ? '<a class="wf-tool" href="' . e($previewDownload) . '" target="_blank" rel="noopener">' . $printIcon . '<span>Print / Download</span></a>'
+        : '<span class="wf-tool is-disabled" title="Save the quote first">' . $printIcon . '<span>Print / Download</span></span>')
+    . '<button type="button" class="wf-tool" data-preview-toggle aria-expanded="true">' . $eyeIcon . '<span data-preview-toggle-label>Hide preview</span></button>'
+    . '<button class="btn btn-primary" type="submit" form="quotation-form">' . ($isEdit ? 'Save changes' : 'Save') . '</button>';
 $val = static fn (string $key, string $default = ''): string => (string) old($key, $quotation[$key] ?? $default);
 $customerId = $val('customer_id');
 $salesmanId = $val('salesman_id');
@@ -47,15 +61,19 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
             <?php if ($ePrice): ?><p class="error"><?= e($ePrice) ?></p><?php endif; ?>
         </td>
         <td class="c-vat">
-            <select name="items[<?= e($i) ?>][vat_rate]" aria-invalid="<?= $eRate ? 'true' : 'false' ?>">
+            <span class="wf-rate">
+            <select name="items[<?= e($i) ?>][vat_rate]" data-line-required aria-invalid="<?= $eRate ? 'true' : 'false' ?>">
+                <option value="" <?= $rate === '' ? 'selected' : '' ?>>Select</option>
                 <?php foreach ($vatRates as $value => $label): ?>
                     <option value="<?= e((string) $value) ?>" <?= $rate === (string) $value ? 'selected' : '' ?>><?= e($label) ?></option>
                 <?php endforeach; ?>
             </select>
+            <button type="button" class="wf-rate-clear" data-rate-clear aria-label="Clear tax rate" title="Clear">×</button>
+            </span>
             <?php if ($eRate): ?><p class="error"><?= e($eRate) ?></p><?php endif; ?>
         </td>
         <td class="c-total"><span data-line-total>0.00</span></td>
-        <td class="c-x"><button type="button" class="icon-x" data-remove-line aria-label="Remove line">✕</button></td>
+        <td class="c-x"><button type="button" class="icon-x wf-line-delete" data-remove-line aria-label="Remove line" title="Remove line"><?= \App\Core\Icon::svg('delete', 17) ?></button></td>
     </tr>
     <?php
 };
@@ -64,13 +82,7 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
 <link rel="stylesheet" href="<?= e(asset('css/doc-editor.css')) ?>">
 <script src="<?= e(asset('js/rich-text.js')) ?>" defer></script>
 <script src="<?= e(asset('js/live-preview.js')) ?>" defer></script>
-<div class="page-head">
-    <div>
-        <h1><?= $isEdit ? 'Edit quotation ' . e($quotation['quote_number']) : (!empty($copyOf) ? 'Copy of ' . e($copyOf) : 'Create quotation') ?> <span class="mode-badge">Mode 1</span></h1>
-        <p><?php if (!empty($copyOf)): ?>A new quotation filled from <strong><?= e($copyOf) ?></strong>. It gets its own new number when you save; nothing is saved before that.
-           <?php else: ?><?= $isEdit ? 'The quotation number stays the same.' : 'The quotation number is generated automatically when you save.' ?><?php endif; ?></p>
-    </div>
-</div>
+<script src="<?= e(asset('js/customer-picker.js')) ?>" defer></script>
 
 <div class="doc-split" data-doc-split>
 <div class="doc-split-main">
@@ -80,40 +92,40 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
         <input type="hidden" name="id" value="<?= (int) $quotation['id'] ?>">
     <?php endif; ?>
 
-    <section class="card">
-        <h2>Quotation details</h2>
+    <div class="wf-doc-top">
+        <h2 class="wf-doc-kind">Quote</h2>
+        <span class="wf-doc-no"># <?= e((string) ($nextNumber ?? '')) ?></span>
+        <span class="wf-doc-mode">Mode 1</span>
+    </div>
+    <?php if (!empty($copyOf)): ?>
+        <p class="wf-doc-note">A new quotation filled from <strong><?= e($copyOf) ?></strong>. It gets its own number when you save.</p>
+    <?php elseif (!$isEdit): ?>
+        <p class="wf-doc-note">The number is given when you save.</p>
+    <?php endif; ?>
 
-        <div class="issuer-box">
-            <div class="issuer-logo">
+    <section class="wf-doc-fields">
+        <span class="wf-field-label">Issuer*</span>
+        <div class="wf-issuer">
+            <a class="wf-issuer-logo" href="<?= e(url('/settings/organization')) ?>" title="Change the logo in Organization settings">
                 <?php if (!empty($organization['logo_path'])): ?>
                     <img src="<?= e(url('/media/logo')) ?>" alt="Company logo">
                 <?php else: ?>
-                    <span><?= e(mb_strtoupper(mb_substr($names['en'] !== '' ? $names['en'] : ($names['ar'] ?: 'C'), 0, 1))) ?></span>
+                    <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 18a4.5 4.5 0 1 1 .6-8.96A6 6 0 0 1 19 9.5a3.5 3.5 0 0 1-.5 6.97"/><path d="M12 12v8M9 15l3-3 3 3"/></svg>
+                    <span>Logo</span>
                 <?php endif; ?>
-            </div>
-            <div class="brand-names">
-                <small class="muted">Issued by</small>
-                <?php if ($names['en'] !== ''): ?><div class="name-en-strong"><?= e($names['en']) ?></div><?php endif; ?>
-                <?php if ($names['ar'] !== ''): ?><div class="name-ar" dir="rtl"><?= e($names['ar']) ?></div><?php endif; ?>
+            </a>
+            <div class="wf-issuer-card">
+                <?php if ($names['en'] !== ''): ?><strong><?= e($names['en']) ?></strong><?php endif; ?>
+                <?php if ($names['ar'] !== ''): ?><strong class="name-ar" dir="rtl"><?= e($names['ar']) ?></strong><?php endif; ?>
+                <span><?= e(trim(implode(', ', array_filter([(string) ($organization['street_address'] ?? ''), (string) ($organization['district'] ?? ''), (string) ($organization['city'] ?? '')])))) ?></span>
             </div>
         </div>
 
-        <div class="form-grid two">
-            <div class="field">
-                <label for="customer_id">Customer <span class="req">*</span></label>
-                <input type="search" class="select-search" data-filter-for="customer_id" placeholder="Search customers…" aria-label="Search customers" autocomplete="off">
-                <select id="customer_id" name="customer_id" aria-invalid="<?= error('customer_id') ? 'true' : 'false' ?>">
-                    <option value="">Select customer</option>
-                    <?php foreach ($customerOptions as $c): ?>
-                        <option value="<?= (int) $c['id'] ?>" <?= $customerId === (string) $c['id'] ? 'selected' : '' ?>><?= e($c['contact_name']) ?></option>
-                    <?php endforeach; ?>
-                </select>
-                <button type="button" class="link-btn" data-open-dialog="customer-dialog">+ Add customer</button>
-                <?php if (error('customer_id')): ?><p class="error"><?= e(error('customer_id')) ?></p><?php endif; ?>
-            </div>
+        <div class="wf-stack">
+            <?php include VIEW_PATH . '/partials/customer_picker.php'; ?>
 
             <div class="field">
-                <label for="salesman_id">Salesman <span class="muted">(optional)</span></label>
+                <label for="salesman_id">Salesman</label>
                 <select id="salesman_id" name="salesman_id" aria-invalid="<?= error('salesman_id') ? 'true' : 'false' ?>">
                     <option value="">No salesman</option>
                     <?php foreach ($salesmanOptions as $s): ?>
@@ -153,19 +165,18 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
         </div>
     </section>
 
-    <section class="card">
-        <h2>Items</h2>
-        <p class="section-copy">Every line needs a quantity and a price. Completely empty lines are ignored.</p>
+    <section class="wf-doc-items">
+        <p class="wf-doc-note">Every line needs a quantity and a price. Completely empty lines are ignored.</p>
 
         <div class="table-wrap">
             <table class="lines-table">
                 <thead>
                     <tr>
                         <th class="c-sn">#</th>
-                        <th>Description</th>
-                        <th>Qty <span class="req">*</span></th>
-                        <th>Price (SAR) <span class="req">*</span></th>
-                        <th>VAT</th>
+                        <th>Description*</th>
+                        <th>Qty*</th>
+                        <th>Price*</th>
+                        <th>Tax rate</th>
                         <th class="num">Amount</th>
                         <th></th>
                     </tr>
@@ -179,7 +190,7 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
 
         <div class="line-actions">
             <button type="button" class="btn btn-secondary btn-sm" data-add-line>+ Add line</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-clear-lines>Clear lines</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-clear-lines><?= \App\Core\Icon::svg('delete', 15) ?> Clear lines</button>
         </div>
 
         <?php
@@ -228,10 +239,6 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
     include VIEW_PATH . '/partials/notes_stamp.php';
     ?>
 
-    <div class="actions-bar">
-        <button class="btn btn-primary" type="submit"><?= $isEdit ? 'Save changes' : 'Save quotation' ?></button>
-        <a class="btn btn-secondary" href="<?= e(url('/quotations')) ?>">Cancel</a>
-    </div>
 </form>
 </div>
 <?php include VIEW_PATH . '/partials/live_preview.php'; ?>
@@ -257,25 +264,4 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
     </form>
 </dialog>
 
-<dialog class="modal" id="customer-dialog">
-    <form data-quick-form data-url="<?= e(url('/quotations/quick-customer')) ?>" data-target="customer_id" data-kind="customer">
-        <h2>Add customer</h2>
-        <p class="section-copy">Quick add. You can complete the address later from the Customers page.</p>
-        <div class="field">
-            <label>Contact type</label>
-            <div class="choice-group">
-                <label class="choice"><input type="radio" name="contact_type" value="business" checked> Business</label>
-                <label class="choice"><input type="radio" name="contact_type" value="individual"> Individual</label>
-            </div>
-        </div>
-        <div class="field">
-            <label for="quick_customer_name">Contact name <span class="req">*</span></label>
-            <input id="quick_customer_name" name="contact_name" type="text" maxlength="191" dir="auto" required>
-        </div>
-        <p class="error" data-quick-error hidden></p>
-        <div class="modal-actions">
-            <button class="btn btn-secondary btn-sm" type="button" data-close-dialog>Cancel</button>
-            <button class="btn btn-primary btn-sm" type="submit">Add customer</button>
-        </div>
-    </form>
-</dialog>
+<?php include VIEW_PATH . '/partials/customer_modal.php'; ?>

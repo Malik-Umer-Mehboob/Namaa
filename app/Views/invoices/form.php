@@ -66,16 +66,19 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
             <?php if ($ePrice): ?><p class="error"><?= e($ePrice) ?></p><?php endif; ?>
         </td>
         <td class="c-vat">
+            <span class="wf-rate">
             <select name="items[<?= e($i) ?>][vat_rate]" data-required aria-invalid="<?= $eRate ? 'true' : 'false' ?>">
                 <option value="">Select</option>
                 <?php foreach ($vatRates as $value => $label): ?>
                     <option value="<?= e((string) $value) ?>" <?= $rate === (string) $value ? 'selected' : '' ?>><?= e($label) ?></option>
                 <?php endforeach; ?>
             </select>
+            <button type="button" class="wf-rate-clear" data-rate-clear aria-label="Clear tax rate" title="Clear">×</button>
+            </span>
             <?php if ($eRate): ?><p class="error"><?= e($eRate) ?></p><?php endif; ?>
         </td>
         <td class="c-total"><span data-line-total>0.00</span></td>
-        <td class="c-x"><button type="button" class="icon-x" data-remove-line aria-label="Remove line">✕</button></td>
+        <td class="c-x"><button type="button" class="icon-x wf-line-delete" data-remove-line aria-label="Remove line" title="Remove line"><?= \App\Core\Icon::svg('delete', 17) ?></button></td>
     </tr>
     <?php
 };
@@ -104,7 +107,25 @@ $customerField = static function (string $name, string $label, bool $required, s
 <script src="<?= e(asset('js/rich-text.js')) ?>" defer></script>
 <script src="<?= e(asset('js/live-preview.js')) ?>" defer></script>
 <link rel="stylesheet" href="<?= e(asset('css/invoices.css')) ?>">
-<div class="page-head">
+<script src="<?= e(asset('js/customer-picker.js')) ?>" defer></script>
+<?php
+// Document page: ✕ and title on the left of the top bar; Print / Download, Hide preview and the two
+// save buttons (they sit outside the form and submit it through form="invoice-form").
+$pageClass = 'is-doc';
+$topTitle = $isEdit ? 'Edit ' . strtolower($docLabel) : (!empty($copyOf) ? 'Copy of ' . $copyOf : 'Create ' . strtolower($docLabel));
+$topClose = url($isNote ? '/invoices?doc=' . $docType : (!$isEdit && !empty($invoice['quotation_id']) ? '/quotations' : '/invoices'));
+$printIcon = \App\Core\Icon::svg('print', 18);
+$eyeIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg>';
+$previewTitle = $docLabel . ' ' . ($isEdit ? \App\Models\Invoice::label($invoice) : (string) ($nextNumber ?? ''));
+$previewDownload = $isEdit ? url('/invoices/view?id=' . (int) $invoice['id'] . '&pdf=1') : null;
+$topActions = ($previewDownload
+        ? '<a class="wf-tool" href="' . e($previewDownload) . '" target="_blank" rel="noopener">' . $printIcon . '<span>Print / Download</span></a>'
+        : '<span class="wf-tool is-disabled" title="Save first">' . $printIcon . '<span>Print / Download</span></span>')
+    . '<button type="button" class="wf-tool" data-preview-toggle aria-expanded="true">' . $eyeIcon . '<span data-preview-toggle-label>Hide preview</span></button>'
+    . '<button class="btn btn-secondary" type="submit" form="invoice-form" data-save="draft">Save draft</button>'
+    . '<button class="btn btn-primary" type="submit" form="invoice-form" data-save="issue">Save &amp; finalize</button>';
+?>
+<div class="page-head wf-hidden-head">
     <div>
         <h1><?= $isEdit ? 'Edit ' . e(\App\Models\Invoice::label($invoice)) : (!empty($copyOf) ? 'Copy of ' . e($copyOf) : 'New ' . e(strtolower($docLabel))) ?> <span class="mode-badge status-badge status-draft">Draft</span></h1>
         <?php if (!empty($nextNumber)): ?>
@@ -155,8 +176,23 @@ $customerField = static function (string $name, string $label, bool $required, s
 
     <input type="hidden" name="save_action" value="draft" data-save-action>
 
-    <section class="card">
-        <h2>Invoice details</h2>
+    <div class="wf-doc-top">
+        <h2 class="wf-doc-kind"><?= e($docLabel) ?></h2>
+        <span class="wf-doc-no"># <?= e($isEdit ? \App\Models\Invoice::label($invoice) : (string) ($nextNumber ?? '')) ?></span>
+        <span class="wf-status">DRAFT</span>
+    </div>
+    <p class="wf-doc-note">
+        <?php if ($isNote): ?>
+            <?= e($docLabel) ?> for <strong><?= e((string) $invoice['original_invoice_number']) ?></strong> (<?= e((string) $invoice['original_invoice_date']) ?>).
+        <?php elseif (!empty($copyOf)): ?>
+            A new invoice filled from <strong><?= e($copyOf) ?></strong>.
+        <?php elseif (!empty($invoice['quotation_number'])): ?>
+            Created from quotation <strong><?= e($invoice['quotation_number']) ?></strong>.
+        <?php endif; ?>
+        The number is given when you finalize it; drafts have no number, so numbers never have gaps.
+    </p>
+
+    <section class="wf-doc-fields wf-doc-fields-wide">
 
         <?php if ($isNote): ?>
             <input type="hidden" name="invoice_type" value="<?= e($invoiceType) ?>" data-fixed-type>
@@ -183,22 +219,24 @@ $customerField = static function (string $name, string $label, bool $required, s
         </div>
         <?php endif; ?>
 
-        <div class="issuer-box">
-            <div class="issuer-logo">
+        <span class="wf-field-label">Issuer*</span>
+        <div class="wf-issuer">
+            <a class="wf-issuer-logo" href="<?= e(url('/settings/organization')) ?>" title="Change the logo in Organization settings">
                 <?php if (!empty($organization['logo_path'])): ?>
                     <img src="<?= e(url('/media/logo')) ?>" alt="Company logo">
                 <?php else: ?>
-                    <span><?= e(mb_strtoupper(mb_substr($names['en'] !== '' ? $names['en'] : ($names['ar'] ?: 'C'), 0, 1))) ?></span>
+                    <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 18a4.5 4.5 0 1 1 .6-8.96A6 6 0 0 1 19 9.5a3.5 3.5 0 0 1-.5 6.97"/><path d="M12 12v8M9 15l3-3 3 3"/></svg>
+                    <span>Logo</span>
                 <?php endif; ?>
-            </div>
-            <div class="brand-names">
-                <small class="muted">Issued by</small>
-                <?php if ($names['en'] !== ''): ?><div class="name-en-strong"><?= e($names['en']) ?></div><?php endif; ?>
-                <?php if ($names['ar'] !== ''): ?><div class="name-ar" dir="rtl"><?= e($names['ar']) ?></div><?php endif; ?>
+            </a>
+            <div class="wf-issuer-card">
+                <?php if ($names['en'] !== ''): ?><strong><?= e($names['en']) ?></strong><?php endif; ?>
+                <?php if ($names['ar'] !== ''): ?><strong class="name-ar" dir="rtl"><?= e($names['ar']) ?></strong><?php endif; ?>
+                <span><?= e(trim(implode(', ', array_filter([(string) ($organization['street_address'] ?? ''), (string) ($organization['district'] ?? ''), (string) ($organization['city'] ?? '')])))) ?></span>
             </div>
         </div>
 
-        <div class="form-grid two">
+        <div class="wf-stack">
             <?php if ($isNote): ?>
             <div class="field">
                 <label>Customer</label>
@@ -206,24 +244,13 @@ $customerField = static function (string $name, string $label, bool $required, s
                 <input type="hidden" name="customer_id" value="<?= (int) $invoice['customer_id'] ?>">
             </div>
             <?php else: ?>
-            <div class="field">
-                <label for="customer_id">Customer <span class="req">*</span></label>
-                <input type="search" class="select-search" data-filter-for="customer_id" placeholder="Search customers…" aria-label="Search customers" autocomplete="off">
-                <select id="customer_id" name="customer_id" data-required data-customer-select
-                        <?php if ($quotation): ?>data-quotation-customer="<?= (int) $quotation['customer_id'] ?>"<?php endif; ?>
-                        aria-invalid="<?= error('customer_id') ? 'true' : 'false' ?>">
-                    <option value="">Select customer</option>
-                    <?php foreach ($customerOptions as $c): ?>
-                        <option value="<?= (int) $c['id'] ?>" <?= $customerId === (string) $c['id'] ? 'selected' : '' ?>><?= e($c['contact_name']) ?></option>
-                    <?php endforeach; ?>
-                </select>
-                <?php if (error('customer_id')): ?>
-                    <p class="error" data-customer-error><?= e(error('customer_id')) ?></p>
-                <?php endif; ?>
-                <?php if ($quotation): ?>
-                    <p class="error" data-customer-mismatch hidden>Customer must match quotation <?= e($quotation['quote_number']) ?> (<?= e($quotation['customer_name']) ?>).</p>
-                <?php endif; ?>
-            </div>
+            <?php
+            $pickerExtra = 'data-required data-customer-select' . ($quotation ? ' data-quotation-customer="' . (int) $quotation['customer_id'] . '"' : '');
+            include VIEW_PATH . '/partials/customer_picker.php';
+            ?>
+            <?php if ($quotation): ?>
+                <p class="error" data-customer-mismatch hidden>Customer must match quotation <?= e($quotation['quote_number']) ?> (<?= e($quotation['customer_name']) ?>).</p>
+            <?php endif; ?>
             <?php endif; ?>
 
             <div class="field">
@@ -359,7 +386,7 @@ $customerField = static function (string $name, string $label, bool $required, s
 
         <div class="line-actions">
             <button type="button" class="btn btn-secondary btn-sm" data-add-line>+ Add line</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-clear-lines>Clear lines</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-clear-lines><?= \App\Core\Icon::svg('delete', 15) ?> Clear lines</button>
         </div>
 
         <?php
@@ -408,12 +435,7 @@ $customerField = static function (string $name, string $label, bool $required, s
     include VIEW_PATH . '/partials/notes_stamp.php';
     ?>
 
-    <div class="actions-bar">
-        <button class="btn btn-secondary" type="submit" data-save="draft">Save draft</button>
-        <button class="btn btn-primary" type="submit" data-save="issue">Save &amp; issue</button>
-        <a class="btn btn-secondary" href="<?= e(url(!$isEdit && !empty($invoice['quotation_id']) ? '/quotations' : '/invoices')) ?>">Cancel</a>
-        <p class="error form-alert" data-form-alert hidden>Please fill in the highlighted fields.</p>
-    </div>
+    <p class="error form-alert" data-form-alert hidden>Please fill in the highlighted fields.</p>
 </form>
 </div>
 <?php include VIEW_PATH . '/partials/live_preview.php'; ?>
@@ -438,3 +460,4 @@ $customerField = static function (string $name, string $label, bool $required, s
         </div>
     </form>
 </dialog>
+<?php include VIEW_PATH . '/partials/customer_modal.php'; ?>

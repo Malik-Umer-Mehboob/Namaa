@@ -48,6 +48,9 @@ final class InvoiceController
         View::render('invoices/index', [
             'title' => $docType === Invoice::DOC_INVOICE ? 'Invoices' : Invoice::DOC_LABEL[$docType] . 's',
             'docType' => $docType,
+            // An invoice / note opened next to the list (?open=ID).
+            'open' => (int) $request->string('open') > 0 ? Invoice::find((int) $org['id'], (int) $request->string('open')) : null,
+            'openZatca' => (int) $request->string('open') > 0 ? ZatcaDocument::forInvoice((int) $org['id'], (int) $request->string('open')) : null,
             'zatcaStatuses' => ZatcaDocument::statuses((int) $org['id'], array_column($result['rows'] ?? $result['items'] ?? [], 'id')),
             'user' => $user,
             'organization' => $org,
@@ -572,7 +575,17 @@ final class InvoiceController
             'autoPrint' => $request->string('print') === '1',
             // "Download PDF" from the list: the page builds a PDF file and downloads it.
             'pdfMode' => $request->string('pdf') === '1',
+            // Inside the list's side panel: the document only, no toolbar.
+            'preview' => $request->string('embed') === '1',
         ], null);
+    }
+
+    /** List with the document open in the side panel (its own tab: invoices / credit / debit notes). */
+    private function panelUrl(int $organizationId, int $id): string
+    {
+        $doc = Invoice::find($organizationId, $id);
+        $type = $doc ? Invoice::docType($doc) : Invoice::DOC_INVOICE;
+        return '/invoices?' . http_build_query(array_filter(['doc' => $type === Invoice::DOC_INVOICE ? '' : $type, 'open' => $id]));
     }
 
     /** Saved VAT number and address of a customer, used to fill the form when a customer is picked. */
@@ -665,12 +678,12 @@ final class InvoiceController
         $result = Invoice::issue((int) $org['id'], $id);
         if (!$result['ok']) {
             Session::toast('error', $result['error']);
-            redirect($request->string('back') === 'list' ? '/invoices' : '/invoices/view?id=' . $id);
+            redirect($request->string('back') === 'list' ? '/invoices' : $this->panelUrl((int) $org['id'], $id));
         }
 
         AuditLog::record((int) $org['id'], (int) $user['id'], 'invoice.issued', ['invoice_id' => $id, 'number' => $result['number']], $request->ip);
         $this->toastIssued($org, $id, $result['number']);
-        redirect('/invoices/view?id=' . $id);
+        redirect($this->panelUrl((int) $org['id'], $id));
     }
 
     /** After saving: issue straight away when "Save & issue" was pressed, otherwise keep the draft. */
@@ -687,7 +700,7 @@ final class InvoiceController
         } else {
             Session::toast('success', $draftMessage . ' Issue it when it is final.');
         }
-        redirect('/invoices/view?id=' . $id);
+        redirect($this->panelUrl($organizationId, $id));
     }
 
     /**
@@ -725,7 +738,7 @@ final class InvoiceController
         $z = ZatcaSubmission::retry($org, $id);
         AuditLog::record((int) $org['id'], (int) $user['id'], 'invoice.zatca_retry', ['invoice_id' => $id, 'status' => $z['status']], $request->ip);
         Session::toast($z['sent'] ? 'success' : 'error', $z['message']);
-        redirect('/invoices/view?id=' . $id);
+        redirect($request->string('back') === 'panel' ? $this->panelUrl((int) $org['id'], $id) : '/invoices/view?id=' . $id);
     }
 
     /** Issued invoices are locked (ZATCA): no editing. */

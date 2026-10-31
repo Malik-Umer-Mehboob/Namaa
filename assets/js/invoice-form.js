@@ -276,10 +276,11 @@
 
     /* ---------- Save draft / Save & issue ---------- */
     const saveAction = form.querySelector('[data-save-action]');
-    form.querySelectorAll('[data-save]').forEach((btn) => {
+    // The save buttons live in the top bar (outside the form).
+    document.querySelectorAll('[data-save]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         if (btn.dataset.save === 'issue') {
-          const ok = window.confirm('Issue this document now?\n\nIt gets its number and the ZATCA QR code, and after that it can no longer be edited or deleted.');
+          const ok = window.confirm('Finalize this document now?\n\nIt gets its number and the ZATCA QR code, and after that it can no longer be edited or deleted.');
           if (!ok) {
             e.preventDefault();
             return;
@@ -319,9 +320,19 @@
             headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
           });
           const json = await res.json();
+          quick.querySelectorAll('[data-error-for]').forEach((p) => { p.hidden = true; p.textContent = ''; });
+          if (!json.ok && json.errors) {
+            Object.entries(json.errors).forEach(([name, msg]) => {
+              const slot = quick.querySelector(`[data-error-for="${name}"]`);
+              if (slot) { slot.textContent = msg; slot.hidden = false; }
+              quick.querySelector(`[name="${name}"]`)?.setAttribute('aria-invalid', 'true');
+            });
+            throw new Error(`Details to fix: ${Object.keys(json.errors).length}`);
+          }
           if (!json.ok) throw new Error(json.error || 'Unable to save.');
           const select = document.getElementById(quick.dataset.target);
-          const option = new Option(`${json.name} (${json.code})`, String(json.id), true, true);
+          // Salesmen show their code; customers just their name.
+          const option = new Option(json.code ? `${json.name} (${json.code})` : json.name, String(json.id), true, true);
           select.add(option);
           select.value = String(json.id);
           select.setAttribute('aria-invalid', 'false');
@@ -336,6 +347,20 @@
         }
       });
     });
+
+    /* ---------- Tax rate: × clears the choice ---------- */
+    form.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-rate-clear]');
+      if (!btn) return;
+      const select = btn.parentElement.querySelector('select');
+      select.value = '';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const markRate = (select) => select.closest('.wf-rate')?.classList.toggle('has-value', select.value !== '');
+    form.querySelectorAll('.wf-rate select').forEach(markRate);
+    form.addEventListener('change', (e) => { if (e.target.matches('.wf-rate select')) markRate(e.target); });
+    const linesBox = form.querySelector('[data-lines]');
+    if (linesBox) new MutationObserver(() => form.querySelectorAll('.wf-rate select').forEach(markRate)).observe(linesBox, { childList: true });
 
     /* ---------- Check required fields before sending ---------- */
     function lineIsEmpty(row) {

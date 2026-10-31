@@ -34,8 +34,9 @@
     firstInvalid?.focus();
 
     document.querySelectorAll('form[data-busy]').forEach((form) => {
-      form.addEventListener('submit', () => {
-        const btn = form.querySelector('[type="submit"]');
+      form.addEventListener('submit', (e) => {
+        // The button may sit outside the form (e.g. Save in the top bar).
+        const btn = e.submitter || form.querySelector('[type="submit"]') || document.querySelector('[type="submit"][form="' + form.id + '"]');
         if (!btn) return;
         btn.disabled = true;
         if (!btn.querySelector('.spinner')) {

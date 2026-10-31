@@ -1,10 +1,14 @@
+<?php
+// "Save changes" sits in the top bar and submits the form below.
+$topActions = '<button class="btn btn-primary" type="submit" form="profile-form">Save changes</button>';
+?>
 <div class="page-head">
     <div>
         <h1>Profile</h1>
         <p>Update the contact person on this account. Email and username are used for sign-in.</p>
     </div>
 </div>
-<form method="post" action="<?= e(url('/settings/profile')) ?>" data-busy>
+<form method="post" id="profile-form" action="<?= e(url('/settings/profile')) ?>" data-busy>
     <?= csrf_field() ?>
     <section class="card">
         <div class="form-grid two">
@@ -51,7 +55,4 @@
             </div>
         </div>
     </section>
-    <div class="actions-bar">
-        <button class="btn btn-primary" type="submit">Save profile</button>
-    </div>
 </form>

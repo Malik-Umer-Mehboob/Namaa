@@ -1,6 +1,9 @@
 <?php
+/** @var array $organization */
+/** @var int $progress */
 $org = $organization;
 $extraJs = 'js/organization.js';
+$topActions = '<button class="btn btn-primary" type="submit" form="organization-form">Save changes</button>';
 $countries = [
     'SA' => 'Kingdom of Saudi Arabia',
     'AE' => 'United Arab Emirates',
@@ -29,7 +32,7 @@ $previewNames = org_name_lines($org);
 
 <?php if (error('_form')): ?><div class="form-error"><?= e(error('_form')) ?></div><?php endif; ?>
 
-<form method="post" action="<?= e(url('/settings/organization')) ?>" enctype="multipart/form-data" data-busy>
+<form id="organization-form" method="post" action="<?= e(url('/settings/organization')) ?>" enctype="multipart/form-data" data-busy>
     <?= csrf_field() ?>
 
     <section class="card">
@@ -182,9 +185,6 @@ $previewNames = org_name_lines($org);
         </div>
     </section>
 
-    <div class="actions-bar">
-        <button class="btn btn-primary" type="submit">Save changes</button>
-    </div>
 </form>
 
 <form id="remove-logo-form" method="post" action="<?= e(url('/settings/organization/logo/remove')) ?>">

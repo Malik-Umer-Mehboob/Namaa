@@ -195,6 +195,21 @@
       });
     });
 
+    /* ---------- Tax rate: × clears the choice ---------- */
+    form.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-rate-clear]');
+      if (!btn) return;
+      const select = btn.parentElement.querySelector('select');
+      select.value = '';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      select.focus();
+    });
+    const markRate = (select) => select.closest('.wf-rate')?.classList.toggle('has-value', select.value !== '');
+    form.querySelectorAll('.wf-rate select').forEach(markRate);
+    form.addEventListener('change', (e) => { if (e.target.matches('.wf-rate select')) markRate(e.target); });
+    new MutationObserver(() => form.querySelectorAll('.wf-rate select').forEach(markRate))
+      .observe(form.querySelector('[data-lines]'), { childList: true });
+
     /* ---------- Quantity and price are required on every used line ---------- */
     function lineUsed(row) {
       return ['textarea', '[name$="[quantity]"]', '[name$="[unit_price]"]']
@@ -261,6 +276,19 @@
             headers: { Accept: 'application/json', 'X-CSRF-TOKEN': token },
           });
           const json = await res.json();
+          // Full customer form: show each field's message next to it.
+          quick.querySelectorAll('[data-error-for]').forEach((p) => { p.hidden = true; p.textContent = ''; });
+          quick.querySelectorAll('[aria-invalid="true"]').forEach((el) => el.setAttribute('aria-invalid', 'false'));
+          if (!json.ok && json.errors) {
+            Object.entries(json.errors).forEach(([name, msg]) => {
+              const slot = quick.querySelector(`[data-error-for="${name}"]`);
+              const input = quick.querySelector(`[name="${name}"]`);
+              if (slot) { slot.textContent = msg; slot.hidden = false; }
+              input?.setAttribute('aria-invalid', 'true');
+            });
+            const count = Object.keys(json.errors).length;
+            throw new Error(`Details to fix: ${count}`);
+          }
           if (!json.ok) throw new Error(json.error || 'Unable to save.');
 
           const select = document.getElementById(quick.dataset.target);
@@ -269,6 +297,7 @@
           select.add(option);
           select.value = String(json.id);
           select.setAttribute('aria-invalid', 'false');
+          select.dispatchEvent(new Event('change', { bubbles: true }));
 
           quick.reset();
           dialog.close();

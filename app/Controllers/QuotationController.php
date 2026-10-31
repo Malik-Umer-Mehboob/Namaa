@@ -49,6 +49,8 @@ final class QuotationController
             'salesmanId' => $salesmanId,
             'salesmen' => Salesman::options((int) $org['id']),
             'mode' => $mode,
+            // A quotation opened next to the list (?open=ID).
+            'open' => (int) $request->string('open') > 0 ? Quotation::find((int) $org['id'], (int) $request->string('open')) : null,
             'breadcrumbs' => [
                 ['label' => 'Dashboard', 'href' => url('/dashboard')],
                 ['label' => $mode === 2 ? 'Quotations (Mode 2)' : 'Quotations'],
@@ -105,7 +107,8 @@ final class QuotationController
         AuditLog::record((int) $org['id'], (int) $user['id'], 'quotation.created', ['quotation_id' => $id, 'number' => $saved['quote_number'] ?? null], $request->ip);
 
         Session::toast('success', 'Quotation ' . ($saved['quote_number'] ?? '') . ' created.');
-        redirect('/quotations/view?id=' . $id);
+        // Back to the list with the new quotation open next to it.
+        redirect('/quotations?' . http_build_query(array_filter(['mode' => $mode === 2 ? 2 : '', 'open' => $id])));
     }
 
     public function edit(Request $request): void
@@ -195,7 +198,7 @@ final class QuotationController
         AuditLog::record((int) $org['id'], (int) $user['id'], 'quotation.updated', ['quotation_id' => $id], $request->ip);
 
         Session::toast('success', 'Quotation ' . $existing['quote_number'] . ' updated.');
-        redirect('/quotations/view?id=' . $id);
+        redirect('/quotations?' . http_build_query(array_filter(['mode' => (int) $existing['quote_mode'] === 2 ? 2 : '', 'open' => $id])));
     }
 
     public function delete(Request $request): void
@@ -280,6 +283,8 @@ final class QuotationController
             'autoPrint' => $request->string('print') === '1',
             // "Download PDF" from the list: the page builds a PDF file and downloads it.
             'pdfMode' => $request->string('pdf') === '1',
+            // Shown inside the list's side panel: the document only, no toolbar.
+            'preview' => $request->string('embed') === '1',
         ], null);
     }
 
@@ -289,23 +294,25 @@ final class QuotationController
         $user = Auth::requireUser();
         $org = Auth::requireCompleteSetup();
 
+        // The "Add customer" window has the full customer form; missing fields get the usual defaults.
         $input = [
             'contact_type' => $request->string('contact_type') ?: 'business',
             'contact_name' => $request->string('contact_name'),
-            'country_code' => 'SA',
-            'vat_treatment' => 'not_vat_registered',
-            'city' => '',
-            'street_address' => '',
-            'building_number' => '',
-            'district' => '',
-            'address_additional_number' => '',
-            'postal_code' => '',
+            'country_code' => $request->string('country_code') ?: 'SA',
+            'vat_treatment' => $request->string('vat_treatment') ?: 'not_vat_registered',
+            'city' => $request->string('city'),
+            'street_address' => $request->string('street_address'),
+            'building_number' => $request->string('building_number'),
+            'district' => $request->string('district'),
+            'address_additional_number' => $request->string('address_additional_number'),
+            'postal_code' => $request->string('postal_code'),
         ];
         $result = CustomerService::validate($input);
         if (!$result['ok']) {
-            $message = $result['errors']['contact_name'] ?? ($result['errors']['contact_type'] ?? 'Enter a valid name.');
-            $this->json(['ok' => false, 'error' => $message], 422);
+            $message = $result['errors']['contact_name'] ?? ($result['errors']['contact_type'] ?? reset($result['errors']) ?: 'Enter a valid name.');
+            $this->json(['ok' => false, 'error' => $message, 'errors' => $result['errors']], 422);
         }
+        $input = $result['data'] ?? $input;
 
         $id = Customer::create((int) $org['id'], $input);
         AuditLog::record((int) $org['id'], (int) $user['id'], 'customer.created', ['customer_id' => $id], $request->ip);
@@ -353,6 +360,7 @@ final class QuotationController
             'isEdit' => $data['isEdit'],
             'copyOf' => $data['copyOf'] ?? null,
             'mode' => $mode,
+            'nextNumber' => $data['isEdit'] ? (string) ($data['quotation']['quote_number'] ?? '') : Quotation::nextNumberPreview((int) $org['id'], $mode),
             'customerOptions' => $data['customerOptions'],
             'salesmanOptions' => $data['salesmanOptions'],
             'vatRates' => QuotationService::VAT_RATES,

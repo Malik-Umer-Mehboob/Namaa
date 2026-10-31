@@ -118,3 +118,67 @@
     }, true);
   });
 })();
+
+/* Clicking a row opens the document in the side panel; the panel's preview grows to its full height. */
+(function () {
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('tr[data-open-url]').forEach((row) => {
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('a, button, form, input, select, [data-row-menu]')) return;
+        window.location.href = row.dataset.openUrl;
+      });
+    });
+    document.querySelectorAll('iframe[data-auto-height]').forEach((frame) => {
+      const fit = () => {
+        try {
+          const doc = frame.contentDocument;
+          if (doc && doc.body) frame.style.height = Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight) + 'px';
+        } catch (err) { /* other origin: keep the default height */ }
+      };
+      frame.addEventListener('load', () => { fit(); setTimeout(fit, 300); });
+    });
+  });
+})();
+
+/* Side panel: expand the document to a full-screen viewer with zoom. */
+(function () {
+  const PAGE_WIDTH = 794;
+  document.addEventListener('DOMContentLoaded', function () {
+    const viewer = document.querySelector('[data-doc-viewer]');
+    const opener = document.querySelector('[data-panel-expand]');
+    if (!viewer || !opener) return;
+    const frame = viewer.querySelector('[data-viewer-frame]');
+    const paper = viewer.querySelector('[data-viewer-paper]');
+    const label = viewer.querySelector('[data-zoom-label]');
+    let zoom = 1;
+    let height = 1123;
+    function apply() {
+      frame.style.width = `${PAGE_WIDTH}px`;
+      frame.style.height = `${height}px`;
+      frame.style.transform = `scale(${zoom})`;
+      paper.style.width = `${Math.ceil(PAGE_WIDTH * zoom)}px`;
+      paper.style.height = `${Math.ceil(height * zoom)}px`;
+      label.textContent = `${Math.round(zoom * 100)}%`;
+    }
+    frame.addEventListener('load', () => {
+      try {
+        const d = frame.contentDocument;
+        height = Math.max(d.documentElement.scrollHeight, d.body.scrollHeight, 600);
+      } catch (e) { /* keep A4 height */ }
+      apply();
+    });
+    const close = () => { viewer.hidden = true; document.body.classList.remove('wf-viewer-open'); };
+    opener.addEventListener('click', () => {
+      if (!frame.getAttribute('src')) frame.setAttribute('src', frame.dataset.src);
+      viewer.hidden = false;
+      document.body.classList.add('wf-viewer-open');
+      apply();
+    });
+    viewer.querySelector('[data-viewer-close]').addEventListener('click', close);
+    viewer.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => {
+      zoom = Math.min(2, Math.max(0.5, Math.round((zoom + (b.dataset.zoom === '+' ? 0.1 : -0.1)) * 10) / 10));
+      apply();
+    }));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !viewer.hidden) close(); });
+  });
+})();

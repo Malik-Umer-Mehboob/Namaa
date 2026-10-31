@@ -13,7 +13,8 @@
     const status = panel.querySelector('[data-preview-status]');
     const holder = panel.querySelector('[data-preview-holder]');
     const body = panel.querySelector('[data-preview-body]');
-    const toggle = panel.querySelector('[data-preview-toggle]');
+    // The "Hide preview" button may sit in the top bar, outside the panel.
+    const toggle = document.querySelector('[data-preview-toggle]');
     const frames = Array.from(panel.querySelectorAll('[data-preview-frame]'));
     let visible = frames[0];
     let timer = null;
@@ -21,6 +22,7 @@
     let pageHeight = 1123;
 
     const setStatus = (text, state) => {
+      if (!status) return;
       status.textContent = text;
       status.dataset.state = state || '';
     };
@@ -93,11 +95,48 @@
     toggle?.addEventListener('click', () => {
       const hide = !split.classList.contains('preview-hidden');
       split.classList.toggle('preview-hidden', hide);
-      toggle.textContent = hide ? 'Show' : 'Hide';
+      const label = toggle.querySelector('[data-preview-toggle-label]') || toggle;
+      label.textContent = hide ? (label === toggle ? 'Show' : 'Show preview') : (label === toggle ? 'Hide' : 'Hide preview');
       toggle.setAttribute('aria-expanded', hide ? 'false' : 'true');
       body.hidden = hide;
       if (!hide) refresh();
     });
+
+    /* Full-screen viewer (expand button) with zoom. */
+    const viewer = document.querySelector('[data-viewer]');
+    const viewerFrame = viewer?.querySelector('[data-viewer-frame]');
+    const viewerPaper = viewer?.querySelector('[data-viewer-paper]');
+    const zoomLabel = viewer?.querySelector('[data-zoom-label]');
+    let zoom = 1;
+    function applyZoom() {
+      if (!viewerPaper) return;
+      viewerFrame.style.width = `${PAGE_WIDTH}px`;
+      viewerFrame.style.height = `${pageHeight}px`;
+      viewerFrame.style.transform = `scale(${zoom})`;
+      viewerPaper.style.width = `${Math.ceil(PAGE_WIDTH * zoom)}px`;
+      viewerPaper.style.height = `${Math.ceil(pageHeight * zoom)}px`;
+      if (zoomLabel) zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
+    }
+    function openViewer() {
+      if (!viewer) return;
+      viewerFrame.srcdoc = visible.srcdoc || '';
+      viewer.hidden = false;
+      document.body.classList.add('wf-viewer-open');
+      applyZoom();
+      viewer.querySelector('[data-viewer-close]')?.focus();
+    }
+    function closeViewer() {
+      if (!viewer) return;
+      viewer.hidden = true;
+      document.body.classList.remove('wf-viewer-open');
+    }
+    panel.querySelector('[data-preview-expand]')?.addEventListener('click', openViewer);
+    viewer?.querySelector('[data-viewer-close]')?.addEventListener('click', closeViewer);
+    viewer?.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => {
+      zoom = Math.min(2, Math.max(0.5, Math.round((zoom + (b.dataset.zoom === '+' ? 0.1 : -0.1)) * 10) / 10));
+      applyZoom();
+    }));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && viewer && !viewer.hidden) closeViewer(); });
 
     if ('ResizeObserver' in window) new ResizeObserver(fit).observe(holder);
     window.addEventListener('resize', fit);
