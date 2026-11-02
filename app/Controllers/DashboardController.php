@@ -21,6 +21,8 @@ final class DashboardController
             'user' => $user,
             'organization' => $org,
             'displayName' => OrganizationService::displayName($org),
+            // Reminder: contracts that end within 10 days and were not renewed yet.
+            'endingContracts' => \App\Models\Contract::endingSoon((int) $org['id'], 10),
             'breadcrumbs' => [['label' => 'Dashboard']],
         ]);
     }

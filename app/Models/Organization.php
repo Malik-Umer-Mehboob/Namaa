@@ -125,6 +125,14 @@ final class Organization
         $stmt->execute([$path, $mime, $id]);
     }
 
+    public static function updateContractStamp(int $id, ?string $path, ?string $mime): void
+    {
+        $stmt = Database::pdo()->prepare(
+            'UPDATE organizations SET contract_stamp_path = ?, contract_stamp_mime = ?, updated_at = NOW() WHERE id = ?'
+        );
+        $stmt->execute([$path, $mime, $id]);
+    }
+
     public static function crnTaken(string $crn, int $exceptId): bool
     {
         $stmt = Database::pdo()->prepare('SELECT id FROM organizations WHERE crn = ? AND id <> ? LIMIT 1');

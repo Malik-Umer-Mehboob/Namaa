@@ -53,7 +53,7 @@ final class OrganizationController
             'vat_number' => $request->string('vat_number'),
         ];
 
-        $result = OrganizationService::save((int) $org['id'], (int) $user['id'], $input, $request->file('logo'), $request->file('stamp'), $request->ip, $request->file('invoice_stamp'));
+        $result = OrganizationService::save((int) $org['id'], (int) $user['id'], $input, $request->file('logo'), $request->file('stamp'), $request->ip, $request->file('invoice_stamp'), $request->file('contract_stamp'));
         if (!$result['ok']) {
             Session::flashErrors($result['errors'], $input);
             if (isset($result['errors']['logo'])) {
@@ -62,6 +62,8 @@ final class OrganizationController
                 Session::toast('error', $result['errors']['stamp']);
             } elseif (isset($result['errors']['invoice_stamp'])) {
                 Session::toast('error', $result['errors']['invoice_stamp']);
+            } elseif (isset($result['errors']['contract_stamp'])) {
+                Session::toast('error', $result['errors']['contract_stamp']);
             } else {
                 Session::toast('error', 'Please correct the highlighted fields.');
             }
@@ -100,6 +102,15 @@ final class OrganizationController
         $org = Auth::requireOrganization();
         OrganizationService::removeInvoiceStamp((int) $org['id'], (int) $user['id'], $request->ip);
         Session::toast('success', 'Invoice stamp removed.');
+        redirect('/settings/organization');
+    }
+
+    public function removeContractStamp(Request $request): void
+    {
+        $user = Auth::requireUser();
+        $org = Auth::requireOrganization();
+        OrganizationService::removeContractStamp((int) $org['id'], (int) $user['id'], $request->ip);
+        Session::toast('success', 'Contract stamp removed.');
         redirect('/settings/organization');
     }
 }

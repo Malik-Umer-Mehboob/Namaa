@@ -83,10 +83,11 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
 <script src="<?= e(asset('js/rich-text.js')) ?>" defer></script>
 <script src="<?= e(asset('js/live-preview.js')) ?>" defer></script>
 <script src="<?= e(asset('js/customer-picker.js')) ?>" defer></script>
+<script src="<?= e(asset('js/item-suggest.js')) ?>" defer></script>
 
 <div class="doc-split" data-doc-split>
 <div class="doc-split-main">
-<form method="post" id="quotation-form" data-preview-url="<?= e(url('/quotations/preview')) ?>" action="<?= e(url($isEdit ? '/quotations/update' : '/quotations')) ?>" data-busy novalidate>
+<form method="post" id="quotation-form" data-suggest-url="<?= e(url('/items/suggest')) ?>" data-preview-url="<?= e(url('/quotations/preview')) ?>" action="<?= e(url($isEdit ? '/quotations/update' : '/quotations')) ?>" data-busy novalidate>
     <?= csrf_field() ?>
     <?php if ($isEdit): ?>
         <input type="hidden" name="id" value="<?= (int) $quotation['id'] ?>">
@@ -124,17 +125,7 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
         <div class="wf-stack">
             <?php include VIEW_PATH . '/partials/customer_picker.php'; ?>
 
-            <div class="field">
-                <label for="salesman_id">Salesman</label>
-                <select id="salesman_id" name="salesman_id" aria-invalid="<?= error('salesman_id') ? 'true' : 'false' ?>">
-                    <option value="">No salesman</option>
-                    <?php foreach ($salesmanOptions as $s): ?>
-                        <option value="<?= (int) $s['id'] ?>" <?= $salesmanId === (string) $s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?> (<?= e($s['code']) ?>)</option>
-                    <?php endforeach; ?>
-                </select>
-                <button type="button" class="link-btn" data-open-dialog="salesman-dialog">+ Add salesman</button>
-                <?php if (error('salesman_id')): ?><p class="error"><?= e(error('salesman_id')) ?></p><?php endif; ?>
-            </div>
+            <?php $salesmanRequired = false; include VIEW_PATH . '/partials/salesman_picker.php'; ?>
 
             <?php
             // A fresh copy ("date pending") starts with empty dates; the date of issue blinks until one is picked.

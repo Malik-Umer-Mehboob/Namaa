@@ -123,6 +123,7 @@
     }
     stampPreview('stamp', '[data-stamp-preview]');
     stampPreview('invoice_stamp', '[data-invoice-stamp-preview]');
+    stampPreview('contract_stamp', '[data-contract-stamp-preview]');
 
     function syncVat() {
       if (!vatField) return;

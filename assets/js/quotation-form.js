@@ -199,12 +199,13 @@
     form.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-rate-clear]');
       if (!btn) return;
+      // × means "no VAT": the line is counted at 0%.
       const select = btn.parentElement.querySelector('select');
-      select.value = '';
+      select.value = '0';
       select.dispatchEvent(new Event('change', { bubbles: true }));
       select.focus();
     });
-    const markRate = (select) => select.closest('.wf-rate')?.classList.toggle('has-value', select.value !== '');
+    const markRate = (select) => select.closest('.wf-rate')?.classList.toggle('has-value', select.value !== '' && select.value !== '0');
     form.querySelectorAll('.wf-rate select').forEach(markRate);
     form.addEventListener('change', (e) => { if (e.target.matches('.wf-rate select')) markRate(e.target); });
     new MutationObserver(() => form.querySelectorAll('.wf-rate select').forEach(markRate))

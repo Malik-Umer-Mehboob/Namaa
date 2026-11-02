@@ -108,6 +108,7 @@ $customerField = static function (string $name, string $label, bool $required, s
 <script src="<?= e(asset('js/live-preview.js')) ?>" defer></script>
 <link rel="stylesheet" href="<?= e(asset('css/invoices.css')) ?>">
 <script src="<?= e(asset('js/customer-picker.js')) ?>" defer></script>
+<script src="<?= e(asset('js/item-suggest.js')) ?>" defer></script>
 <?php
 // Document page: ✕ and title on the left of the top bar; Print / Download, Hide preview and the two
 // save buttons (they sit outside the form and submit it through form="invoice-form").
@@ -161,7 +162,7 @@ $topActions = ($previewDownload
 
 <div class="doc-split" data-doc-split>
 <div class="doc-split-main">
-<form method="post" id="invoice-form" class="<?= $isSimplified ? 'is-simplified' : '' ?>" data-preview-url="<?= e(url('/invoices/preview')) ?>" action="<?= e(url($isEdit ? '/invoices/update' : '/invoices')) ?>"
+<form method="post" id="invoice-form" class="<?= $isSimplified ? 'is-simplified' : '' ?>" data-suggest-url="<?= e(url('/items/suggest')) ?>" data-preview-url="<?= e(url('/invoices/preview')) ?>" action="<?= e(url($isEdit ? '/invoices/update' : '/invoices')) ?>"
       data-customer-url="<?= e(url('/invoices/customer')) ?>" data-busy novalidate>
     <?= csrf_field() ?>
     <?php if ($isEdit): ?>
@@ -253,17 +254,7 @@ $topActions = ($previewDownload
             <?php endif; ?>
             <?php endif; ?>
 
-            <div class="field">
-                <label for="salesman_id">Salesman <span class="req">*</span></label>
-                <select id="salesman_id" name="salesman_id" data-required aria-invalid="<?= error('salesman_id') ? 'true' : 'false' ?>">
-                    <option value="">Select salesman</option>
-                    <?php foreach ($salesmanOptions as $s): ?>
-                        <option value="<?= (int) $s['id'] ?>" <?= $salesmanId === (string) $s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?> (<?= e($s['code']) ?>)</option>
-                    <?php endforeach; ?>
-                </select>
-                <button type="button" class="link-btn" data-open-dialog="salesman-dialog">+ Add salesman</button>
-                <?php if (error('salesman_id')): ?><p class="error"><?= e(error('salesman_id')) ?></p><?php endif; ?>
-            </div>
+            <?php $salesmanRequired = true; include VIEW_PATH . '/partials/salesman_picker.php'; ?>
 
             <div class="field date-field<?= $invoiceDate === '' ? ' is-empty' : '' ?>" data-date-field>
                 <label for="invoice_date">Date of issue <span class="req">*</span></label>

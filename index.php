@@ -23,6 +23,7 @@ use App\Controllers\SalesmanController;
 use App\Controllers\SettingsController;
 use App\Controllers\ZatcaController;
 use App\Controllers\AdminController;
+use App\Controllers\ContractController;
 
 $router = new Router();
 
@@ -56,6 +57,20 @@ $router->get('/quotations/edit', [QuotationController::class, 'edit']);
 $router->post('/quotations/update', [QuotationController::class, 'update']);
 $router->post('/quotations/delete', [QuotationController::class, 'delete']);
 $router->get('/quotations/view', [QuotationController::class, 'show']);
+$router->get('/contracts/content', [ContractController::class, 'content']);
+$router->post('/contracts/content', [ContractController::class, 'store']);
+$router->post('/contracts/content/update', [ContractController::class, 'update']);
+$router->post('/contracts/content/delete', [ContractController::class, 'delete']);
+$router->get('/contracts/papers', [ContractController::class, 'papers']);
+$router->get('/contracts/create', [ContractController::class, 'create']);
+$router->post('/contracts', [ContractController::class, 'storeContract']);
+$router->get('/contracts/edit', [ContractController::class, 'edit']);
+$router->post('/contracts/update', [ContractController::class, 'updateContract']);
+$router->post('/contracts/delete', [ContractController::class, 'deleteContract']);
+$router->get('/contracts/renew', [ContractController::class, 'renew']);
+$router->get('/contracts/report', [ContractController::class, 'report']);
+$router->get('/contracts/view', [ContractController::class, 'show']);
+$router->get('/items/suggest', [QuotationController::class, 'itemSuggest']);
 $router->post('/quotations/quick-customer', [QuotationController::class, 'quickCustomer']);
 $router->post('/quotations/preview', [QuotationController::class, 'preview']);
 $router->post('/quotations/copy', [QuotationController::class, 'copy']);
@@ -118,8 +133,10 @@ $router->post('/settings/organization', [OrganizationController::class, 'update'
 $router->post('/settings/organization/logo/remove', [OrganizationController::class, 'removeLogo']);
 $router->post('/settings/organization/stamp/remove', [OrganizationController::class, 'removeStamp']);
 $router->post('/settings/organization/invoice-stamp/remove', [OrganizationController::class, 'removeInvoiceStamp']);
+$router->post('/settings/organization/contract-stamp/remove', [OrganizationController::class, 'removeContractStamp']);
 $router->get('/media/logo', [MediaController::class, 'logo']);
 $router->get('/media/stamp', [MediaController::class, 'stamp']);
 $router->get('/media/invoice-stamp', [MediaController::class, 'invoiceStamp']);
+$router->get('/media/contract-stamp', [MediaController::class, 'contractStamp']);
 
 $router->dispatch(Request::capture());

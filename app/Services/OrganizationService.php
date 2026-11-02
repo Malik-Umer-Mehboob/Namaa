@@ -117,7 +117,7 @@ final class OrganizationService
     }
 
     /** @return array{ok:true, organization:array}|array{ok:false, errors:array<string,string>} */
-    public static function save(int $orgId, int $userId, array $input, ?array $logoFile, ?array $stampFile, string $ip, ?array $invoiceStampFile = null): array
+    public static function save(int $orgId, int $userId, array $input, ?array $logoFile, ?array $stampFile, string $ip, ?array $invoiceStampFile = null, ?array $contractStampFile = null): array
     {
         $org = Organization::find($orgId);
         if (!$org || !Organization::userBelongs($orgId, $userId)) {
@@ -186,6 +186,21 @@ final class OrganizationService
             $newInvoiceStamp = $stored;
         }
 
+        // Contract stamp: same rules again.
+        $newContractStamp = null;
+        if ($contractStampFile && (int) ($contractStampFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $stored = Uploader::storeStamp($contractStampFile, $orgId);
+            if (!$stored['ok']) {
+                foreach ([$newLogo ? ['logo', $newLogo] : null, $newStamp ? ['stamp', $newStamp] : null, $newInvoiceStamp ? ['stamp', $newInvoiceStamp] : null] as $f) {
+                    if ($f) {
+                        $f[0] === 'logo' ? Uploader::deleteLogo($f[1]['path']) : Uploader::deleteStamp($f[1]['path']);
+                    }
+                }
+                return ['ok' => false, 'errors' => ['contract_stamp' => $stored['error']]];
+            }
+            $newContractStamp = $stored;
+        }
+
         $pdo = Database::pdo();
         try {
             $pdo->beginTransaction();
@@ -198,6 +213,9 @@ final class OrganizationService
             }
             if ($newInvoiceStamp) {
                 Organization::updateInvoiceStamp($orgId, $newInvoiceStamp['path'], $newInvoiceStamp['mime']);
+            }
+            if ($newContractStamp) {
+                Organization::updateContractStamp($orgId, $newContractStamp['path'], $newContractStamp['mime']);
             }
             AuditLog::record($orgId, $userId, 'organization.updated', [
                 'fields' => array_keys($payload),
@@ -216,6 +234,9 @@ final class OrganizationService
             if ($newInvoiceStamp) {
                 Uploader::deleteStamp($newInvoiceStamp['path']);
             }
+            if ($newContractStamp) {
+                Uploader::deleteStamp($newContractStamp['path']);
+            }
             if ((int) $e->errorInfo[1] === 1062) {
                 return ['ok' => false, 'errors' => ['crn' => 'A unique registration value is already in use.']];
             }
@@ -231,6 +252,9 @@ final class OrganizationService
         }
         if ($newInvoiceStamp) {
             Uploader::deleteStamp($org['invoice_stamp_path'] ?? null);
+        }
+        if ($newContractStamp) {
+            Uploader::deleteStamp($org['contract_stamp_path'] ?? null);
         }
 
         return ['ok' => true, 'organization' => Organization::find($orgId)];
@@ -269,6 +293,18 @@ final class OrganizationService
         Uploader::deleteStamp($org['invoice_stamp_path'] ?? null);
         Organization::updateInvoiceStamp($orgId, null, null);
         AuditLog::record($orgId, $userId, 'organization.invoice_stamp_removed', [], $ip);
+        return true;
+    }
+
+    public static function removeContractStamp(int $orgId, int $userId, string $ip): bool
+    {
+        $org = Organization::find($orgId);
+        if (!$org || !Organization::userBelongs($orgId, $userId)) {
+            return false;
+        }
+        Uploader::deleteStamp($org['contract_stamp_path'] ?? null);
+        Organization::updateContractStamp($orgId, null, null);
+        AuditLog::record($orgId, $userId, 'organization.contract_stamp_removed', [], $ip);
         return true;
     }
 }

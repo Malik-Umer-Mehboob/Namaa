@@ -19,7 +19,7 @@ final class Database
         }
 
         $host = Env::get('DB_HOST', '127.0.0.1');
-        $port = Env::get('DB_PORT', '3306');
+        $port = Env::get('DB_PORT', '3308');
         $db = Env::get('DB_DATABASE', 'pos_saas');
         $user = Env::get('DB_USERNAME', 'root');
         $pass = Env::get('DB_PASSWORD', '');
@@ -33,7 +33,7 @@ final class Database
                 PDO::ATTR_EMULATE_PREPARES => false,
             ]);
         } catch (PDOException $e) {
-            throw new RuntimeException('Unable to connect to the database.');
+            throw new RuntimeException('Unable to connect to the database: ' . $e->getMessage(), (int)$e->getCode(), $e);
         }
 
         return self::$pdo;

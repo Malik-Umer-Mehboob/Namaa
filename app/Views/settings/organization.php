@@ -1,8 +1,7 @@
 <?php
-/** @var array $organization */
-/** @var int $progress */
 $org = $organization;
 $extraJs = 'js/organization.js';
+// "Save changes" sits in the top bar and submits the form below.
 $topActions = '<button class="btn btn-primary" type="submit" form="organization-form">Save changes</button>';
 $countries = [
     'SA' => 'Kingdom of Saudi Arabia',
@@ -112,6 +111,30 @@ $previewNames = org_name_lines($org);
                 </div>
             </div>
         </div>
+        <div class="stamp-block">
+            <h3>Contract stamp</h3>
+            <p class="section-copy">Optional PNG or JPG, up to 5 MB. It is printed on contracts (first party) only.</p>
+            <div class="logo-uploader">
+                <div class="logo-preview" data-contract-stamp-preview>
+                    <?php if (!empty($org['contract_stamp_path'])): ?>
+                        <img src="<?= e(url('/media/contract-stamp')) ?>" alt="Current contract stamp">
+                    <?php else: ?>
+                        <span>Stamp</span>
+                    <?php endif; ?>
+                </div>
+                <div class="logo-side">
+                    <div class="logo-actions">
+                        <label class="btn btn-secondary btn-sm" for="contract_stamp">Upload or replace</label>
+                        <input id="contract_stamp" name="contract_stamp" type="file" accept="image/png,image/jpeg" hidden>
+                        <?php if (!empty($org['contract_stamp_path'])): ?>
+                            <button class="btn btn-danger btn-sm" type="submit" form="remove-contract-stamp-form">Remove</button>
+                        <?php endif; ?>
+                    </div>
+                    <p class="hint">Preview updates immediately. Save changes to store the file.</p>
+                    <?php if (error('contract_stamp')): ?><p class="error"><?= e(error('contract_stamp')) ?></p><?php endif; ?>
+                </div>
+            </div>
+        </div>
 </section>
 
     <section class="card">
@@ -196,5 +219,8 @@ $previewNames = org_name_lines($org);
 </form>
 
 <form id="remove-invoice-stamp-form" method="post" action="<?= e(url('/settings/organization/invoice-stamp/remove')) ?>">
+    <?= csrf_field() ?>
+</form>
+<form id="remove-contract-stamp-form" method="post" action="<?= e(url('/settings/organization/contract-stamp/remove')) ?>">
     <?= csrf_field() ?>
 </form>

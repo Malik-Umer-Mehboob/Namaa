@@ -50,6 +50,11 @@ final class MediaController
         $this->sendStamp('invoice_stamp_path', 'invoice_stamp_mime');
     }
 
+    public function contractStamp(Request $request): void
+    {
+        $this->sendStamp('contract_stamp_path', 'contract_stamp_mime');
+    }
+
     private function sendStamp(string $pathColumn, string $mimeColumn): void
     {
         $user = Auth::requireUser();

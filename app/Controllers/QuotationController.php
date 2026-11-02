@@ -288,6 +288,50 @@ final class QuotationController
         ], null);
     }
 
+    /**
+     * Item descriptions used before (quotations and invoices of this company), for the
+     * "type M → Mango" suggestions under the description field. JSON: [{description, unit_price, vat_rate}].
+     */
+    public function itemSuggest(Request $request): void
+    {
+        Auth::requireUser();
+        $org = Auth::requireCompleteSetup();
+        $q = trim(mb_substr($request->string('q'), 0, 100));
+        $orgId = (int) $org['id'];
+        $like = '%' . addcslashes($q, '%_\\') . '%';
+        $starts = addcslashes($q, '%_\\') . '%';
+        $stmt = \App\Core\Database::pdo()->prepare(
+            "SELECT description, unit_price, vat_rate, used_at FROM (
+                SELECT qi.description, qi.unit_price, qi.vat_rate, q.updated_at AS used_at
+                FROM quotation_items qi JOIN quotations q ON q.id = qi.quotation_id
+                WHERE q.organization_id = ? AND q.deleted_at IS NULL AND qi.description LIKE ?
+                UNION ALL
+                SELECT ii.description, ii.unit_price, ii.vat_rate, i.updated_at AS used_at
+                FROM invoice_items ii JOIN invoices i ON i.id = ii.invoice_id
+                WHERE i.organization_id = ? AND i.deleted_at IS NULL AND ii.description LIKE ?
+             ) x ORDER BY (description LIKE ?) DESC, used_at DESC LIMIT 60"
+        );
+        $stmt->execute([$orgId, $like, $orgId, $like, $starts]);
+        $seen = [];
+        $out = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $key = mb_strtolower(trim((string) $row['description']));
+            if ($key === '' || isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $out[] = [
+                'description' => (string) $row['description'],
+                'unit_price' => $row['unit_price'] !== null ? number_format((float) $row['unit_price'], 2, '.', '') : '',
+                'vat_rate' => $row['vat_rate'] !== null ? (string) (int) $row['vat_rate'] : '',
+            ];
+            if (count($out) >= 8) {
+                break;
+            }
+        }
+        $this->json(['ok' => true, 'items' => $out]);
+    }
+
     /** Quick add of a customer from the quotation form. Answers with JSON. */
     public function quickCustomer(Request $request): void
     {

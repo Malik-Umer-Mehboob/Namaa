@@ -67,6 +67,23 @@ $navIcon = static fn (string $n): string => \App\Core\Icon::svg('nav-' . $n, 20)
                 <a href="<?= e(url('/quotations')) ?>" class="<?= is_active_path('/quotations') ? 'active' : '' ?>"><?= $navIcon('quotations') ?><span>Quotations</span></a>
                 <a href="<?= e(url('/invoices')) ?>" class="<?= is_active_path('/invoices') ? 'active' : '' ?>"><?= $navIcon('invoices') ?><span>Invoices</span></a>
                 <a href="<?= e(url('/reports')) ?>" class="<?= is_active_path('/reports') ? 'active' : '' ?>"><?= $navIcon('reports') ?><span>Reporting</span></a>
+                <details class="wf-nav-group" <?= is_active_path('/contracts') ? 'open' : '' ?>>
+                    <?php
+                    // Small red count next to "Contract": contracts ending within 10 days, not renewed.
+                    $endingCount = 0;
+                    try {
+                        $endingCount = count(\App\Models\Contract::endingSoon((int) $organization['id'], 10));
+                    } catch (\Throwable $e) {
+                        $endingCount = 0;
+                    }
+                    ?>
+                    <summary class="<?= is_active_path('/contracts') ? 'is-current' : '' ?>"><?= $navIcon('contract') ?><span>Contract</span><?php if ($endingCount > 0): ?><span class="wf-nav-badge" title="<?= (int) $endingCount ?> ending within 10 days"><?= (int) $endingCount ?></span><?php endif; ?><span class="wf-nav-chev"><?= \App\Core\Icon::svg('chevron-down', 16) ?></span></summary>
+                    <div class="wf-nav-sub">
+                        <a href="<?= e(url('/contracts/content')) ?>" class="<?= is_active_path('/contracts/content') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('plus', 17) ?><span>Add content</span></a>
+                        <a href="<?= e(url('/contracts/papers')) ?>" class="<?= is_active_path('/contracts/papers') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('paper', 17) ?><span>Contract paper</span></a>
+                        <a href="<?= e(url('/contracts/report')) ?>" class="<?= is_active_path('/contracts/report') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('nav-reports', 17) ?><span>Contract report</span></a>
+                    </div>
+                </details>
             <?php endif; ?>
         </nav>
         <div class="spacer"></div>

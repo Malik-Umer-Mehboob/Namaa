@@ -13,15 +13,18 @@
       if (!select || !button || !pop) return;
 
       let active = -1;
+      const placeholder = combo.dataset.comboPlaceholder || 'Customer';
+      const allowEmpty = combo.hasAttribute('data-combo-allow-empty');
       const items = () => Array.from(list.querySelectorAll('li:not([hidden])'));
 
       function build() {
         list.innerHTML = '';
         Array.from(select.options).forEach((opt) => {
-          if (!opt.value) return;
+          if (!opt.value && !allowEmpty) return;
           const li = document.createElement('li');
           li.setAttribute('role', 'option');
           li.dataset.value = opt.value;
+          if (!opt.value) li.classList.add('is-none');
           li.textContent = opt.textContent;
           li.dir = 'auto';
           if (opt.value === select.value) li.setAttribute('aria-selected', 'true');
@@ -32,7 +35,7 @@
       function syncLabel() {
         const opt = select.selectedOptions[0];
         const has = opt && opt.value !== '';
-        label.textContent = has ? opt.textContent : 'Customer';
+        label.textContent = has ? opt.textContent : placeholder;
         button.classList.toggle('is-empty', !has);
         if (has) button.setAttribute('aria-invalid', 'false');
       }
@@ -82,6 +85,7 @@
       });
       list.addEventListener('click', (e) => {
         const li = e.target.closest('li[data-value]');
+        if (li && li.dataset.value === '' && !allowEmpty) return;
         if (li) choose(li.dataset.value);
       });
       combo.querySelector('[data-combo-create]')?.addEventListener('click', close);

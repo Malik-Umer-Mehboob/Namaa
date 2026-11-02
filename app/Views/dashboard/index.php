@@ -5,6 +5,32 @@
     </div>
 </div>
 
+<?php $endingContracts = $endingContracts ?? []; ?>
+<?php if ($endingContracts): ?>
+<section class="ct-card cr-alert" role="alert" aria-labelledby="cr-alert-title">
+    <header class="ct-card-head">
+        <span class="cr-alert-icon" aria-hidden="true">!</span>
+        <div>
+            <h2 id="cr-alert-title"><?= count($endingContracts) ?> contract<?= count($endingContracts) === 1 ? '' : 's' ?> ending in the next 10 days</h2>
+            <p>Contact these companies to renew before the contract ends.</p>
+        </div>
+        <a class="btn btn-secondary btn-sm" href="<?= e(url('/contracts/report?show=expiring')) ?>#list">Open contract report</a>
+    </header>
+    <ul class="cr-alert-list">
+        <?php foreach ($endingContracts as $ec): ?>
+            <?php $left = \App\Models\Contract::daysLeft($ec); ?>
+            <li>
+                <span class="cr-days<?= $left <= 3 ? ' is-urgent' : '' ?>"><?= $left === 0 ? 'Today' : $left . ' day' . ($left === 1 ? '' : 's') ?></span>
+                <a href="<?= e(url('/contracts/papers?open=' . (int) $ec['id'])) ?>"><strong dir="auto"><?= e((string) $ec['customer_name']) ?></strong></a>
+                <span class="wf-muted"><?= e((string) $ec['contract_number']) ?> · <?= e((string) $ec['content_title']) ?> · ends <?= e((string) $ec['end_date']) ?></span>
+                <?php if (!empty($ec['contact_phone'])): ?><a class="cr-phone" href="tel:<?= e(preg_replace('/[^0-9+]/', '', (string) $ec['contact_phone'])) ?>" dir="ltr"><?= e((string) $ec['contact_phone']) ?></a><?php endif; ?>
+                <a class="cr-btn is-green" href="<?= e(url('/contracts/renew?id=' . (int) $ec['id'])) ?>">Renew</a>
+            </li>
+        <?php endforeach; ?>
+    </ul>
+</section>
+<?php endif; ?>
+
 <div class="stat-grid">
     <article class="stat">
         <small>Company identity</small>
