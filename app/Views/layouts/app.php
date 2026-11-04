@@ -82,6 +82,8 @@ $navIcon = static fn (string $n): string => \App\Core\Icon::svg('nav-' . $n, 20)
                         <a href="<?= e(url('/contracts/content')) ?>" class="<?= is_active_path('/contracts/content') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('plus', 17) ?><span>Add content</span></a>
                         <a href="<?= e(url('/contracts/papers')) ?>" class="<?= is_active_path('/contracts/papers') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('paper', 17) ?><span>Contract paper</span></a>
                         <a href="<?= e(url('/contracts/report')) ?>" class="<?= is_active_path('/contracts/report') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('nav-reports', 17) ?><span>Contract report</span></a>
+                        <a href="<?= e(url('/contracts/prices')) ?>" class="<?= is_active_path('/contracts/prices') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('nav-salesmen', 17) ?><span>Salesman price list</span></a>
+                        <a href="<?= e(url('/contracts/ledger')) ?>" class="<?= is_active_path('/contracts/ledger') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('nav-invoices', 17) ?><span>Contract paper ledger</span></a>
                     </div>
                 </details>
             <?php endif; ?>

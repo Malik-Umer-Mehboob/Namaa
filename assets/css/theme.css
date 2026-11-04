@@ -822,3 +822,49 @@ body.wf .content.is-wide:has(.cr-head) { max-width: 1440px; }
 .ct-pick-list .ct-pick-add.is-hint { color: #98a2b3; font-weight: 400; cursor: default; }
 .ct-pick-list .ct-pick-empty { color: #98a2b3; cursor: default; }
 .ct-ar-select { font-family: "IBM Plex Sans Arabic", Tajawal, sans-serif; text-align: right; }
+
+/* Salesman price list + contract ledger */
+.sp-edit { position: relative; display: inline-block; }
+.sp-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 280px; padding: 14px; background: #fff; border: 1px solid var(--wf-border); border-radius: 10px; box-shadow: 0 12px 28px rgba(16, 24, 40, 0.16); display: grid; gap: 10px; text-align: left; white-space: normal; animation: wf-pop 140ms ease; }
+.sp-pop[hidden] { display: none; }
+.sp-pop label { font-size: 13px; color: #344054; }
+.sp-input { display: flex; align-items: center; border: 1px solid #c4c9d4; border-radius: 6px; overflow: hidden; }
+.sp-input:focus-within { border-color: var(--wf-primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12); }
+.sp-input span { padding: 0 10px; color: #667085; font-size: 13px; background: var(--wf-head); align-self: stretch; display: grid; place-items: center; }
+body.wf .sp-input input { flex: 1; border: 0; box-shadow: none; min-height: 36px; }
+.sp-actions { display: flex; gap: 8px; }
+body.wf .sp-actions .btn { width: auto; }
+.sp-table td { white-space: nowrap; }
+.lg-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
+.lg-field { display: grid; gap: 4px; font-size: 13px; color: #475467; }
+body.wf .lg-field select, body.wf .lg-field input { min-height: 38px; min-width: 240px; }
+.lg-cards .cr-card strong { font-size: 24px; }
+.lg-due { color: #b42318; font-weight: 600; }
+.wf-table tfoot td { padding: 10px; background: var(--wf-head); border-top: 1px solid var(--wf-border); }
+.cr-section:has(.sp-table), .cr-section:has(.sp-table) .wf-table-wrap { overflow: visible; }
+
+/* Report & ledger cards: plain white cards in the app theme (no coloured boxes) */
+.cr-card, .cr-card.is-red, .cr-card.is-amber, .cr-card.is-grey, .cr-card.is-green {
+  background: #fff; border: 1px solid var(--wf-border); color: var(--wf-text);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04); position: relative; padding-left: 20px;
+}
+.cr-card::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--wf-primary); opacity: 0.85; }
+.cr-card small { color: #475467; font-weight: 500; }
+.cr-card strong { color: var(--wf-text); }
+.cr-card span { color: var(--wf-muted); opacity: 1; }
+.cr-card .wf-cur { color: var(--wf-muted); }
+.cr-card:hover { border-color: #c9cdfa; box-shadow: 0 6px 18px rgba(79, 70, 229, 0.08); }
+.cr-card.is-red strong { color: var(--wf-primary); }
+
+/* Ledger filters: rounded fields, slightly bold labels */
+.lg-field > span { font-weight: 600; color: #344054; font-size: 13.5px; }
+body.wf .lg-field select, body.wf .lg-field input {
+  border-radius: 999px; padding: 0 16px; min-height: 40px; border: 1px solid #c4c9d4; background-color: #fff; font-size: 14px;
+}
+body.wf .lg-field select { padding-right: 34px; }
+body.wf .lg-field select:focus, body.wf .lg-field input:focus { border-color: var(--wf-primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12); outline: none; }
+.lg-filters .btn-ghost { border-radius: 999px; min-height: 40px; border: 1px solid var(--wf-border); }
+.lg-filters .wf-seg, .cr-tools .wf-seg { border-radius: 999px; }
+.lg-filters .wf-seg a, .cr-tools .wf-seg a { border-radius: 999px; }
+.cr-search { border-radius: 999px; }
+.lg-due { color: var(--wf-primary); }

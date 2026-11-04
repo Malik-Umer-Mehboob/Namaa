@@ -12,6 +12,7 @@ use App\Core\View;
 use App\Models\AuditLog;
 use App\Models\Contract;
 use App\Models\ContractContent;
+use App\Models\ContractLedger;
 use App\Models\Customer;
 use App\Models\Salesman;
 
@@ -174,6 +175,7 @@ final class ContractController
         $renewalOf = (int) $request->string('renewal_of');
         $old = $renewalOf > 0 ? Contract::find((int) $org['id'], $renewalOf) : null;
         $data = $this->validatedContract($request, (int) $org['id'], $old ? '/contracts/renew?id=' . $renewalOf : '/contracts/create');
+        $data += ContractLedger::lockFor(Salesman::find((int) $org['id'], (int) $data['salesman_id']), ContractLedger::years($data));
         $id = Contract::create((int) $org['id'], (int) $user['id'], $data);
         if ($old && empty($old['renewed_by_id'])) {
             Contract::markRenewed((int) $org['id'], (int) $old['id'], $id);
@@ -191,6 +193,16 @@ final class ContractController
         $id = (int) $request->string('id');
         $existing = $this->found((int) $org['id'], $id);
         $data = $this->validatedContract($request, (int) $org['id'], '/contracts/edit?id=' . $id);
+        // Ledger amount: a paid contract keeps its amount; the same salesman keeps his locked price; another salesman gets his price.
+        if (($existing['payment_status'] ?? 'pending') === 'paid') {
+            $data['salesman_price'] = $existing['salesman_price'];
+            $data['amount'] = $existing['amount'];
+        } elseif ((int) $existing['salesman_id'] === (int) $data['salesman_id'] && $existing['salesman_price'] !== null) {
+            $data['salesman_price'] = (float) $existing['salesman_price'];
+            $data['amount'] = round((float) $existing['salesman_price'] * ContractLedger::years($data), 2);
+        } else {
+            $data += ContractLedger::lockFor(Salesman::find((int) $org['id'], (int) $data['salesman_id']), ContractLedger::years($data));
+        }
         Contract::update((int) $org['id'], $id, $data);
         AuditLog::record((int) $org['id'], (int) $user['id'], 'contract.updated', ['id' => $id], $request->ip);
         Session::toast('success', 'Contract ' . $existing['contract_number'] . ' updated.');
@@ -256,6 +268,95 @@ final class ContractController
                 ['label' => 'Contract report'],
             ],
         ]);
+    }
+
+    /** Salesman Price List: every salesman with his one-year contract paper price. */
+    public function prices(Request $request): void
+    {
+        $user = Auth::requireUser();
+        $org = Auth::requireCompleteSetup();
+        $search = mb_substr($request->string('q'), 0, 100);
+        View::render('contracts/prices', [
+            'title' => 'Salesman price list',
+            'user' => $user,
+            'organization' => $org,
+            'salesmen' => ContractLedger::priceList((int) $org['id'], $search),
+            'search' => $search,
+            'breadcrumbs' => [
+                ['label' => 'Contract', 'href' => url('/contracts/papers')],
+                ['label' => 'Salesman price list'],
+            ],
+        ]);
+    }
+
+    public function savePrice(Request $request): void
+    {
+        $user = Auth::requireUser();
+        $org = Auth::requireCompleteSetup();
+        $id = (int) $request->string('salesman_id');
+        $raw = str_replace([',', ' '], '', $request->string('price'));
+        if (!preg_match('/^\d{1,9}(\.\d{1,2})?$/', $raw)) {
+            Session::toast('error', 'Enter a price such as 100 or 99.50.');
+            redirect('/contracts/prices');
+        }
+        if (!ContractLedger::setPrice((int) $org['id'], $id, (float) $raw, (int) $user['id'])) {
+            Session::toast('error', 'Salesman not found.');
+            redirect('/contracts/prices');
+        }
+        AuditLog::record((int) $org['id'], (int) $user['id'], 'salesman.contract_price', ['salesman_id' => $id, 'price' => $raw], $request->ip);
+        Session::toast('success', 'Price saved. New contracts of this salesman use SAR ' . number_format((float) $raw, 2) . ' per year.');
+        redirect('/contracts/prices');
+    }
+
+    /** Contract Paper Ledger: contracts and amounts of one salesman, paid / pending. */
+    public function ledger(Request $request): void
+    {
+        $user = Auth::requireUser();
+        $org = Auth::requireCompleteSetup();
+        $month = $request->string('month', date('Y-m'));
+        $month = $month === 'all' || preg_match('/^\d{4}-\d{2}$/', $month) ? $month : date('Y-m');
+        $status = $request->string('status', 'all');
+        $salesmen = ContractLedger::priceList((int) $org['id']);
+        $salesmanId = (int) $request->string('salesman');
+        $selected = null;
+        foreach ($salesmen as $s) {
+            if ((int) $s['id'] === $salesmanId) {
+                $selected = $s;
+            }
+        }
+        $rows = $selected ? ContractLedger::contracts((int) $org['id'], (int) $selected['id'], $month === 'all' ? '' : $month, $status) : [];
+        View::render('contracts/ledger', [
+            'title' => 'Contract paper ledger',
+            'user' => $user,
+            'organization' => $org,
+            'salesmen' => $salesmen,
+            'selected' => $selected,
+            'rows' => $rows,
+            'totals' => ContractLedger::totals($rows),
+            'summary' => $selected ? [] : ContractLedger::summary((int) $org['id'], $month === 'all' ? '' : $month),
+            'month' => $month,
+            'status' => $status,
+            'breadcrumbs' => [
+                ['label' => 'Contract', 'href' => url('/contracts/papers')],
+                ['label' => 'Contract paper ledger'],
+            ],
+        ]);
+    }
+
+    public function payment(Request $request): void
+    {
+        $user = Auth::requireUser();
+        $org = Auth::requireCompleteSetup();
+        $id = (int) $request->string('id');
+        $status = $request->string('status') === 'paid' ? 'paid' : 'pending';
+        if (ContractLedger::setPayment((int) $org['id'], $id, $status)) {
+            AuditLog::record((int) $org['id'], (int) $user['id'], 'contract.payment', ['id' => $id, 'status' => $status], $request->ip);
+            Session::toast('success', $status === 'paid' ? 'Marked as paid.' : 'Marked as pending.');
+        } else {
+            Session::toast('error', 'Contract not found.');
+        }
+        $back = $request->string('back');
+        redirect(str_starts_with($back, '/contracts/ledger') ? $back : '/contracts/ledger');
     }
 
     private function renderForm(array $user, array $org, array $data): void

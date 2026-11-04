@@ -83,12 +83,12 @@ final class Contract
             $number = self::PREFIX . str_pad((string) CounterService::next($organizationId, 'contract', 1), 6, '0', STR_PAD_LEFT);
             $pdo->prepare(
                 'INSERT INTO contracts (organization_id, contract_number, content_id, content_title, contract_type, content_html, customer_id, customer_name,
-                    region, city, district, street, contact_phone, salesman_id, start_date, end_date, duration_years, start_hijri, end_hijri,
+                    region, city, district, street, contact_phone, salesman_id, salesman_price, amount, start_date, end_date, duration_years, start_hijri, end_hijri,
                     created_by, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())'
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())'
             )->execute([
                 $organizationId, $number, $d['content_id'], $d['content_title'], $d['contract_type'], $d['content_html'], $d['customer_id'], $d['customer_name'],
-                $d['region'], $d['city'], $d['district'], $d['street'], $d['contact_phone'], $d['salesman_id'], $d['start_date'], $d['end_date'],
+                $d['region'], $d['city'], $d['district'], $d['street'], $d['contact_phone'], $d['salesman_id'], $d['salesman_price'], $d['amount'], $d['start_date'], $d['end_date'],
                 $d['duration_years'], $d['start_hijri'], $d['end_hijri'], $userId,
             ]);
             return (int) $pdo->lastInsertId();
@@ -99,12 +99,12 @@ final class Contract
     {
         Database::pdo()->prepare(
             'UPDATE contracts SET content_id = ?, content_title = ?, contract_type = ?, content_html = ?, customer_id = ?, customer_name = ?, region = ?, city = ?,
-                district = ?, street = ?, contact_phone = ?, salesman_id = ?, start_date = ?, end_date = ?, duration_years = ?, start_hijri = ?, end_hijri = ?,
+                district = ?, street = ?, contact_phone = ?, salesman_id = ?, salesman_price = ?, amount = ?, start_date = ?, end_date = ?, duration_years = ?, start_hijri = ?, end_hijri = ?,
                 updated_at = NOW()
              WHERE id = ? AND organization_id = ? AND deleted_at IS NULL'
         )->execute([
             $d['content_id'], $d['content_title'], $d['contract_type'], $d['content_html'], $d['customer_id'], $d['customer_name'], $d['region'], $d['city'],
-            $d['district'], $d['street'], $d['contact_phone'], $d['salesman_id'], $d['start_date'], $d['end_date'], $d['duration_years'], $d['start_hijri'],
+            $d['district'], $d['street'], $d['contact_phone'], $d['salesman_id'], $d['salesman_price'], $d['amount'], $d['start_date'], $d['end_date'], $d['duration_years'], $d['start_hijri'],
             $d['end_hijri'], $id, $organizationId,
         ]);
     }

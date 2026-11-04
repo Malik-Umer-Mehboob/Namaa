@@ -69,6 +69,10 @@ $router->post('/contracts/update', [ContractController::class, 'updateContract']
 $router->post('/contracts/delete', [ContractController::class, 'deleteContract']);
 $router->get('/contracts/renew', [ContractController::class, 'renew']);
 $router->get('/contracts/report', [ContractController::class, 'report']);
+$router->get('/contracts/prices', [ContractController::class, 'prices']);
+$router->post('/contracts/prices', [ContractController::class, 'savePrice']);
+$router->get('/contracts/ledger', [ContractController::class, 'ledger']);
+$router->post('/contracts/ledger/payment', [ContractController::class, 'payment']);
 $router->get('/contracts/view', [ContractController::class, 'show']);
 $router->get('/items/suggest', [QuotationController::class, 'itemSuggest']);
 $router->post('/quotations/quick-customer', [QuotationController::class, 'quickCustomer']);
