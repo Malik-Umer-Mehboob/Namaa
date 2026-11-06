@@ -69,6 +69,10 @@ final class Auth
     {
         $user = self::user();
         if (!$user) {
+            // The session may point to a user that no longer exists (e.g. data was cleared): forget it,
+            // otherwise /login and /dashboard would keep redirecting to each other.
+            Session::forget('user_id');
+            Session::forget('organization_id');
             Session::toast('error', 'Please sign in to continue.');
             redirect('/login');
         }
@@ -80,6 +84,8 @@ final class Auth
         $user = self::requireUser();
         $org = self::organization();
         if (!$org || !Organization::userBelongs((int) $org['id'], (int) $user['id'])) {
+            Session::forget('user_id');
+            Session::forget('organization_id');
             Session::toast('error', 'You do not have access to this organization.');
             redirect('/login');
         }
@@ -144,6 +150,12 @@ final class Auth
     public static function guestRedirectIfAuthenticated(): void
     {
         if (!self::check()) {
+            return;
+        }
+        // A stale session (user deleted) is not a signed-in user: clear it and show the sign-in page.
+        if (!self::user()) {
+            Session::forget('user_id');
+            Session::forget('organization_id');
             return;
         }
         $org = self::organization();

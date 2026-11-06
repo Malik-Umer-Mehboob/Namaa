@@ -11,7 +11,7 @@ final class Customer
     public const PER_PAGE = 15;
 
     private const COLUMNS = [
-        'contact_type', 'contact_name', 'country_code', 'vat_treatment',
+        'contact_type', 'contact_name', 'country_code', 'vat_treatment', 'vat_number',
         'city', 'street_address', 'building_number', 'district',
         'address_additional_number', 'postal_code',
     ];

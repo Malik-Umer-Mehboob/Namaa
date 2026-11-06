@@ -32,7 +32,7 @@ final class ContractContent
         return $row ?: null;
     }
 
-    public static function create(int $organizationId, int $userId, string $title, string $content): int
+    public static function create(int $organizationId, int $userId, string $title, string $content, int $template = 1): int
     {
         Database::pdo()->prepare(
             'INSERT INTO contract_contents (organization_id, title, content, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, NOW(), NOW())'
@@ -40,7 +40,7 @@ final class ContractContent
         return (int) Database::pdo()->lastInsertId();
     }
 
-    public static function update(int $organizationId, int $id, string $title, string $content): bool
+    public static function update(int $organizationId, int $id, string $title, string $content, int $template = 1): bool
     {
         $stmt = Database::pdo()->prepare(
             'UPDATE contract_contents SET title = ?, content = ?, updated_at = NOW() WHERE id = ? AND organization_id = ? AND deleted_at IS NULL'

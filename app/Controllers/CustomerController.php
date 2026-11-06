@@ -88,7 +88,7 @@ final class CustomerController
             redirect('/customers/create');
         }
 
-        $id = Customer::create((int) $org['id'], $input);
+        $id = Customer::create((int) $org['id'], $result['data']);
         AuditLog::record((int) $org['id'], (int) $user['id'], 'customer.created', ['customer_id' => $id], $request->ip);
 
         Session::toast('success', 'Customer added.');
@@ -142,7 +142,7 @@ final class CustomerController
             redirect('/customers/edit?id=' . $id);
         }
 
-        Customer::update((int) $org['id'], $id, $input);
+        Customer::update((int) $org['id'], $id, $result['data']);
         AuditLog::record((int) $org['id'], (int) $user['id'], 'customer.updated', ['customer_id' => $id], $request->ip);
 
         Session::toast('success', 'Customer updated.');
@@ -171,6 +171,7 @@ final class CustomerController
             'contact_name' => $request->string('contact_name'),
             'country_code' => $request->string('country_code') ?: 'SA',
             'vat_treatment' => $request->string('vat_treatment'),
+            'vat_number' => $request->string('vat_number'),
             'city' => $request->string('city'),
             'street_address' => $request->string('street_address'),
             'building_number' => $request->string('building_number'),

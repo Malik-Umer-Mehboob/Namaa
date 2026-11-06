@@ -80,7 +80,7 @@
           if (btn.disabled) return;
           const state = btn.querySelector('[data-pdf-state]');
           btn.disabled = true;
-          if (state) state.textContent = 'Preparing…';
+          if (state) state.textContent = (document.documentElement.lang === 'ar' ? 'جارٍ التحضير…' : 'Preparing…');
 
           const frame = document.createElement('iframe');
           frame.setAttribute('aria-hidden', 'true');

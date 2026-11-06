@@ -225,6 +225,7 @@ $mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
 </script>
 <?php if ($isPdf): ?>
 <script src="<?= e(asset('vendor/html2pdf.bundle.min.js')) ?>"></script>
+<script src="<?= e(asset('js/pdf-text-fix.js')) ?>"></script>
 <script>
     // Builds the PDF from this page and downloads it, then tells the list page it is done.
     (function () {
@@ -234,6 +235,7 @@ $mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
         }
         function run() {
             var sheet = document.querySelector('.sheet');
+            window.pdfKeepSpaces && window.pdfKeepSpaces(sheet);
             html2pdf().set({
                 margin: 0,
                 filename: fileName,

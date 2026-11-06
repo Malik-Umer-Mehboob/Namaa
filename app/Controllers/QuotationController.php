@@ -344,6 +344,7 @@ final class QuotationController
             'contact_name' => $request->string('contact_name'),
             'country_code' => $request->string('country_code') ?: 'SA',
             'vat_treatment' => $request->string('vat_treatment') ?: 'not_vat_registered',
+            'vat_number' => $request->string('vat_number'),
             'city' => $request->string('city'),
             'street_address' => $request->string('street_address'),
             'building_number' => $request->string('building_number'),

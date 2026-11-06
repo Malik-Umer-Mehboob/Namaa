@@ -9,6 +9,12 @@ final class View
     public static function render(string $view, array $data = [], ?string $layout = 'layouts/app'): void
     {
         $data['toasts'] = $data['toasts'] ?? flash_toasts();
+        if (I18n::isArabic()) {
+            foreach ($data['toasts'] as &$t) {
+                $t['message'] = I18n::text((string) ($t['message'] ?? ''));
+            }
+            unset($t);
+        }
         extract($data, EXTR_SKIP);
 
         $viewFile = VIEW_PATH . '/' . $view . '.php';
@@ -27,7 +33,15 @@ final class View
         }
 
         $layoutFile = VIEW_PATH . '/' . $layout . '.php';
+        // Arabic: the finished page is translated (client pages only; documents and admin stay as they are).
+        $translate = I18n::isArabic() && in_array($layout, ['layouts/app', 'layouts/auth'], true);
+        if ($translate) {
+            ob_start();
+        }
         include $layoutFile;
+        if ($translate) {
+            echo I18n::html(ob_get_clean() ?: '');
+        }
         Session::clearFormState();
     }
 }

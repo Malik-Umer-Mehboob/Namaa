@@ -40,15 +40,18 @@ foreach (array_keys($rows) as $k) {
     $nextIndex = max($nextIndex, (int) $k + 1);
 }
 
-$renderRow = static function (string $i, array $row) use ($vatRates): void {
+$kindRequired = !$isNote; // every invoice line needs a Type; credit / debit notes do not
+$renderRow = static function (string $i, array $row) use ($vatRates, $kindRequired): void {
     $desc = (string) ($row['description'] ?? '');
     $qty = (string) ($row['quantity'] ?? '');
     $price = (string) ($row['unit_price'] ?? '');
     $rate = (string) ($row['vat_rate'] ?? '');
+    $kind = (string) ($row['line_kind'] ?? '');
     $eDesc = error("items.$i.description");
     $eQty = error("items.$i.quantity");
     $ePrice = error("items.$i.unit_price");
     $eRate = error("items.$i.vat_rate");
+    $eKind = error("items.$i.line_kind");
     ?>
     <tr class="line" data-line>
         <td class="c-sn"><span class="line-no" data-line-no></span></td>
@@ -76,6 +79,16 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
             <button type="button" class="wf-rate-clear" data-rate-clear aria-label="Clear tax rate" title="Clear">×</button>
             </span>
             <?php if ($eRate): ?><p class="error"><?= e($eRate) ?></p><?php endif; ?>
+        </td>
+        <td class="c-kind">
+            <select name="items[<?= e($i) ?>][line_kind]" data-line-kind <?= $kindRequired ? 'data-required' : '' ?> aria-invalid="<?= $eKind ? 'true' : 'false' ?>"
+                    title="Not printed. A refill line makes this a refill invoice (comes back every 6 months).">
+                <option value="">Select</option>
+                <option value="refill" <?= $kind === 'refill' ? 'selected' : '' ?>>Refill</option>
+                <option value="maintenance" <?= $kind === 'maintenance' ? 'selected' : '' ?>>Maintenance</option>
+                <option value="supply" <?= $kind === 'supply' ? 'selected' : '' ?>>Supply</option>
+            </select>
+            <?php if ($eKind): ?><p class="error"><?= e($eKind) ?></p><?php endif; ?>
         </td>
         <td class="c-total"><span data-line-total>0.00</span></td>
         <td class="c-x"><button type="button" class="icon-x wf-line-delete" data-remove-line aria-label="Remove line" title="Remove line"><?= \App\Core\Icon::svg('delete', 17) ?></button></td>
@@ -206,14 +219,14 @@ $topActions = ($previewDownload
             <label class="type-option">
                 <input type="radio" name="invoice_type" value="standard" data-type-radio <?= $isSimplified ? '' : 'checked' ?>>
                 <span class="type-card">
-                    <strong>Standard tax invoice <span class="ar">فاتورة ضريبية</span></strong>
+                    <strong><span class="en">Standard tax invoice</span> <span class="ar">فاتورة ضريبية</span></strong>
                     <small>B2B: customer VAT number and address required</small>
                 </span>
             </label>
             <label class="type-option">
                 <input type="radio" name="invoice_type" value="simplified" data-type-radio <?= $isSimplified ? 'checked' : '' ?>>
                 <span class="type-card">
-                    <strong>Simplified tax invoice <span class="ar">فاتورة ضريبية مبسطة</span></strong>
+                    <strong><span class="en">Simplified tax invoice</span> <span class="ar">فاتورة ضريبية مبسطة</span></strong>
                     <small>B2C: customer VAT number and address optional</small>
                 </span>
             </label>
@@ -364,6 +377,7 @@ $topActions = ($previewDownload
                         <th>Qty</th>
                         <th>Price (SAR)</th>
                         <th>VAT</th>
+                        <th>Type<?= $isNote ? '' : '*' ?></th>
                         <th class="num">Amount</th>
                         <th></th>
                     </tr>
@@ -379,6 +393,27 @@ $topActions = ($previewDownload
             <button type="button" class="btn btn-secondary btn-sm" data-add-line>+ Add line</button>
             <button type="button" class="btn btn-secondary btn-sm" data-clear-lines><?= \App\Core\Icon::svg('delete', 15) ?> Clear lines</button>
         </div>
+
+        <?php
+        // Refill tracking (screen only, not printed): shown when any line is a "Refill".
+        $refillLast = (string) old('last_refill_date', (string) ($invoice['last_refill_date'] ?? '') ?: (string) ($invoice['invoice_date'] ?? '') ?: date('Y-m-d'));
+        $refillNext = (string) old('next_refill_date', (string) ($invoice['next_refill_date'] ?? '') ?: date('Y-m-d', strtotime($refillLast . ' +6 months')));
+        ?>
+        <section class="rf-box" data-refill-box hidden>
+            <header class="rf-head"><span>Refill tracking</span><small>Not printed on the invoice</small></header>
+            <div class="rf-grid">
+                <div class="field">
+                    <label for="last_refill_date">Last refill date</label>
+                    <input id="last_refill_date" name="last_refill_date" type="date" value="<?= e($refillLast) ?>" data-refill-last>
+                    <p class="hint">Next refill is set 6 months from this date.</p>
+                </div>
+                <div class="field">
+                    <label for="next_refill_date">Upcoming refill date</label>
+                    <input id="next_refill_date" name="next_refill_date" type="date" value="<?= e($refillNext) ?>" data-refill-next>
+                    <p class="rf-remaining" data-refill-remaining></p>
+                </div>
+            </div>
+        </section>
 
         <?php
         // Discount state: old input after a failed save, otherwise the invoice or quotation.

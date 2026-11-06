@@ -84,8 +84,27 @@ $addressError = error('city') || error('district') || error('street_address') ||
                     <?php if (error('vat_treatment')): ?><p class="error"><?= e(error('vat_treatment')) ?></p><?php endif; ?>
                 </div>
             </div>
+
+            <div class="wf-row" data-vat-number-row <?= $vat === 'vat_registered' ? '' : 'hidden' ?>>
+                <label class="wf-label" for="vat_number">VAT number*</label>
+                <div class="field">
+                    <input id="vat_number" name="vat_number" type="text" inputmode="numeric" maxlength="15" value="<?= e((string) $val('vat_number', '')) ?>"
+                           placeholder="15 digits, starts and ends with 3" aria-invalid="<?= error('vat_number') ? 'true' : 'false' ?>">
+                    <?php if (error('vat_number')): ?><p class="error"><?= e(error('vat_number')) ?></p><?php endif; ?>
+                </div>
+            </div>
         </div>
     </section>
+    <script>
+      // The VAT number row shows only for a VAT-registered customer.
+      (function () {
+        const row = document.querySelector('[data-vat-number-row]');
+        document.querySelectorAll('input[name="vat_treatment"]').forEach((r) => r.addEventListener('change', () => {
+          row.hidden = !(document.querySelector('input[name="vat_treatment"]:checked')?.value === 'vat_registered');
+          if (!row.hidden) row.querySelector('input').focus();
+        }));
+      })();
+    </script>
 
     <details class="wf-section" open<?= $addressError ? ' data-has-error' : '' ?>>
         <summary class="wf-section-bar">Address <span class="wf-chev"><?= Icon::svg('chevron-up', 18) ?></span></summary>

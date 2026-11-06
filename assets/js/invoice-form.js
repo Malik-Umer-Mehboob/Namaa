@@ -405,3 +405,43 @@
     }, true);
   });
 })();
+
+/* Refill tracking: shown when any line is a "Refill"; next refill = last refill + 6 months; days left in red. */
+(function () {
+  document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('invoice-form');
+    const box = document.querySelector('[data-refill-box]');
+    if (!form || !box) return;
+    const last = box.querySelector('[data-refill-last]');
+    const next = box.querySelector('[data-refill-next]');
+    const out = box.querySelector('[data-refill-remaining]');
+    const parse = (v) => { const [y, m, d] = (v || '').split('-').map(Number); return y ? new Date(Date.UTC(y, m - 1, d)) : null; };
+    const iso = (d) => d.toISOString().slice(0, 10);
+    function sync() {
+      const refill = Array.from(form.querySelectorAll('[data-line-kind]')).some((s) => s.value === 'refill');
+      box.hidden = !refill;
+    }
+    function remaining() {
+      const n = parse(next.value);
+      if (!n) { out.textContent = ''; return; }
+      const t = new Date(); const today = Date.UTC(t.getFullYear(), t.getMonth(), t.getDate());
+      const days = Math.round((n.getTime() - today) / 86400000);
+      const ar = document.documentElement.lang === 'ar';
+      out.textContent = ar
+        ? (days > 0 ? `الخدمة القادمة بعد ${days} يوم` : (days === 0 ? 'الخدمة القادمة اليوم' : `متأخرة ${-days} يوم`))
+        : (days > 0 ? `Next service in ${days} day${days === 1 ? '' : 's'}` : (days === 0 ? 'Next service is today' : `Overdue by ${-days} day${days === -1 ? '' : 's'}`));
+    }
+    last.addEventListener('change', () => {
+      const d = parse(last.value);
+      if (!d) return;
+      const n = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 6, d.getUTCDate()));
+      next.value = iso(n);
+      remaining();
+    });
+    next.addEventListener('change', remaining);
+    form.addEventListener('change', (e) => { if (e.target.matches('[data-line-kind]')) sync(); });
+    new MutationObserver(sync).observe(form.querySelector('[data-lines]'), { childList: true });
+    sync();
+    remaining();
+  });
+})();

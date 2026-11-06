@@ -47,6 +47,13 @@ $countryList = \App\Services\CustomerService::COUNTRIES;
                             <label><input type="radio" name="vat_treatment" value="not_vat_registered" checked> Not VAT registered</label>
                         </div>
                     </div>
+                    <div class="wf-row">
+                        <label class="wf-label" for="qc_vat_number">VAT number</label>
+                        <div class="field">
+                            <input id="qc_vat_number" name="vat_number" type="text" inputmode="numeric" maxlength="15" placeholder="Required if VAT registered: 15 digits, 3…3">
+                            <p class="error" data-error-for="vat_number" hidden></p>
+                        </div>
+                    </div>
                 </div>
             </section>
 

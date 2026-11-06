@@ -21,7 +21,7 @@ $pickerError = error('customer_id');
 ?>
 <div class="field wf-field-top">
     <label for="customer_picker_button">Customer*</label>
-    <div class="wf-combo" data-combo data-combo-target="customer_id">
+    <div class="wf-combo" data-combo data-combo-target="customer_id" data-combo-placeholder="Customer">
         <button type="button" id="customer_picker_button" class="wf-combo-button<?= $selectedName === '' ? ' is-empty' : '' ?>" data-combo-toggle
                 aria-haspopup="listbox" aria-expanded="false" aria-invalid="<?= $pickerError ? 'true' : 'false' ?>">
             <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18.2c1.2-2 3.1-3 5.5-3s4.3 1 5.5 3"/></svg>

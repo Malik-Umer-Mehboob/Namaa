@@ -24,6 +24,9 @@ use App\Controllers\SettingsController;
 use App\Controllers\ZatcaController;
 use App\Controllers\AdminController;
 use App\Controllers\ContractController;
+use App\Controllers\InvoiceLedgerController;
+use App\Controllers\LocaleController;
+use App\Controllers\DeliveryNoteController;
 
 $router = new Router();
 
@@ -70,6 +73,19 @@ $router->post('/contracts/delete', [ContractController::class, 'deleteContract']
 $router->get('/contracts/renew', [ContractController::class, 'renew']);
 $router->get('/contracts/report', [ContractController::class, 'report']);
 $router->get('/contracts/prices', [ContractController::class, 'prices']);
+$router->get('/lang', [LocaleController::class, 'switch']);
+$router->get('/delivery-notes', [DeliveryNoteController::class, 'index']);
+$router->get('/delivery-notes/create', [DeliveryNoteController::class, 'create']);
+$router->post('/delivery-notes', [DeliveryNoteController::class, 'store']);
+$router->get('/delivery-notes/edit', [DeliveryNoteController::class, 'edit']);
+$router->post('/delivery-notes/update', [DeliveryNoteController::class, 'update']);
+$router->post('/delivery-notes/delete', [DeliveryNoteController::class, 'delete']);
+$router->get('/delivery-notes/view', [DeliveryNoteController::class, 'show']);
+$router->get('/invoices/refills', [InvoiceLedgerController::class, 'refills']);
+$router->get('/invoices/rules', [InvoiceLedgerController::class, 'rules']);
+$router->post('/invoices/rules', [InvoiceLedgerController::class, 'saveRule']);
+$router->get('/invoices/ledger', [InvoiceLedgerController::class, 'ledger']);
+$router->post('/invoices/ledger/payment', [InvoiceLedgerController::class, 'payment']);
 $router->post('/contracts/prices', [ContractController::class, 'savePrice']);
 $router->get('/contracts/ledger', [ContractController::class, 'ledger']);
 $router->post('/contracts/ledger/payment', [ContractController::class, 'payment']);

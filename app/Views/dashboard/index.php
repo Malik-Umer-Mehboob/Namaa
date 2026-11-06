@@ -5,6 +5,29 @@
     </div>
 </div>
 
+<?php $dueRefills = $dueRefills ?? []; ?>
+<?php if ($dueRefills): ?>
+<section class="ct-card cr-alert" role="alert" aria-labelledby="rf-alert-title">
+    <header class="ct-card-head">
+        <span class="cr-alert-icon" aria-hidden="true">!</span>
+        <div>
+            <h2 id="rf-alert-title"><?= count($dueRefills) ?> refill<?= count($dueRefills) === 1 ? '' : 's' ?> due in the next 10 days</h2>
+            <p>These customers need their refill soon. Copy the invoice to make the next one.</p>
+        </div>
+        <a class="btn btn-secondary btn-sm" href="<?= e(url('/invoices/refills?show=soon')) ?>">Open refill tracking</a>
+    </header>
+    <ul class="cr-alert-list">
+        <?php foreach ($dueRefills as $rf): ?>
+            <?php $left = \App\Models\RefillTracker::daysLeft($rf); ?>
+            <li>
+                <span class="cr-days<?= $left <= 3 ? ' is-urgent' : '' ?>"><?= $left === 0 ? 'Today' : $left . ' day' . ($left === 1 ? '' : 's') ?></span>
+                <a href="<?= e(url('/invoices?open=' . (int) $rf['id'])) ?>"><strong dir="auto"><?= e((string) ($rf['customer_name'] ?? '')) ?></strong></a>
+                <span class="wf-muted"><?= e(\App\Models\Invoice::label($rf)) ?> · <?= e((string) ($rf['refill_items'] ?? '')) ?> · due <?= e((string) $rf['next_refill_date']) ?></span>
+            </li>
+        <?php endforeach; ?>
+    </ul>
+</section>
+<?php endif; ?>
 <?php $endingContracts = $endingContracts ?? []; ?>
 <?php if ($endingContracts): ?>
 <section class="ct-card cr-alert" role="alert" aria-labelledby="cr-alert-title">

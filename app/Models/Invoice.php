@@ -333,8 +333,8 @@ final class Invoice
 
             $pdo->prepare(
                 'INSERT INTO invoice_items
-                    (invoice_id, position, description, quantity, unit_price, vat_rate, taxable_amount, vat_amount, line_total)
-                 SELECT ?, position, description, quantity, unit_price, vat_rate, taxable_amount, vat_amount, line_total
+                    (invoice_id, position, description, line_kind, quantity, unit_price, vat_rate, taxable_amount, vat_amount, line_total)
+                 SELECT ?, position, description, line_kind, quantity, unit_price, vat_rate, taxable_amount, vat_amount, line_total
                  FROM invoice_items WHERE invoice_id = ? ORDER BY position, id'
             )->execute([$newId, $id]);
 
@@ -453,14 +453,15 @@ final class Invoice
     {
         $stmt = Database::pdo()->prepare(
             'INSERT INTO invoice_items
-                (invoice_id, position, description, quantity, unit_price, vat_rate, taxable_amount, vat_amount, line_total)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                (invoice_id, position, description, line_kind, quantity, unit_price, vat_rate, taxable_amount, vat_amount, line_total)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         foreach (array_values($items) as $position => $item) {
             $stmt->execute([
                 $invoiceId,
                 $position + 1,
                 $item['description'],
+                $item['line_kind'] ?? null,
                 $item['quantity'],
                 $item['unit_price'],
                 $item['vat_rate'],

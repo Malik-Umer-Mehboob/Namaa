@@ -23,6 +23,9 @@
           const get = (t) => (parts.find((p) => p.type === t) || {}).value || '';
           return `${get('year').replace(/\D/g, '')}/${get('month')}/${get('day')}`;
         }
+        if (document.documentElement.lang === 'ar') {
+          return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d);
+        }
         return new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d)
           + ' · ' + new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d);
       } catch (e) { return ''; }
@@ -148,6 +151,15 @@
     });
     window.addEventListener('scroll', () => { if (!box.hidden && field) place(); }, true);
     window.addEventListener('resize', () => { if (!box.hidden && field) place(); });
+
+    /* Fields used only by Template 2 show when Template 2 is chosen. */
+    const tplRadios = form.querySelectorAll('[data-ct-template]');
+    const syncTemplate = () => {
+      const two = Array.from(tplRadios).some((r) => r.checked && r.value === '2');
+      form.querySelectorAll('[data-t2-only]').forEach((el) => { el.hidden = !two; });
+    };
+    tplRadios.forEach((r) => r.addEventListener('change', syncTemplate));
+    syncTemplate();
 
     /* "+ Create salesman" window */
     const csrf = form.querySelector('input[name="_token"]')?.value || '';

@@ -65,6 +65,9 @@ $menu = static function (array $inv) use ($icon, $isNoteTab, $docWord): void {
                 <a role="menuitem" href="<?= e(url('/invoices/debit-note?invoice_id=' . (int) $inv['id'])) ?>"><span class="mi"><?= $icon('debit') ?>Debit note</span></a>
                 <div class="menu-sep" role="separator"></div>
             <?php endif; ?>
+            <?php if (!$isNoteTab): ?>
+                <a role="menuitem" href="<?= e(url('/delivery-notes/create?from=invoice&id=' . (int) $inv['id'])) ?>"><span class="mi"><?= $icon('paper') ?>To delivery note</span></a>
+            <?php endif; ?>
             <button type="button" role="menuitem" data-download-pdf data-url="<?= e(url('/invoices/view?id=' . (int) $inv['id'] . '&pdf=1')) ?>"><span class="mi"><?= $icon('print') ?>Print / Download</span><small data-pdf-state></small></button>
             <?php if ($issued): ?>
                 <a role="menuitem" href="<?= e(url('/invoices/zatca-xml?id=' . (int) $inv['id'])) ?>"><span class="mi"><?= $icon('invoice') ?>ZATCA XML</span></a>
@@ -77,15 +80,8 @@ $menu = static function (array $inv) use ($icon, $isNoteTab, $docWord): void {
                 </form>
             <?php endif; ?>
             <div class="menu-sep" role="separator"></div>
-            <?php if ($issued): ?>
-                <button type="button" role="menuitem" disabled><span class="mi"><?= $icon('delete') ?>Delete</span><small>Issued: use a credit note</small></button>
-            <?php else: ?>
-                <form method="post" action="<?= e(url('/invoices/delete')) ?>" onsubmit="return confirm('Delete <?= e($label) ?>?<?= !empty($inv['quotation_number']) ? ' Quotation ' . e($inv['quotation_number']) . ' will go back to the quotation list.' : '' ?>');">
-                    <?= csrf_field() ?>
-                    <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
-                    <button type="submit" role="menuitem" class="is-danger"><span class="mi"><?= $icon('delete') ?>Delete</span></button>
-                </form>
-            <?php endif; ?>
+            <?php // Invoices are never deleted: drafts are edited, issued ones are corrected with a credit note. ?>
+            <button type="button" role="menuitem" disabled><span class="mi"><?= $icon('delete') ?>Delete</span><small><?= $issued ? 'Issued: use a credit note' : 'Not allowed: edit the draft' ?></small></button>
         </div>
     </div>
     <?php

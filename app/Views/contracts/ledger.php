@@ -92,8 +92,12 @@ $monthLabel = $month === 'all' ? 'All time' : date('F Y', strtotime($month . '-0
                                         <input type="hidden" name="status" value="pending">
                                         <button class="cr-btn" type="submit" onclick="return confirm('Mark <?= e($r['contract_number']) ?> as pending again?');">Mark pending</button>
                                     <?php else: ?>
-                                        <input type="hidden" name="status" value="paid">
-                                        <button class="cr-btn is-green" type="submit" <?= $amount === null ? 'disabled title="Set the salesman price first"' : '' ?>>Mark paid</button>
+                                        <?php if ($amount === null): ?>
+                                            <a class="cr-btn" href="<?= e(url('/contracts/prices')) ?>" title="This salesman has no contract price yet">Set price first</a>
+                                        <?php else: ?>
+                                            <input type="hidden" name="status" value="paid">
+                                            <button class="cr-btn is-green" type="submit">Mark paid</button>
+                                        <?php endif; ?>
                                     <?php endif; ?>
                                 </form>
                             </td>

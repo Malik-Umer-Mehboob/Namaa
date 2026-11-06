@@ -154,7 +154,7 @@
     pdfButton?.addEventListener('click', () => {
       if (!current || pdfButton.disabled) return;
       pdfButton.disabled = true;
-      pdfLabel.textContent = 'Preparing…';
+      pdfLabel.textContent = (document.documentElement.lang === 'ar' ? 'جارٍ التحضير…' : 'Preparing…');
 
       const frame = document.createElement('iframe');
       frame.setAttribute('aria-hidden', 'true');

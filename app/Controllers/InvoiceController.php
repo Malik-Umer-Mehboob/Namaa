@@ -396,6 +396,9 @@ final class InvoiceController
     {
         $user = Auth::requireUser();
         $org = Auth::requireCompleteSetup();
+        // Invoices and notes are never deleted (drafts are edited, issued ones get a credit note).
+        Session::toast('error', 'Invoices cannot be deleted. Edit the draft, or use a credit note for an issued invoice.');
+        redirect('/invoices');
 
         $id = (int) $request->string('id');
         $invoice = Invoice::find((int) $org['id'], $id);
@@ -682,6 +685,7 @@ final class InvoiceController
         }
 
         AuditLog::record((int) $org['id'], (int) $user['id'], 'invoice.issued', ['invoice_id' => $id, 'number' => $result['number']], $request->ip);
+        \App\Models\InvoiceLedger::lockOnIssue((int) $org['id'], $id);
         $this->toastIssued($org, $id, $result['number']);
         redirect($this->panelUrl((int) $org['id'], $id));
     }
@@ -689,10 +693,14 @@ final class InvoiceController
     /** After saving: issue straight away when "Save & issue" was pressed, otherwise keep the draft. */
     private function finishSave(Request $request, int $organizationId, int $userId, int $id, string $draftMessage): never
     {
+        // Refill tracking: a refill line makes this a refill invoice with its last / next refill dates.
+        \App\Models\RefillTracker::saveForInvoice($organizationId, $id, $request->string('last_refill_date'), $request->string('next_refill_date'));
         if ($request->string('save_action') === 'issue') {
             $result = Invoice::issue($organizationId, $id);
             if ($result['ok']) {
                 AuditLog::record($organizationId, $userId, 'invoice.issued', ['invoice_id' => $id, 'number' => $result['number']], $request->ip);
+                // Lock the salesman's invoice rule and the company share on the issued invoice.
+                \App\Models\InvoiceLedger::lockOnIssue($organizationId, $id);
                 $this->toastIssued(Auth::requireCompleteSetup(), $id, $result['number']);
             } else {
                 Session::toast('error', 'Saved as a draft, but not issued: ' . $result['error']);

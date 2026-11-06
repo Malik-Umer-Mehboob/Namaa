@@ -91,6 +91,17 @@ $pageClass = 'is-wide';
     const box = document.querySelector('[data-ct-content]');
     const out = document.querySelector('[data-ct-count]');
     if (!box || !window.tinymce) return;
+    // Arabic labels for the editor toolbar (used when the interface is in Arabic).
+    tinymce.addI18n('ar', {
+      'Undo': 'تراجع', 'Redo': 'إعادة', 'Bold': 'غامق', 'Italic': 'مائل', 'Underline': 'تسطير', 'Strikethrough': 'يتوسطه خط',
+      'Blocks': 'الكتل', 'Paragraph': 'فقرة', 'Heading 1': 'عنوان 1', 'Heading 2': 'عنوان 2', 'Heading 3': 'عنوان 3', 'Heading 4': 'عنوان 4',
+      'Fonts': 'الخطوط', 'Font sizes': 'أحجام الخط', 'Text color': 'لون النص', 'Background color': 'لون الخلفية',
+      'Align left': 'محاذاة لليسار', 'Align center': 'توسيط', 'Align right': 'محاذاة لليمين', 'Justify': 'ضبط',
+      'Bullet list': 'قائمة نقطية', 'Numbered list': 'قائمة مرقمة', 'Decrease indent': 'إنقاص المسافة', 'Increase indent': 'زيادة المسافة',
+      'Right to left': 'من اليمين لليسار', 'Left to right': 'من اليسار لليمين', 'Table': 'جدول', 'Clear formatting': 'مسح التنسيق',
+      'Insert table': 'إدراج جدول', 'Rich Text Area': 'منطقة النص', 'Remove color': 'إزالة اللون', 'Custom color': 'لون مخصص',
+      'Find and replace': 'بحث واستبدال', 'Black': 'أسود', 'White': 'أبيض', 'Red': 'أحمر', 'Green': 'أخضر', 'Blue': 'أزرق'
+    });
     tinymce.init({
       target: box,
       base_url: <?= json_encode(rtrim(url('assets/vendor/tinymce'), '/')) ?>,
@@ -99,6 +110,8 @@ $pageClass = 'is-wide';
       branding: false,
       menubar: false,
       directionality: 'rtl',
+      language: document.documentElement.lang === 'ar' ? 'ar' : 'en',
+      language_load: false,
       height: 520,
       min_height: 360,
       resize: true,
@@ -113,7 +126,7 @@ $pageClass = 'is-wide';
       content_style: "@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Tajawal:wght@400;700&display=swap'); body { font-family: 'IBM Plex Sans Arabic', Tajawal, Tahoma, sans-serif; font-size: 14pt; line-height: 1.9; color: #1f2430; margin: 16px 20px; } table { border-collapse: collapse; } td, th { border: 1px solid #c4c9d4; padding: 6px 8px; }",
       placeholder: box.getAttribute('placeholder') || '',
       setup(editor) {
-        const count = () => { if (out) out.textContent = editor.getContent({ format: 'text' }).trim().length.toLocaleString() + ' characters'; };
+        const count = () => { if (out) out.textContent = editor.getContent({ format: 'text' }).trim().length + (document.documentElement.lang === 'ar' ? ' حرف' : ' characters'); };
         editor.on('init input change undo redo keyup SetContent', count);
         // Keep the textarea filled so the normal form submit (and validation) gets the HTML.
         editor.on('change input undo redo', () => editor.save());

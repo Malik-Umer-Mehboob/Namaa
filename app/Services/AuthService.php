@@ -161,9 +161,6 @@ final class AuthService
             . "If you did not request this, you can ignore this email.";
         Mailer::send($email, 'Reset your Mash POS password', $body);
 
-        if (Env::bool('APP_DEBUG', false)) {
-            Session::put('_debug_reset_link', $link);
-        }
     }
 
     public static function resetPassword(string $email, string $token, string $password): bool

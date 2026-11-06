@@ -3,7 +3,7 @@
 /** @var string $title */
 /** @var array $toasts */
 ?><!DOCTYPE html>
-<html lang="en">
+<html lang="<?= \App\Core\I18n::isArabic() ? 'ar' : 'en' ?>" dir="<?= \App\Core\I18n::isArabic() ? 'rtl' : 'ltr' ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -31,6 +31,8 @@
         </ul>
     </aside>
     <main class="auth-main" id="main">
+        <?php $isAr = \App\Core\I18n::isArabic(); ?>
+        <a class="wf-lang wf-lang-auth" href="<?= e(url('/lang?to=' . ($isAr ? 'en' : 'ar'))) ?>"><?= $isAr ? 'English' : 'عربي' ?></a>
         <div class="auth-card">
             <?= $content ?>
         </div>

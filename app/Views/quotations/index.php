@@ -41,6 +41,7 @@ $menu = static function (array $q) use ($icon, $mode): void {
             <?php else: ?>
                 <button type="button" role="menuitem" disabled><span class="mi"><?= $icon('invoice') ?>To invoice</span><small>Mode 1 only</small></button>
             <?php endif; ?>
+            <a role="menuitem" href="<?= e(url('/delivery-notes/create?from=quotation&id=' . (int) $q['id'])) ?>"><span class="mi"><?= $icon('paper') ?>To delivery note</span></a>
             <div class="menu-sep" role="separator"></div>
             <button type="button" role="menuitem" data-download-pdf data-url="<?= e(url('/quotations/view?id=' . (int) $q['id'] . '&pdf=1')) ?>"><span class="mi"><?= $icon('print') ?>Print / Download</span><small data-pdf-state></small></button>
             <form method="post" action="<?= e(url('/quotations/copy')) ?>">

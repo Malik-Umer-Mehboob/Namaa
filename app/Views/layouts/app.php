@@ -21,7 +21,7 @@ $topClose = $topClose ?? null;
 $pageClass = $pageClass ?? '';
 $navIcon = static fn (string $n): string => \App\Core\Icon::svg('nav-' . $n, 20);
 ?><!DOCTYPE html>
-<html lang="en">
+<html lang="<?= \App\Core\I18n::isArabic() ? 'ar' : 'en' ?>" dir="<?= \App\Core\I18n::isArabic() ? 'rtl' : 'ltr' ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -65,7 +65,26 @@ $navIcon = static fn (string $n): string => \App\Core\Icon::svg('nav-' . $n, 20)
                 <a href="<?= e(url('/customers')) ?>" class="<?= is_active_path('/customers') ? 'active' : '' ?>"><?= $navIcon('customers') ?><span>Customers</span></a>
                 <a href="<?= e(url('/salesmen')) ?>" class="<?= is_active_path('/salesmen') ? 'active' : '' ?>"><?= $navIcon('salesmen') ?><span>Salesmen</span></a>
                 <a href="<?= e(url('/quotations')) ?>" class="<?= is_active_path('/quotations') ? 'active' : '' ?>"><?= $navIcon('quotations') ?><span>Quotations</span></a>
-                <a href="<?= e(url('/invoices')) ?>" class="<?= is_active_path('/invoices') ? 'active' : '' ?>"><?= $navIcon('invoices') ?><span>Invoices</span></a>
+                <details class="wf-nav-group" <?= is_active_path('/invoices') ? 'open' : '' ?>>
+                    <?php
+                    // Small red count next to "Invoices": refills due within 10 days.
+                    $refillCount = 0;
+                    try {
+                        $refillCount = count(\App\Models\RefillTracker::dueSoon((int) $organization['id']));
+                    } catch (\Throwable $e) {
+                        $refillCount = 0;
+                    }
+                    ?>
+                    <summary class="<?= is_active_path('/invoices') ? 'is-current' : '' ?>"><?= $navIcon('invoices') ?><span>Invoices</span><?php if ($refillCount > 0): ?><span class="wf-nav-badge" title="<?= (int) $refillCount ?> refills due within 10 days"><?= (int) $refillCount ?></span><?php endif; ?><span class="wf-nav-chev"><?= \App\Core\Icon::svg('chevron-down', 16) ?></span></summary>
+                    <div class="wf-nav-sub">
+                        <?php $invPath = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: ''; $invSub = str_contains($invPath, '/invoices/rules') || str_contains($invPath, '/invoices/ledger') || str_contains($invPath, '/invoices/refills'); ?>
+                        <a href="<?= e(url('/invoices')) ?>" class="<?= is_active_path('/invoices') && !$invSub ? 'active' : '' ?>"><?= \App\Core\Icon::svg('paper', 17) ?><span>All invoices</span></a>
+                        <a href="<?= e(url('/invoices/refills')) ?>" class="<?= is_active_path('/invoices/refills') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('nav-dashboard', 17) ?><span>Refill tracking</span></a>
+                        <a href="<?= e(url('/invoices/rules')) ?>" class="<?= is_active_path('/invoices/rules') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('nav-salesmen', 17) ?><span>Salesman invoice rules</span></a>
+                        <a href="<?= e(url('/invoices/ledger')) ?>" class="<?= is_active_path('/invoices/ledger') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('nav-reports', 17) ?><span>Invoice ledger</span></a>
+                    </div>
+                </details>
+                <a href="<?= e(url('/delivery-notes')) ?>" class="<?= is_active_path('/delivery-notes') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('paper', 19) ?><span>Delivery notes</span></a>
                 <a href="<?= e(url('/reports')) ?>" class="<?= is_active_path('/reports') ? 'active' : '' ?>"><?= $navIcon('reports') ?><span>Reporting</span></a>
                 <details class="wf-nav-group" <?= is_active_path('/contracts') ? 'open' : '' ?>>
                     <?php
@@ -125,6 +144,8 @@ $navIcon = static fn (string $n): string => \App\Core\Icon::svg('nav-' . $n, 20)
             </div>
             <div class="wf-top-right">
                 <?= $topActions ?>
+                <?php $isAr = \App\Core\I18n::isArabic(); ?>
+                <a class="wf-lang" href="<?= e(url('/lang?to=' . ($isAr ? 'en' : 'ar'))) ?>" data-no-i18n title="<?= $isAr ? 'English' : 'العربية' ?>"><?= $isAr ? 'English' : 'عربي' ?></a>
                 <div class="menu" data-menu>
                     <button class="icon-btn avatar wf-avatar" type="button" data-menu-toggle aria-label="Profile menu"><?= e($userInitial) ?></button>
                     <div class="menu-panel" data-menu-panel>

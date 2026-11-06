@@ -62,6 +62,26 @@ $customerJson = array_map(static fn (array $c): array => [
         <div class="wf-section-bar">Contract details <span dir="rtl" lang="ar">تفاصيل العقد</span></div>
         <div class="ct-form-grid">
             <div class="field ct-span-2">
+                <?php $label('template', 'Contract template', 'نموذج العقد', true); ?>
+                <?php $tplVal = $val('template', '1'); ?>
+                <div class="ct-tpl" role="radiogroup" aria-label="Contract template">
+                    <label class="ct-tpl-card"><input type="radio" name="template" value="1" data-ct-template <?= $tplVal !== '2' ? 'checked' : '' ?>>
+                        <span><strong>Template 1</strong><small>Dates and parties in one table at the top</small></span></label>
+                    <label class="ct-tpl-card"><input type="radio" name="template" value="2" data-ct-template <?= $tplVal === '2' ? 'checked' : '' ?>>
+                        <span><strong>Template 2</strong><small>“أنه في يوم …” line, both companies side by side, end date at the bottom</small></span></label>
+                </div>
+                <?php $err('template'); ?>
+            </div>
+            <div class="field" data-t2-only>
+                <?php $label('first_party_mobile', 'First party mobile', 'هاتف جوال الطرف الأول'); ?>
+                <input id="first_party_mobile" name="first_party_mobile" type="tel" inputmode="tel" maxlength="30" value="<?= e($val('first_party_mobile')) ?>" placeholder="Company or salesman mobile" aria-invalid="<?= error('first_party_mobile') ? 'true' : 'false' ?>">
+                <?php $err('first_party_mobile'); ?>
+            </div>
+            <div class="field ct-check" data-t2-only>
+                <span class="ct-bilabel"><span>Print lines in English too</span><span dir="rtl" lang="ar">إظهار الترجمة الإنجليزية</span></span>
+                <label class="ct-switch"><input type="checkbox" name="show_english" value="1" <?= $val('show_english', '0') === '1' ? 'checked' : '' ?>> <span>Show the English translation under the Arabic system lines</span></label>
+            </div>
+            <div class="field ct-span-2">
                 <?php $label('content_id', 'Contract content', 'محتوى العقد', true); ?>
                 <select id="content_id" name="content_id" aria-invalid="<?= error('content_id') ? 'true' : 'false' ?>">
                     <option value="">Choose saved content</option>
@@ -166,10 +186,15 @@ $customerJson = array_map(static fn (array $c): array => [
                 <input id="street" name="street" type="text" dir="auto" maxlength="255" autocomplete="off" value="<?= e($val('street')) ?>" placeholder="Choose or type" data-ct-street data-ct-pick="streets" data-ct-add-label="Add street">
                 <?php $err('street'); ?>
             </div>
+            <div class="field" data-t2-only>
+                <?php $label('second_party_cr', 'CR number (second party)', 'السجل التجاري للطرف الثاني'); ?>
+                <input id="second_party_cr" name="second_party_cr" type="text" inputmode="numeric" maxlength="30" value="<?= e($val('second_party_cr')) ?>" placeholder="e.g. 4030224409" aria-invalid="<?= error('second_party_cr') ? 'true' : 'false' ?>">
+                <?php $err('second_party_cr'); ?>
+            </div>
             <div class="field">
                 <?php $label('contact_phone', 'Contact number', 'رقم التواصل'); ?>
                 <input id="contact_phone" name="contact_phone" type="tel" inputmode="tel" maxlength="30" value="<?= e($val('contact_phone')) ?>" placeholder="Optional, e.g. 05XXXXXXXX" aria-invalid="<?= error('contact_phone') ? 'true' : 'false' ?>">
-                <p class="hint">Not printed on the contract; shown in the contracts list.</p>
+                <p class="hint">Template 2 prints it as the second party's mobile; Template 1 does not print it.</p>
                 <?php $err('contact_phone'); ?>
             </div>
         </div>

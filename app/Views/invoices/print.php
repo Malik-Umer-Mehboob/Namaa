@@ -82,7 +82,7 @@ $customerAddress = implode(', ', array_filter(
         .totals-row { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
         .totals-row .totals { margin: 0 0 0 auto; }
         .qr-box { flex: none; width: 118px; text-align: center; font-size: 8.5px; color: #5c6b80; }
-        .qr-box svg, .qr-box img { display: block; width: 110px; height: 110px; margin: 0 auto 4px; }
+        .qr-box svg, .qr-box img { display: block; width: 110px; height: 110px; margin: 0 auto 4px; image-rendering: pixelated; }
         /* Toolbar extras on the invoice page */
         .tb-zatca { max-width: 794px; margin: 10px auto 0; padding: 10px 14px; border-radius: 10px; font-size: 12.5px; border: 1px solid #e4e9f0; background: #f8f9fc; }
         .tb-zatca-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
@@ -351,7 +351,8 @@ $customerAddress = implode(', ', array_filter(
             var qr = qrcode(0, 'M');
             qr.addData(box.getAttribute('data-qr'));
             qr.make();
-            box.innerHTML = qr.createSvgTag({ cellSize: 3, margin: 0, scalable: true });
+            // A crisp bitmap image: prints well and is copied exactly into the PDF (an SVG path is not).
+            box.innerHTML = '<img src="' + qr.createDataURL(6, 0) + '" alt="ZATCA QR code">';
         })();
     </script>
     <?php endif; ?>
@@ -387,6 +388,7 @@ $customerAddress = implode(', ', array_filter(
 </script>
 <?php if ($isPdf): ?>
 <script src="<?= e(asset('vendor/html2pdf.bundle.min.js')) ?>"></script>
+<script src="<?= e(asset('js/pdf-text-fix.js')) ?>"></script>
 <script>
     // Builds the PDF from this page and downloads it, then tells the list page it is done.
     (function () {
@@ -396,6 +398,7 @@ $customerAddress = implode(', ', array_filter(
         }
         function run() {
             var sheet = document.querySelector('.sheet');
+            window.pdfKeepSpaces && window.pdfKeepSpaces(sheet);
             html2pdf().set({
                 margin: 0,
                 filename: fileName,

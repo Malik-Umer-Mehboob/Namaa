@@ -116,7 +116,7 @@ final class InvoiceService
         }
         $errors += self::validateCustomer($input, (string) ($customer['country_code'] ?? 'SA'), $type === 'standard');
 
-        $items = self::validateItems($input['items'] ?? [], $errors);
+        $items = self::validateItems($input['items'] ?? [], $errors, !$isNote);
 
         $subtotal = round(array_sum(array_map(static fn (array $i): float => (float) $i['taxable_amount'], $items)), 2);
         $vatTotal = round(array_sum(array_map(static fn (array $i): float => (float) $i['vat_amount'], $items)), 2);
@@ -256,7 +256,7 @@ final class InvoiceService
     }
 
     /** Every line needs description, quantity, price and VAT. A fully empty line is skipped. */
-    private static function validateItems(mixed $rawItems, array &$errors): array
+    private static function validateItems(mixed $rawItems, array &$errors, bool $requireKind = false): array
     {
         $items = [];
         if (!is_array($rawItems)) {
@@ -306,6 +306,12 @@ final class InvoiceService
                 $errors["items.$index.vat_rate"] = 'Select a valid VAT rate.';
                 $lineOk = false;
             }
+            // Type of the line (refill / maintenance / supply): required on invoices, never printed.
+            $kindRaw = (string) ($row['line_kind'] ?? '');
+            if ($requireKind && !in_array($kindRaw, ['refill', 'supply', 'maintenance'], true)) {
+                $errors["items.$index.line_kind"] = 'Choose the type.';
+                $lineOk = false;
+            }
             if (!$lineOk) {
                 continue;
             }
@@ -316,8 +322,11 @@ final class InvoiceService
             $taxable = round($qty * $unit, 2);
             $vat = round($taxable * $vatRate / 100, 2);
 
+            $kind = (string) ($row['line_kind'] ?? '');
             $items[] = [
                 'description' => $description,
+                // Refill / supply / maintenance: screen only, used for refill tracking.
+                'line_kind' => in_array($kind, ['refill', 'supply', 'maintenance'], true) ? $kind : null,
                 'quantity' => $quantity,
                 'unit_price' => number_format($unit, 2, '.', ''),
                 'vat_rate' => number_format($vatRate, 2, '.', ''),

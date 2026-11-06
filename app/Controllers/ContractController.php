@@ -117,6 +117,10 @@ final class ContractController
         $today = date('Y-m-d');
         $this->renderForm($user, $org, [
             'contract' => [
+                'template' => '1',
+                'show_english' => '0',
+                // First party mobile: the signed-in user's mobile to start with; it can be changed.
+                'first_party_mobile' => (string) ($user['mobile_number'] ?? ''),
                 'start_date' => $today,
                 'duration_years' => '1',
                 'end_date' => date('Y-m-d', strtotime($today . ' +1 year -1 day')),
@@ -145,6 +149,10 @@ final class ContractController
             'contract' => [
                 'content_id' => (string) ($old['content_id'] ?? ''),
                 'contract_type' => (string) ($old['contract_type'] ?? ''),
+                'template' => (string) ($old['template'] ?? '1'),
+                'second_party_cr' => (string) ($old['second_party_cr'] ?? ''),
+                'first_party_mobile' => (string) ($old['first_party_mobile'] ?? ''),
+                'show_english' => (string) ($old['show_english'] ?? '1'),
                 'customer_id' => (string) ($old['customer_id'] ?? ''),
                 'customer_name' => $old['customer_name'],
                 'region' => $old['region'], 'city' => $old['city'], 'district' => $old['district'], 'street' => $old['street'],
@@ -395,6 +403,10 @@ final class ContractController
     {
         $in = [
             'content_id' => $request->string('content_id'),
+            'template' => $request->string('template', '1'),
+            'second_party_cr' => trim($request->string('second_party_cr')),
+            'first_party_mobile' => trim($request->string('first_party_mobile')),
+            'show_english' => $request->string('show_english') === '1' ? '1' : '0',
             'contract_type' => trim((string) preg_replace('/\s+/u', ' ', $request->string('contract_type'))),
             'customer_id' => $request->string('customer_id'),
             'customer_name' => trim($request->string('customer_name')),
@@ -414,6 +426,15 @@ final class ContractController
         $content = ctype_digit($in['content_id']) ? ContractContent::find($organizationId, (int) $in['content_id']) : null;
         if (!$content) {
             $errors['content_id'] = 'Choose the contract content.';
+        }
+        if (!in_array($in['template'], ['1', '2'], true)) {
+            $errors['template'] = 'Choose template 1 or 2.';
+        }
+        if ($in['second_party_cr'] !== '' && !preg_match('/^[0-9A-Za-z\-\s]{3,30}$/', $in['second_party_cr'])) {
+            $errors['second_party_cr'] = 'Use digits only (3–30 characters).';
+        }
+        if ($in['first_party_mobile'] !== '' && !preg_match('/^[0-9+()\-\s]{5,30}$/', $in['first_party_mobile'])) {
+            $errors['first_party_mobile'] = 'Use digits only (with +, spaces or dashes), 5–30 characters.';
         }
         if (mb_strlen($in['contract_type']) > 150) {
             $errors['contract_type'] = 'Use at most 150 characters.';
@@ -476,6 +497,10 @@ final class ContractController
         return [
             'content_id' => (int) $content['id'],
             'content_title' => (string) $content['title'],
+            'template' => (int) $in['template'],
+            'second_party_cr' => $in['second_party_cr'] !== '' ? $in['second_party_cr'] : null,
+            'first_party_mobile' => $in['first_party_mobile'] !== '' ? $in['first_party_mobile'] : null,
+            'show_english' => (int) $in['show_english'],
             'contract_type' => $in['contract_type'] !== '' ? $in['contract_type'] : null,
             'content_html' => (string) $content['content'],
             'customer_id' => $customerId,

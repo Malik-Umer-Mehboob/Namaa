@@ -108,6 +108,28 @@ $body = ContractHtml::sanitize((string) $c['content_html']);
         .toolbar button, .toolbar a { padding: 8px 16px; border-radius: 6px; border: 1px solid #d0d5dd; background: #fff; color: #344054; font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
         .toolbar button { background: #4f46e5; border-color: #4f46e5; color: #fff; }
         .pdf-w { text-decoration: inherit; }
+        .ref-ar { font-family: "IBM Plex Sans Arabic", Tahoma, sans-serif; }
+        .refbar .ref:first-child { direction: rtl; text-align: left; }
+        /* Template 2 */
+        .t2-titlebar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; margin: 4px 0 8px; direction: rtl; }
+        .t2-title { font-family: "IBM Plex Sans Arabic", Tahoma, sans-serif; font-size: 16px; font-weight: 700; text-align: center; display: flex; direction: ltr; justify-content: center; gap: 2px; }
+        .t2-br { unicode-bidi: isolate; direction: ltr; }
+        .t2-no { justify-self: end; order: 3; direction: rtl; border: 1.5px solid var(--ink); padding: 3px 10px; font-size: 12px; font-family: "IBM Plex Sans Arabic", Tahoma, sans-serif; }
+        .t2-no strong { direction: ltr; unicode-bidi: isolate; }
+        .t2-name { order: 1; justify-self: start; direction: ltr; text-align: left; font-size: 12px; font-weight: 700; }
+        .t2-name span { color: var(--accent); }
+        .t2-titlebar .t2-title { order: 2; }
+        .t2-line { margin: 4px 0; font-size: 12.5px; line-height: 1.7; }
+        .t2-line.ar { direction: rtl; text-align: right; font-family: "IBM Plex Sans Arabic", Tahoma, sans-serif; font-weight: 600; }
+        .t2-line.en { direction: ltr; text-align: left; color: #475467; font-size: 11.5px; }
+        .t2-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 8px 0; direction: rtl; }
+        table.t2-party { width: 100%; border-collapse: collapse; font-family: "IBM Plex Sans Arabic", Tahoma, sans-serif; font-size: 12px; }
+        table.t2-party caption { text-align: right; font-weight: 700; font-size: 13px; padding-bottom: 4px; }
+        table.t2-party caption .first { color: var(--accent); }
+        table.t2-party th, table.t2-party td { border: 1px solid var(--line); padding: 4px 8px; }
+        table.t2-party th { width: 28%; text-align: right; background: #f5f6f8; font-weight: 600; white-space: nowrap; }
+        table.t2-party td { text-align: center; font-weight: 600; }
+        .t2-period { margin-top: 8px; }
         .pdf-mark { display: inline-block; min-width: 18px; margin-left: 6px; font-weight: 600; }
         @media print {
             body { background: #fff; } .toolbar { display: none; }
@@ -138,11 +160,52 @@ $body = ContractHtml::sanitize((string) $c['content_html']);
     </header>
     <div class="rule" aria-hidden="true"></div>
 
+<?php if ((int) ($c['template'] ?? 1) === 2): ?>
+    <?php
+    // ---------- Template 2 ----------
+    $joinAddr = static function (?string $city, ?string $street, ?string $district): string {
+        return implode(' - ', array_filter([trim((string) $city), trim((string) $street), trim((string) $district) !== '' ? 'حي ' . trim((string) $district) : ''], static fn ($v) => $v !== ''));
+    };
+    $aAddress = $joinAddr($org['city'] ?? '', $org['street_address'] ?? '', $org['district'] ?? '');
+    $bAddress = $joinAddr($c['city'] ?? '', $c['street'] ?? '', $c['district'] ?? '');
+    $type = trim((string) ($c['contract_type'] ?? ''));
+    $en = (int) ($c['show_english'] ?? 1) === 1;
+    $yearsT2 = (int) ($c['duration_years'] ?? 0);
+    $durationAr = Contract::durationArabic($yearsT2);
+    $durationEn = $yearsT2 > 0 ? $yearsT2 . ' year' . ($yearsT2 > 1 ? 's' : '') : '';
+    ?>
+    <div class="t2-titlebar">
+        <div class="t2-no"><span>رقم العقد</span> - <strong><?= e($c['contract_number']) ?></strong></div>
+        <div class="t2-title"><span class="t2-br">((</span><span dir="rtl"><?= e((string) $c['content_title']) ?></span><span class="t2-br">))</span></div>
+        <div class="t2-name ref-ar"><?php if (!empty($c['salesman_name'])): ?>المندوب: <span dir="auto"><?= e((string) $c['salesman_name']) ?></span><?php endif; ?></div>
+    </div>
+
+    <p class="t2-line ar">أنه في يوم <b><?= e($slash((string) $c['start_date'])) ?></b> الموافق <b><?= e((string) ($c['start_hijri'] ?? '')) ?></b> تم بعون الله الاتفاق بين كل من:</p>
+    <?php if ($en): ?><p class="t2-line en">On <b><?= e($slash((string) $c['start_date'])) ?></b> (<?= e((string) ($c['start_hijri'] ?? '')) ?> AH), by the grace of God, an agreement was made between:</p><?php endif; ?>
+
+    <div class="t2-parties">
+        <table class="t2-party">
+            <caption>طرف أول ... <span class="first"><?= e($firstParty) ?></span></caption>
+            <tr><th>عنوان</th><td dir="auto"><?= e($aAddress) ?></td></tr>
+            <tr><th>سجل تجاري</th><td><?= e((string) ($org['crn'] ?? '')) ?></td></tr>
+            <tr><th>هاتف جوال</th><td dir="ltr"><?= e((string) ($c['first_party_mobile'] ?? '')) ?></td></tr>
+        </table>
+        <table class="t2-party">
+            <caption>طرف ثاني ... <span dir="auto"><?= e((string) $c['customer_name']) ?></span></caption>
+            <tr><th>عنوان</th><td dir="auto"><?= e($bAddress) ?></td></tr>
+            <tr><th>سجل تجاري</th><td><?= e((string) ($c['second_party_cr'] ?? '')) ?></td></tr>
+            <tr><th>هاتف جوال</th><td dir="ltr"><?= e((string) ($c['contact_phone'] ?? '')) ?></td></tr>
+        </table>
+    </div>
+
+    <p class="t2-line ar">اتفق الطرفان وهما بكامل الأهلية المعتبرة نظاماً على أن يقوم الطرف الأول بصيانة <b><?= e($type !== '' ? $type : 'الأنظمة المتفق عليها') ?></b> التابع للطرف الثاني والمكونة من: -</p>
+    <?php if ($en): ?><p class="t2-line en">Both parties, being fully competent, agreed that the first party shall maintain the <b dir="auto"><?= e($type !== '' ? $type : 'agreed systems') ?></b> of the second party, consisting of:</p><?php endif; ?>
+<?php else: ?>
     <div class="refbar">
-        <div class="ref">Ref#: <span><?= e($c['contract_number']) ?></span></div>
+        <div class="ref ref-ar">رقم المرجع: <span><?= e($c['contract_number']) ?></span></div>
         <div class="title"><?= e((string) $c['content_title']) ?></div>
         <?php $personName = trim((string) ($c['salesman_name'] ?? '')); // the salesman chosen in the contract form ?>
-        <div class="ref right"><?php if ($personName !== ''): ?>Name: <span><?= e($personName) ?></span><?php endif; ?></div>
+        <div class="ref right ref-ar"><?php if ($personName !== ''): ?>المندوب: <span dir="auto"><?= e($personName) ?></span><?php endif; ?></div>
     </div>
 
     <table class="meta">
@@ -191,8 +254,13 @@ $body = ContractHtml::sanitize((string) $c['content_html']);
             <td class="v t" dir="auto"><?= e((string) ($c['contract_type'] ?? '')) ?></td>
         </tr>
     </table>
+<?php endif; ?>
 
     <div class="body"><?= $body ?></div>
+    <?php if ((int) ($c['template'] ?? 1) === 2): ?>
+        <p class="t2-line ar t2-period">مدة هذا العقد <?= e($durationAr) ?> تبدأ من تاريخ – <b><?= e((string) ($c['start_hijri'] ?? '')) ?> هـ</b> (<?= e($slash((string) $c['start_date'])) ?>) وتنتهي بتاريخ – <b><?= e((string) ($c['end_hijri'] ?? '')) ?> هـ</b> (<?= e($slash((string) $c['end_date'])) ?>)</p>
+        <?php if ($en): ?><p class="t2-line en">This contract runs for <?= e($durationEn ?: 'the agreed period') ?>, from <b><?= e($slash((string) $c['start_date'])) ?></b> (<?= e((string) ($c['start_hijri'] ?? '')) ?> AH) to <b><?= e($slash((string) $c['end_date'])) ?></b> (<?= e((string) ($c['end_hijri'] ?? '')) ?> AH).</p><?php endif; ?>
+    <?php endif; ?>
 
     <div class="parties">
         <div class="first">
@@ -209,7 +277,7 @@ $body = ContractHtml::sanitize((string) $c['content_html']);
     </div>
 
     <footer class="foot">
-        <div class="bar"><span><?= e($names['en'] ?: $names['ar']) ?><?= $addrEn !== '' ? ' · ' . e($addrEn) : '' ?></span><span><?= e($c['contract_number']) ?></span></div>
+        <div class="bar ref-ar"><span><?= e($names['ar'] ?: $names['en']) ?><?= $addrAr !== '' ? ' · ' . e($addrAr) : '' ?></span><span><?= e($c['contract_number']) ?></span></div>
     </footer>
 </div>
 </div>
@@ -241,6 +309,7 @@ $body = ContractHtml::sanitize((string) $c['content_html']);
 </script>
 <?php if ($pdfMode): ?>
 <script src="<?= e(asset('vendor/html2pdf.bundle.min.js')) ?>"></script>
+<script src="<?= e(asset('js/pdf-text-fix.js')) ?>"></script>
 <script>
   // "Download": builds the one-page PDF from this page, saves it, and tells the list page it is done.
   (function () {
@@ -287,7 +356,7 @@ $body = ContractHtml::sanitize((string) $c['content_html']);
     }
     function run() {
       rightListMarkers(document.querySelector('.page'));
-      keepArabicSpaces(document.querySelector('.page'));
+      window.pdfKeepSpaces ? window.pdfKeepSpaces(document.querySelector('.page')) : keepArabicSpaces(document.querySelector('.page'));
       window.fitContractPage && window.fitContractPage();
       html2pdf().set({
         margin: 0,

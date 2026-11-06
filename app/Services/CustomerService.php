@@ -22,6 +22,12 @@ final class CustomerService
      */
     public static function validate(array $input): array
     {
+        // A customer that is not VAT-registered keeps no VAT number.
+        $input['vat_number'] = preg_replace('/\s+/', '', (string) ($input['vat_number'] ?? '')) ?? '';
+        $isRegistered = ($input['vat_treatment'] ?? '') === 'vat_registered';
+        if (!$isRegistered) {
+            $input['vat_number'] = '';
+        }
         $v = Validator::make($input);
 
         $v->required('contact_type', 'Contact type')
@@ -35,6 +41,9 @@ final class CustomerService
 
         $v->required('vat_treatment', 'VAT treatment')
             ->in('vat_treatment', ['vat_registered', 'not_vat_registered'], 'Select a valid VAT treatment.');
+
+        // VAT number: required (15 digits, 3…3) for a VAT-registered customer.
+        $v->vatNumber('vat_number', $isRegistered);
 
         $v->max('city', 150, 'City')->addressText('city', 'City');
         $v->max('street_address', 255, 'Street address')->addressText('street_address', 'Street address');
@@ -51,6 +60,10 @@ final class CustomerService
             $v->digitRange('postal_code', 1, 10, 'Postal code');
         }
 
-        return ['ok' => !$v->fails(), 'errors' => $v->errors(), 'data' => $input];
+        $errors = $v->errors();
+        if (isset($errors['vat_number']) && str_contains($errors['vat_number'], 'organization')) {
+            $errors['vat_number'] = 'VAT number is required for a VAT-registered customer.';
+        }
+        return ['ok' => !$v->fails(), 'errors' => $errors, 'data' => $input];
     }
 }
