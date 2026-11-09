@@ -211,6 +211,20 @@ $f = static fn (string $name, string $default = '') => (string) old($name, $devi
         </div>
     <?php endif; ?>
     <p class="zt-api"><span>ZATCA address</span> <code><?= e($apiUrl) ?></code></p>
+    <?php if ($locked): ?>
+        <?php // Moving to another environment (Sandbox → Simulation → Production) needs a new device and a new OTP. ?>
+        <div class="zt-switch">
+            <div>
+                <strong>Move to Simulation or Production</strong>
+                <p>Start over to choose another environment and connect with a new OTP. Documents already sent keep their ZATCA status; the current device is kept in the history.</p>
+            </div>
+            <form method="post" action="<?= e(url($zBase . '/reset')) ?>" data-reset-form>
+                <?= csrf_field() ?><?= $orgField ?>
+                <input type="hidden" name="confirm" value="" data-reset-confirm>
+                <button class="btn btn-primary zt-switch-btn" type="submit">Start over…</button>
+            </form>
+        </div>
+    <?php endif; ?>
 </section>
 
 <div class="zt-grid">

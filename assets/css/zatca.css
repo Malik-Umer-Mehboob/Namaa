@@ -95,3 +95,12 @@
 /* Strip shown inside a client's workspace while a super admin is looking in */
 .admin-view-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; background: #efeafe; border: 1px solid #d8cffb; color: #3b2aa8; font-size: 0.86rem; }
 .admin-view-strip button { padding: 6px 12px; border: 0; border-radius: 8px; background: #5b45d6; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+/* "Start over" inside the connect card */
+.zt-switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; padding: 14px 16px; border: 1px dashed #c9cdfa; border-radius: 10px; background: #fafaff; }
+.zt-switch strong { display: block; font-size: 14px; margin-bottom: 2px; }
+.zt-switch p { margin: 0; font-size: 13px; color: #475467; }
+@media (max-width: 700px) { .zt-switch { flex-direction: column; align-items: flex-start; } }
+.zt-switch > div { flex: 1; min-width: 0; }
+.zt-switch p { max-width: 640px; text-wrap: balance; line-height: 1.55; }
+.zt-switch form { flex: none; margin: 0; }
+.zt-switch-btn { white-space: nowrap; min-width: 140px; justify-content: center; }

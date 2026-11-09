@@ -1,14 +1,16 @@
 (function () {
   // Settings → ZATCA: confirm "start over" and show a working state while the server talks to ZATCA.
   document.addEventListener('DOMContentLoaded', function () {
-    const reset = document.querySelector('[data-reset-form]');
-    reset?.addEventListener('submit', (e) => {
-      const typed = window.prompt('This makes a new device with new keys. The current one is kept in the history.\n\nType START OVER to continue.');
-      if (!typed || typed.trim().toUpperCase() !== 'START OVER') {
-        e.preventDefault();
-        return;
-      }
-      reset.querySelector('[data-reset-confirm]').value = 'START OVER';
+    // There can be more than one "Start over" button (environment card and connect card).
+    document.querySelectorAll('[data-reset-form]').forEach((reset) => {
+      reset.addEventListener('submit', (e) => {
+        const typed = window.prompt('This makes a new device with new keys. The current one is kept in the history.\n\nType START OVER to continue.');
+        if (!typed || typed.trim().toUpperCase() !== 'START OVER') {
+          e.preventDefault();
+          return;
+        }
+        reset.querySelector('[data-reset-confirm]').value = 'START OVER';
+      });
     });
 
     const connect = document.querySelector('[data-connect-form]');

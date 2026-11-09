@@ -60,8 +60,33 @@
       form.querySelector('[data-subtotal]').textContent = fmt(subtotal);
       if (discountOut) discountOut.textContent = fmt(discount);
       form.querySelector('[data-vat-total]').textContent = fmt(vatTotal);
-      form.querySelector('[data-grand-total]').textContent = fmt(round2(subtotal - discount + vatTotal));
+      const grand = round2(subtotal - discount + vatTotal);
+      form.querySelector('[data-grand-total]').textContent = fmt(grand);
+
+      // Retention: % of the subtotal after discount, or a fixed amount; total and VAT do not change.
+      const retToggle = form.querySelector('[data-retention-toggle]');
+      if (retToggle) {
+        const on = retToggle.checked;
+        const val = num(form.querySelector('[data-retention-value]')?.value || '');
+        const mode = form.querySelector('[data-retention-mode]')?.value || 'percent';
+        let ret = on ? (mode === 'amount' ? round2(val) : round2((subtotal - discount) * val / 100)) : 0;
+        ret = Math.min(Math.max(ret, 0), grand);
+        form.querySelector('[data-retention-total]').textContent = fmt(ret);
+        form.querySelector('[data-net-due]').textContent = fmt(round2(grand - ret));
+        form.querySelector('[data-retention-line]').hidden = !on;
+        form.querySelector('[data-retention-net]').hidden = !on;
+      }
     }
+
+    /* Retention switch: enable the fields and recalculate. */
+    const retBox = form.querySelector('[data-retention]');
+    form.querySelector('[data-retention-toggle]')?.addEventListener('change', (e) => {
+      const on = e.target.checked;
+      retBox.classList.toggle('is-on', on);
+      retBox.querySelectorAll('[data-retention-value], [data-retention-mode]').forEach((el) => { el.disabled = !on; });
+      if (on) retBox.querySelector('[data-retention-value]').focus();
+      recalc();
+    });
 
     /* ---------- Line numbers (1, 2, 3 …) while typing, not only after saving ---------- */
     function renumber() {
@@ -113,6 +138,8 @@
       recalc();
     });
     discountInput?.addEventListener('input', recalc);
+    form.querySelector('[data-retention-value]')?.addEventListener('input', recalc);
+    form.querySelector('[data-retention-mode]')?.addEventListener('change', recalc);
 
     /* ---------- Date: blinks until a date is picked ---------- */
     const syncDate = () => dateField?.classList.toggle('is-empty', !dateInput.value);

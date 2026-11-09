@@ -421,8 +421,15 @@ $topActions = ($previewDownload
         $discountOn = (string) old('discount_enabled', $savedDiscount > 0 ? '1' : '0') === '1';
         $discountValue = (string) old('discount_amount', $savedDiscount > 0 ? number_format($savedDiscount, 2, '.', '') : '');
         $eDiscount = error('discount_amount');
+        // Retention state (invoices only).
+        $savedRetMode = (string) ($invoice['retention_mode'] ?? '');
+        $retOn = !$isNote && (string) old('retention_enabled', $savedRetMode !== '' ? '1' : '0') === '1';
+        $retMode = (string) old('retention_mode', $savedRetMode !== '' ? $savedRetMode : 'percent');
+        $retValue = (string) old('retention_value', isset($invoice['retention_value']) && $invoice['retention_value'] !== null ? rtrim(rtrim(number_format((float) $invoice['retention_value'], 3, '.', ''), '0'), '.') : '');
+        $eRet = error('retention_value');
         ?>
         <div class="totals-wrap">
+            <div class="totals-side">
             <div class="discount-box<?= $discountOn ? ' is-on' : '' ?>" data-discount>
                 <label class="switch">
                     <input type="hidden" name="discount_enabled" value="0">
@@ -443,11 +450,44 @@ $topActions = ($previewDownload
                 </div>
             </div>
 
+            <?php if (!$isNote): ?>
+            <div class="discount-box<?= $retOn ? ' is-on' : '' ?>" data-retention>
+                <label class="switch">
+                    <input type="hidden" name="retention_enabled" value="0">
+                    <input type="checkbox" name="retention_enabled" value="1" data-retention-toggle <?= $retOn ? 'checked' : '' ?>>
+                    <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                    <span class="switch-text">
+                        <strong>Retention</strong>
+                        <small>Held back by the customer, paid later. Total and VAT stay the same.</small>
+                    </span>
+                </label>
+                <div class="discount-field" data-retention-field>
+                    <div class="field discount-field-inner rt-row">
+                        <label for="retention_value">Retention</label>
+                        <div class="rt-inputs">
+                            <input id="retention_value" type="text" inputmode="decimal" name="retention_value" value="<?= e($retValue) ?>"
+                                   placeholder="e.g. 5" autocomplete="off" aria-invalid="<?= $eRet ? 'true' : 'false' ?>" data-retention-value <?= $retOn ? '' : 'disabled' ?>>
+                            <select name="retention_mode" data-retention-mode <?= $retOn ? '' : 'disabled' ?>>
+                                <option value="percent" <?= $retMode !== 'amount' ? 'selected' : '' ?>>% of subtotal</option>
+                                <option value="amount" <?= $retMode === 'amount' ? 'selected' : '' ?>>SAR amount</option>
+                            </select>
+                        </div>
+                        <?php if ($eRet): ?><p class="error"><?= e($eRet) ?></p><?php endif; ?>
+                    </div>
+                </div>
+            </div>
+            <?php endif; ?>
+            </div>
+
             <dl class="totals-box">
                 <div><dt>Subtotal</dt><dd><span class="cur">SAR</span> <span data-subtotal>0.00</span></dd></div>
                 <div class="discount-line" data-discount-line <?= $discountOn ? '' : 'hidden' ?>><dt>Discount</dt><dd><span class="cur">SAR</span> &minus;<span data-discount-total>0.00</span></dd></div>
                 <div><dt>Total VAT</dt><dd><span class="cur">SAR</span> <span data-vat-total>0.00</span></dd></div>
                 <div class="grand"><dt>Total</dt><dd><span class="cur">SAR</span> <span data-grand-total>0.00</span></dd></div>
+                <?php if (!$isNote): ?>
+                <div class="discount-line" data-retention-line <?= $retOn ? '' : 'hidden' ?>><dt>Retention</dt><dd><span class="cur">SAR</span> &minus;<span data-retention-total>0.00</span></dd></div>
+                <div class="grand rt-net" data-retention-net <?= $retOn ? '' : 'hidden' ?>><dt>Net due</dt><dd><span class="cur">SAR</span> <span data-net-due>0.00</span></dd></div>
+                <?php endif; ?>
             </dl>
         </div>
     </section>

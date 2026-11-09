@@ -232,11 +232,21 @@ final class ZatcaXml
         </cac:Party>';
     }
 
+    /**
+     * Seller name for the XML and the QR code. The QR field length is one byte and ZATCA only accepts
+     * up to 127 bytes, so one name is used (Arabic first), and only when it fits; the same value goes
+     * into the XML so both always match.
+     */
     public static function sellerName(array $org): string
     {
         $ar = trim((string) ($org['company_name_ar'] ?? ''));
-        $en = trim((string) ($org['company_name_en'] ?? ''));
-        return $ar !== '' && $en !== '' ? $ar . ' | ' . $en : ($ar !== '' ? $ar : $en);
+        $en = trim((string) ($org['company_name_en'] ?? $org['signup_company_name'] ?? ''));
+        foreach ([$ar, $en] as $name) {
+            if ($name !== '' && strlen($name) <= ZatcaQr::MAX_FIELD_BYTES) {
+                return $name;
+            }
+        }
+        return ZatcaQr::fit($ar !== '' ? $ar : $en);
     }
 
     private static function category(float $rate): string

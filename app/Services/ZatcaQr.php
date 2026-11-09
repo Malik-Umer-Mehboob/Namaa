@@ -10,12 +10,19 @@ namespace App\Services;
  */
 final class ZatcaQr
 {
+    /** Longest value one QR field may hold: ZATCA reads the length as one byte up to 127. */
+    public const MAX_FIELD_BYTES = 127;
+
+    /** Cuts a UTF-8 text to the QR field limit without breaking a letter. */
+    public static function fit(string $value): string
+    {
+        return strlen($value) <= self::MAX_FIELD_BYTES ? $value : rtrim(mb_strcut($value, 0, self::MAX_FIELD_BYTES, 'UTF-8'));
+    }
+
     /** Base64 TLV string for an issued invoice, or null when something required is missing. */
     public static function forInvoice(array $organization, array $invoice): ?string
     {
-        $seller = trim((string) ($organization['company_name_ar'] ?? '')) !== ''
-            ? trim((string) $organization['company_name_ar'])
-            : trim((string) ($organization['company_name_en'] ?? $organization['signup_company_name'] ?? ''));
+        $seller = ZatcaXml::sellerName($organization);
         $vat = trim((string) ($organization['vat_number'] ?? ''));
         if ($seller === '' || $vat === '' || empty($invoice['issued_at'])) {
             return null;
@@ -37,8 +44,8 @@ final class ZatcaQr
         foreach ($fields as $tag => $value) {
             $value = (string) $value;
             $length = strlen($value); // length in bytes (Arabic names take 2 bytes per letter)
-            if ($length > 255) {
-                $value = mb_strcut($value, 0, 255, 'UTF-8');
+            if ($length > self::MAX_FIELD_BYTES) {
+                $value = self::fit($value);
                 $length = strlen($value);
             }
             $bytes .= chr((int) $tag) . chr($length) . $value;

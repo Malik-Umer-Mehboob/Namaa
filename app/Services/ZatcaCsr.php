@@ -30,6 +30,9 @@ final class ZatcaCsr
 
         // Our own OpenSSL config is passed to every call: on Windows/XAMPP PHP often cannot find openssl.cnf.
         $config = self::writeConfig($d, $template);
+        // Also point OpenSSL itself at this file, so it stops looking for a missing default openssl.cnf.
+        $oldConf = getenv('OPENSSL_CONF');
+        putenv('OPENSSL_CONF=' . $config);
         while (openssl_error_string() !== false) {
             // clear old messages (e.g. "openssl.cnf not found") so only real errors are reported
         }
@@ -39,11 +42,13 @@ final class ZatcaCsr
                 throw new \RuntimeException('This server cannot create secp256k1 keys (OpenSSL). ' . self::opensslErrors());
             }
 
+            // Certificate name fields may hold at most 64 characters (X.509), so long company names are
+            // shortened here; the full name is still used on every invoice.
             $dn = [
                 'countryName' => 'SA',
-                'organizationalUnitName' => $d['branch_name'],
-                'organizationName' => $d['organization_name'],
-                'commonName' => $d['common_name'],
+                'organizationalUnitName' => self::fit($d['branch_name']),
+                'organizationName' => self::fit($d['organization_name']),
+                'commonName' => self::fit($d['common_name']),
             ];
             $csr = openssl_csr_new($dn, $key, [
                 'config' => $config,
@@ -58,6 +63,7 @@ final class ZatcaCsr
             openssl_pkey_export($key, $keyPem, null, ['config' => $config]);
         } finally {
             @unlink($config);
+            $oldConf === false ? putenv('OPENSSL_CONF') : putenv('OPENSSL_CONF=' . $oldConf);
         }
 
         // ZATCA wants the PEM text of the CSR, Base64 encoded once more.
@@ -97,12 +103,28 @@ final class ZatcaCsr
         return $path;
     }
 
+    /** Trims a certificate name field to 64 characters (X.509 limit), on a word boundary when possible. */
+    private static function fit(string $value): string
+    {
+        $value = trim(preg_replace('/\s+/u', ' ', $value) ?? $value);
+        if (mb_strlen($value) <= 64) {
+            return $value;
+        }
+        $cut = mb_substr($value, 0, 64);
+        $space = mb_strrpos($cut, ' ');
+        return rtrim($space !== false && $space > 40 ? mb_substr($cut, 0, $space) : $cut, ' .,-&');
+    }
+
     private static function opensslErrors(): string
     {
         $out = [];
         while (($e = openssl_error_string()) !== false) {
+            // Skip the "config file not found" noise from Windows/XAMPP: it hides the real reason.
+            if (preg_match('/no such file|No such process|configuration file routines/i', $e)) {
+                continue;
+            }
             $out[] = $e;
         }
-        return implode(' | ', array_slice($out, 0, 3));
+        return $out ? implode(' | ', array_slice($out, 0, 3)) : 'OpenSSL gave no details.';
     }
 }

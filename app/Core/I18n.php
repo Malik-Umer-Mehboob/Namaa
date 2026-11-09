@@ -125,6 +125,14 @@ final class I18n
             '/^Copied from (\S+) and cannot be changed on a credit note\.$/u' => 'منسوخ من $1 ولا يمكن تغييره في الإشعار الدائن.',
             '/^\((\d{4}-\d{2}-\d{2})\)\. The number is given when you finalize it; drafts have no number, so numbers never have gaps\.$/u' => '($1). يُعطى الرقم عند الاعتماد؛ المسودات بدون رقم حتى لا توجد فجوات في الأرقام.',
             '/^Price for (.+)$/u' => 'السعر لـ $1',
+            '/^Import (\d+) invoices$/u' => 'استيراد $1 فاتورة',
+            '/^(\d+) with PDF$/u' => '$1 مع ملف PDF',
+            '/^(\d+) PDF files chosen$/u' => 'تم اختيار $1 ملف PDF',
+            '/^PDFs attached: (\d+)\.$/u' => 'تم إرفاق $1 ملف PDF.',
+            '/^first (\d+) of (\d+)$/u' => 'أول $1 من $2',
+            '/^(\d+) columns$/u' => '$1 عمود',
+            '/^(\d+) rows with problems \(not imported\)$/u' => '$1 صف بها مشاكل (لن تُستورد)',
+            '/^Imported (\d+) invoices\. Skipped (\d+) already imported, (\d+) rows with errors\. New customers: (\d+)\.$/u' => 'تم استيراد $1 فاتورة. تم تجاوز $2 مستوردة سابقاً و$3 صفوف بها أخطاء. عملاء جدد: $4.',
         ];
         foreach ($patterns as $re => $to) {
             if (preg_match($re, $norm)) {

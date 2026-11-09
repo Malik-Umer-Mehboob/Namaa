@@ -27,6 +27,7 @@ use App\Controllers\ContractController;
 use App\Controllers\InvoiceLedgerController;
 use App\Controllers\LocaleController;
 use App\Controllers\DeliveryNoteController;
+use App\Controllers\InvoiceImportController;
 
 $router = new Router();
 
@@ -82,6 +83,14 @@ $router->post('/delivery-notes/update', [DeliveryNoteController::class, 'update'
 $router->post('/delivery-notes/delete', [DeliveryNoteController::class, 'delete']);
 $router->get('/delivery-notes/view', [DeliveryNoteController::class, 'show']);
 $router->get('/invoices/refills', [InvoiceLedgerController::class, 'refills']);
+$router->get('/invoices/imported', [InvoiceImportController::class, 'index']);
+$router->post('/invoices/import', [InvoiceImportController::class, 'upload']);
+$router->get('/invoices/import/map', [InvoiceImportController::class, 'map']);
+$router->post('/invoices/import/run', [InvoiceImportController::class, 'run']);
+$router->post('/invoices/import/delete', [InvoiceImportController::class, 'deleteBatch']);
+$router->post('/invoices/imported/pdfs', [InvoiceImportController::class, 'uploadPdfs']);
+$router->post('/invoices/imported/pdf', [InvoiceImportController::class, 'uploadPdf']);
+$router->get('/invoices/imported/pdf', [InvoiceImportController::class, 'pdf']);
 $router->get('/invoices/rules', [InvoiceLedgerController::class, 'rules']);
 $router->post('/invoices/rules', [InvoiceLedgerController::class, 'saveRule']);
 $router->get('/invoices/ledger', [InvoiceLedgerController::class, 'ledger']);

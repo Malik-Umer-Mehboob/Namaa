@@ -139,6 +139,15 @@ final class InvoiceService
         // taxable amount × 15% (ZATCA checks this). Lines keep their own VAT for display.
         $vatTotal = round(($subtotal - $discount) * 15 / 100, 2);
 
+        // Retention (invoices only): checked here, saved after the invoice.
+        $retention = ['mode' => null, 'value' => null, 'amount' => 0.0, 'error' => null];
+        if (($input['document_type'] ?? 'invoice') === 'invoice') {
+            $retention = Retention::fromInput($input, $subtotal - $discount, round($subtotal - $discount + $vatTotal, 2));
+            if ($retention['error'] !== null) {
+                $errors['retention_value'] = $retention['error'];
+            }
+        }
+
         $customerData = [];
         foreach (self::CUSTOMER_FIELDS as $field => $column) {
             $value = trim((string) ($input[$field] ?? ''));
@@ -177,6 +186,9 @@ final class InvoiceService
                 'discount_amount' => number_format($discount, 2, '.', ''),
                 'vat_total' => number_format($vatTotal, 2, '.', ''),
                 'total' => number_format(round($subtotal - $discount + $vatTotal, 2), 2, '.', ''),
+                'retention_mode' => $retention['mode'],
+                'retention_value' => $retention['value'],
+                'retention_amount' => number_format((float) $retention['amount'], 2, '.', ''),
             ],
             'items' => $items,
         ];

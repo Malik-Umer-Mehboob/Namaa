@@ -339,6 +339,12 @@ $customerAddress = implode(', ', array_filter(
         <?php endif; ?>
         <tr><th>Total VAT <span class="ar">إجمالي ضريبة القيمة المضافة</span></th><td class="cur">SAR</td><td class="num"><?= e(fmt_money($inv['vat_total'])) ?></td></tr>
         <tr class="grand"><th>Total <span class="ar">المجموع شامل القيمة المضافة</span></th><td class="cur">SAR</td><td class="num"><?= e(fmt_money($inv['total'])) ?></td></tr>
+        <?php $retention = (float) ($inv['retention_amount'] ?? 0); ?>
+        <?php if ($retention > 0): ?>
+            <?php $retLabel = ($inv['retention_mode'] ?? '') === 'percent' && !empty($inv['retention_value']) ? ' (' . rtrim(rtrim(number_format((float) $inv['retention_value'], 3, '.', ''), '0'), '.') . '%)' : ''; ?>
+            <tr><th>Retention<?= e($retLabel) ?> <span class="ar">المحتجزات</span></th><td class="cur">SAR</td><td class="num">&minus;<?= e(fmt_money($retention)) ?></td></tr>
+            <tr class="grand"><th>Net due <span class="ar">صافي المستحق</span></th><td class="cur">SAR</td><td class="num"><?= e(fmt_money(round((float) $inv['total'] - $retention, 2))) ?></td></tr>
+        <?php endif; ?>
     </table>
     </div>
     <?php if ($isIssued && $qr): ?>

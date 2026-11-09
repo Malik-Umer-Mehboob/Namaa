@@ -536,6 +536,7 @@ final class InvoiceController
             'discount_amount' => number_format($discount, 2, '.', ''),
             'vat_total' => number_format($vatTotal, 2, '.', ''),
             'total' => number_format(round($subtotal - $discount + $vatTotal, 2), 2, '.', ''),
+            'retention_amount' => number_format((float) \App\Services\Retention::fromInput($input, $subtotal - $discount, round($subtotal - $discount + $vatTotal, 2))['amount'], 2, '.', ''),
             'items' => $items,
         ]);
 
@@ -695,6 +696,8 @@ final class InvoiceController
     {
         // Refill tracking: a refill line makes this a refill invoice with its last / next refill dates.
         \App\Models\RefillTracker::saveForInvoice($organizationId, $id, $request->string('last_refill_date'), $request->string('next_refill_date'));
+        // Retention (part of the invoice the customer pays later).
+        \App\Services\Retention::saveForInvoice($organizationId, $id, $this->input($request));
         if ($request->string('save_action') === 'issue') {
             $result = Invoice::issue($organizationId, $id);
             if ($result['ok']) {
@@ -816,6 +819,9 @@ final class InvoiceController
             'show_stamp' => $request->string('show_stamp', '1'),
             'discount_enabled' => $request->string('discount_enabled', '0'),
             'discount_amount' => $request->string('discount_amount'),
+            'retention_enabled' => $request->string('retention_enabled', '0'),
+            'retention_mode' => $request->string('retention_mode', 'percent'),
+            'retention_value' => $request->string('retention_value'),
             'items' => is_array($items) ? $items : [],
         ];
         foreach (array_keys(InvoiceService::CUSTOMER_FIELDS) as $field) {

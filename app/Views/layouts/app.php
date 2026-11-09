@@ -77,11 +77,12 @@ $navIcon = static fn (string $n): string => \App\Core\Icon::svg('nav-' . $n, 20)
                     ?>
                     <summary class="<?= is_active_path('/invoices') ? 'is-current' : '' ?>"><?= $navIcon('invoices') ?><span>Invoices</span><?php if ($refillCount > 0): ?><span class="wf-nav-badge" title="<?= (int) $refillCount ?> refills due within 10 days"><?= (int) $refillCount ?></span><?php endif; ?><span class="wf-nav-chev"><?= \App\Core\Icon::svg('chevron-down', 16) ?></span></summary>
                     <div class="wf-nav-sub">
-                        <?php $invPath = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: ''; $invSub = str_contains($invPath, '/invoices/rules') || str_contains($invPath, '/invoices/ledger') || str_contains($invPath, '/invoices/refills'); ?>
+                        <?php $invPath = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: ''; $invSub = str_contains($invPath, '/invoices/rules') || str_contains($invPath, '/invoices/ledger') || str_contains($invPath, '/invoices/refills') || str_contains($invPath, '/invoices/import'); ?>
                         <a href="<?= e(url('/invoices')) ?>" class="<?= is_active_path('/invoices') && !$invSub ? 'active' : '' ?>"><?= \App\Core\Icon::svg('paper', 17) ?><span>All invoices</span></a>
                         <a href="<?= e(url('/invoices/refills')) ?>" class="<?= is_active_path('/invoices/refills') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('nav-dashboard', 17) ?><span>Refill tracking</span></a>
                         <a href="<?= e(url('/invoices/rules')) ?>" class="<?= is_active_path('/invoices/rules') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('nav-salesmen', 17) ?><span>Salesman invoice rules</span></a>
                         <a href="<?= e(url('/invoices/ledger')) ?>" class="<?= is_active_path('/invoices/ledger') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('nav-reports', 17) ?><span>Invoice ledger</span></a>
+                        <a href="<?= e(url('/invoices/imported')) ?>" class="<?= is_active_path('/invoices/import') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('upload', 17) ?><span>Imported invoices</span></a>
                     </div>
                 </details>
                 <a href="<?= e(url('/delivery-notes')) ?>" class="<?= is_active_path('/delivery-notes') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('paper', 19) ?><span>Delivery notes</span></a>
