@@ -30,18 +30,22 @@ $m = static fn ($v): string => number_format((float) $v, 2);
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e($n['note_number']) ?> · <?= e((string) $n['customer_name']) ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         @page { size: A4; margin: 0; }
         * { box-sizing: border-box; }
         body { margin: 0; background: <?= ($embed || $pdfMode) ? '#fff' : '#eef0f4' ?>; color: #1f2430; font-family: Inter, "IBM Plex Sans Arabic", Tahoma, sans-serif; font-size: 12px; }
         .page { width: <?= $embed ? '100%' : '794px' ?>; min-height: <?= $embed ? '0' : '1123px' ?>; margin: <?= ($embed || $pdfMode) ? '0' : '24px auto' ?>; padding: <?= $embed ? '22px 26px' : '34px 40px' ?>; background: #fff;
                 <?= ($embed || $pdfMode) ? '' : 'box-shadow: 0 2px 12px rgba(16,24,40,.12);' ?> <?= $pdfMode ? 'height: 1123px; overflow: hidden;' : '' ?> }
-        .ar { direction: rtl; text-align: right; font-family: "IBM Plex Sans Arabic", Tahoma, sans-serif; }
-        .head { display: grid; grid-template-columns: 1fr 110px 1fr; gap: 14px; align-items: start; padding-bottom: 14px; border-bottom: 2px solid #d0d5dd; }
+        .ar { direction: rtl; text-align: right; font-family: Almarai, "IBM Plex Sans Arabic", Tahoma, sans-serif; }
+        .head { display: grid; grid-template-columns: 40% 20% 40%; gap: 0; align-items: start; padding-bottom: 14px; border-bottom: 1.5px solid #c5d0dd; }
+        .head > div:first-child { padding-right: 12px; } .head > div.ar { padding-left: 12px; }
+        @font-face { font-family: "SaudiRiyal"; src: url("<?= e(asset('fonts/saudi-riyal/saudi_riyal.woff2')) ?>") format("woff2"); }
+        .riyal { font-family: "SaudiRiyal"; font-weight: normal; }
+        .d-first { font-weight: 700; color: #101828; }
         .head strong { display: block; font-size: 17px; margin-bottom: 4px; }
         .head small { display: block; color: #475467; font-size: 10.5px; line-height: 1.55; }
-        .logo { display: block; width: 96px; height: 96px; margin: 0 auto; object-fit: contain; }
+        .logo { display: block; max-width: 85%; max-height: 120px; margin: 0 auto; object-fit: contain; }
         h1 { text-align: center; margin: 18px 0 14px; font-size: 22px; }
         h1 span { font-family: "IBM Plex Sans Arabic", Tahoma, sans-serif; margin-left: 8px; }
         table { width: 100%; border-collapse: collapse; }
@@ -78,6 +82,8 @@ $m = static fn ($v): string => number_format((float) $v, 2);
         <div>
             <?php if ($names['en'] !== ''): ?><strong><?= e($names['en']) ?></strong><?php endif; ?>
             <small><?= e($addrEn) ?></small>
+            <?php if (!empty($org['contact_email'])): ?><small><?= e((string) $org['contact_email']) ?></small><?php endif; ?>
+            <?php if (!empty($org['contact_phone'])): ?><small><?= e((string) $org['contact_phone']) ?></small><?php endif; ?>
             <?php if (!empty($org['vat_number'])): ?><small>VAT number <?= e((string) $org['vat_number']) ?></small><?php endif; ?>
             <?php if (!empty($org['crn'])): ?><small>CR Number <?= e((string) $org['crn']) ?></small><?php endif; ?>
         </div>
@@ -85,6 +91,8 @@ $m = static fn ($v): string => number_format((float) $v, 2);
         <div class="ar">
             <?php if ($names['ar'] !== ''): ?><strong><?= e($names['ar']) ?></strong><?php endif; ?>
             <?php if ($addrAr !== ''): ?><small><?= e($addrAr) ?></small><?php endif; ?>
+            <?php if (!empty($org['contact_email'])): ?><small dir="ltr" style="text-align:right"><?= e((string) $org['contact_email']) ?></small><?php endif; ?>
+            <?php if (!empty($org['contact_phone'])): ?><small dir="ltr" style="text-align:right"><?= e((string) $org['contact_phone']) ?></small><?php endif; ?>
             <?php if (!empty($org['vat_number'])): ?><small>رقم التسجيل الضريبي <?= e((string) $org['vat_number']) ?></small><?php endif; ?>
             <?php if (!empty($org['crn'])): ?><small>رقم السجل التجاري <?= e((string) $org['crn']) ?></small><?php endif; ?>
         </div>
@@ -95,7 +103,10 @@ $m = static fn ($v): string => number_format((float) $v, 2);
     <table class="info">
         <tr><td class="k">Customer</td><td class="v" colspan="2" dir="auto"><?= e((string) $n['customer_name']) ?></td><td class="k ar">العميل</td></tr>
         <tr><td class="k">Address</td><td class="v" colspan="2" dir="auto"><?= e($custAddr) ?></td><td class="k ar">العنوان</td></tr>
-        <tr><td class="k">Delivery note number</td><td class="v"><?= e($n['note_number']) ?> <span class="ar">رقم إشعار التسليم</span></td><td class="v">Date <?= e((string) $n['note_date']) ?></td><td class="k ar">التاريخ</td></tr>
+        <tr><td class="k">Delivery note number</td><td class="v"><?= e($n['note_number']) ?> <span class="ar">رقم إشعار التسليم</span></td><td class="v"><b>Date</b> <?= e((string) $n['note_date']) ?></td><td class="k ar">التاريخ</td></tr>
+        <?php if (!empty($n['project_name'])): ?>
+            <tr><td class="k">Project</td><td class="v" colspan="2" dir="auto"><?= e((string) $n['project_name']) ?></td><td class="k ar">المشروع</td></tr>
+        <?php endif; ?>
         <?php if (!empty($n['reference'])): ?>
             <tr><td class="k">Reference</td><td class="v" colspan="2" dir="auto"><?= e((string) $n['reference']) ?></td><td class="k ar">رقم المرجع</td></tr>
         <?php endif; ?>
@@ -119,7 +130,7 @@ $m = static fn ($v): string => number_format((float) $v, 2);
         <?php foreach ($n['items'] as $i => $it): ?>
             <tr>
                 <td><?= $i + 1 ?></td>
-                <td dir="auto"><?= nl2br(e((string) $it['description'])) ?></td>
+                <td dir="auto"><?= doc_desc((string) $it['description']) ?></td>
                 <td class="r" dir="auto"><?= e((string) $it['quantity']) ?></td>
                 <?php if ($prices): ?>
                     <td class="r"><?= e($m($it['unit_price'])) ?></td>
@@ -134,9 +145,9 @@ $m = static fn ($v): string => number_format((float) $v, 2);
 
     <?php if ($prices): ?>
         <table class="totals">
-            <tr><td>Subtotal <span class="ar">المجموع الفرعي</span></td><td>SAR <?= e($m($n['subtotal'])) ?></td></tr>
-            <tr><td>Total VAT <span class="ar">إجمالي ضريبة القيمة المضافة</span></td><td>SAR <?= e($m($n['vat_total'])) ?></td></tr>
-            <tr class="t"><td>Total <span class="ar">المجموع شامل القيمة المضافة</span></td><td>SAR <?= e($m($n['total'])) ?></td></tr>
+            <tr><td>Subtotal <span class="ar">المجموع الفرعي</span></td><td><?= riyal() ?> <?= e($m($n['subtotal'])) ?></td></tr>
+            <tr><td>Total VAT <span class="ar">إجمالي ضريبة القيمة المضافة</span></td><td><?= riyal() ?> <?= e($m($n['vat_total'])) ?></td></tr>
+            <tr class="t"><td>Total <span class="ar">المجموع شامل القيمة المضافة</span></td><td><?= riyal() ?> <?= e($m($n['total'])) ?></td></tr>
         </table>
     <?php endif; ?>
 

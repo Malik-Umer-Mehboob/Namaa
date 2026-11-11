@@ -134,6 +134,10 @@ final class InvoiceController
             'invoice_date' => '',
             'expiry_date' => '',
             'project_name' => $quotation['project_name'] ?? '',
+            'qty_label' => $quotation['qty_label'] ?? null,
+            'qty_label_ar' => $quotation['qty_label_ar'] ?? null,
+            'contact_email' => $quotation['contact_email'] ?? null,
+            'contact_phone' => $quotation['contact_phone'] ?? null,
             'notes' => $quotation['notes'] ?? '',
             'discount_amount' => $quotation['discount_amount'] ?? 0,
             'items' => $items ?: [['description' => '', 'quantity' => '1', 'unit_price' => '', 'vat_rate' => '15']],
@@ -537,6 +541,7 @@ final class InvoiceController
             'vat_total' => number_format($vatTotal, 2, '.', ''),
             'total' => number_format(round($subtotal - $discount + $vatTotal, 2), 2, '.', ''),
             'retention_amount' => number_format((float) \App\Services\Retention::fromInput($input, $subtotal - $discount, round($subtotal - $discount + $vatTotal, 2))['amount'], 2, '.', ''),
+        ] + array_diff_key(\App\Services\DocExtras::fromRequest($request), ['error' => 1]) + [
             'items' => $items,
         ]);
 
@@ -692,8 +697,34 @@ final class InvoiceController
     }
 
     /** After saving: issue straight away when "Save & issue" was pressed, otherwise keep the draft. */
+    /** Marks an issued invoice as paid or unpaid by the customer (shown on the dashboard). */
+    public function paymentStatus(Request $request): void
+    {
+        $user = Auth::requireUser();
+        $org = Auth::requireCompleteSetup();
+        $id = (int) $request->string('id');
+        $status = $request->string('status') === 'paid' ? 'paid' : 'unpaid';
+        $stmt = \App\Core\Database::pdo()->prepare(
+            "UPDATE invoices SET payment_status = ?, paid_at = ? WHERE id = ? AND organization_id = ? AND status = 'issued' AND document_type = 'invoice' AND deleted_at IS NULL"
+        );
+        $stmt->execute([$status, $status === 'paid' ? date('Y-m-d H:i:s') : null, $id, (int) $org['id']]);
+        if ($stmt->rowCount() > 0) {
+            AuditLog::record((int) $org['id'], (int) $user['id'], 'invoice.payment', ['invoice_id' => $id, 'status' => $status], $request->ip);
+            Session::toast('success', $status === 'paid' ? 'Invoice marked as paid.' : 'Invoice marked as unpaid.');
+        }
+        redirect('/invoices?open=' . $id);
+    }
+
     private function finishSave(Request $request, int $organizationId, int $userId, int $id, string $draftMessage): never
     {
+        // Quantity column name and the customer's email / contact number (an invalid one is left out).
+        $extras = \App\Services\DocExtras::fromRequest($request);
+        if ($extras['error'] !== null) {
+            Session::toast('error', $extras['error'] . ' It was not saved.');
+            $extras['contact_email'] = $extras['contact_email'] !== null && filter_var($extras['contact_email'], FILTER_VALIDATE_EMAIL) ? $extras['contact_email'] : null;
+            $extras['contact_phone'] = $extras['contact_phone'] !== null && preg_match('/^\+?[0-9 ()-]{5,25}$/', $extras['contact_phone']) ? $extras['contact_phone'] : null;
+        }
+        \App\Services\DocExtras::save('invoices', $organizationId, $id, $extras);
         // Refill tracking: a refill line makes this a refill invoice with its last / next refill dates.
         \App\Models\RefillTracker::saveForInvoice($organizationId, $id, $request->string('last_refill_date'), $request->string('next_refill_date'));
         // Retention (part of the invoice the customer pays later).

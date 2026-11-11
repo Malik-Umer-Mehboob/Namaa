@@ -48,11 +48,11 @@ final class DeliveryNoteController
         if ($from === 'quotation' && $sourceId > 0 && ($q = Quotation::find((int) $org['id'], $sourceId, true))) {
             $note = array_merge($note, ['customer_id' => (string) $q['customer_id'], 'reference' => (string) ($q['salesman_name'] ?? ''),
                 'notes' => self::plain((string) ($q['notes'] ?? '')), 'items' => DeliveryNote::linesFrom($q),
-                'source_type' => 'quotation', 'source_id' => (int) $q['id'], 'source_number' => (string) $q['quote_number']]);
+                'source_type' => 'quotation', 'source_id' => (int) $q['id'], 'source_number' => (string) $q['quote_number'], 'project_name' => (string) ($q['project_name'] ?? '')]);
         } elseif ($from === 'invoice' && $sourceId > 0 && ($inv = Invoice::find((int) $org['id'], $sourceId))) {
             $note = array_merge($note, ['customer_id' => (string) $inv['customer_id'], 'reference' => (string) ($inv['salesman_name'] ?? ''),
                 'notes' => self::plain((string) ($inv['notes'] ?? '')), 'items' => DeliveryNote::linesFrom($inv),
-                'source_type' => 'invoice', 'source_id' => (int) $inv['id'], 'source_number' => Invoice::label($inv)]);
+                'source_type' => 'invoice', 'source_id' => (int) $inv['id'], 'source_number' => Invoice::label($inv), 'project_name' => (string) ($inv['project_name'] ?? '')]);
         }
         $this->renderForm($user, $org, $note, false);
     }
@@ -212,6 +212,7 @@ final class DeliveryNoteController
             'customer_id' => $customerId,
             'note_date' => $date,
             'reference' => mb_substr(trim($request->string('reference')), 0, 150) ?: null,
+            'project_name' => mb_substr(trim($request->string('project_name')), 0, 191) ?: null,
             'notes' => mb_substr(trim(str_replace("\r\n", "\n", (string) $request->input('notes', ''))), 0, 5000) ?: null,
             'subtotal' => round($sub, 2),
             'vat_total' => round($vat, 2),

@@ -91,6 +91,15 @@ final class Auth
         }
         // Blocked or expired accounts are signed out (a super admin looking inside is not affected).
         $state = \App\Models\AdminClients::state($org);
+        if ($state === 'expired' && !AdminAuth::impersonating()) {
+            // Expired subscription: only the subscription pages are open (the data stays safe).
+            $path = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
+            if (!str_contains($path, '/billing')) {
+                Session::toast('error', 'Your subscription has ended. Renew it to continue; your data is safe.');
+                redirect('/billing');
+            }
+            return $org;
+        }
         if ($state !== 'active' && !AdminAuth::impersonating()) {
             Session::forget('user_id');
             Session::forget('organization_id');
@@ -106,7 +115,7 @@ final class Auth
             'expired' => 'Your subscription has ended. Please contact your software provider.',
             'pending' => 'Your account is waiting for approval. You can sign in as soon as it is approved.',
             'rejected' => 'Your account was not approved. Please contact your software provider.',
-            default => 'This account is disabled. Please contact your software provider.',
+            default => 'This account is blocked. Your data is safe and kept; please contact Namaa to activate it again.',
         };
     }
 

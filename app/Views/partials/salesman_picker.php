@@ -17,7 +17,7 @@ foreach ($salesmanOptions as $s) {
     }
 }
 $salesmanError = error('salesman_id');
-$salesmanPlaceholder = $salesmanRequired ? 'Select salesman' : 'No salesman';
+$salesmanPlaceholder = $salesmanRequired ? 'Select salesman' : 'Myself (no salesman)';
 ?>
 <div class="field wf-field-top">
     <label for="salesman_picker_button">Salesman<?= $salesmanRequired ? '*' : '' ?></label>

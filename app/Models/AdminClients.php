@@ -32,7 +32,9 @@ final class AdminClients
         if ((int) ($org['is_active'] ?? 1) !== 1) {
             return 'blocked';
         }
-        if (!empty($org['subscription_ends_at']) && (string) $org['subscription_ends_at'] < date('Y-m-d')) {
+        // After the end date the client keeps working for a few grace days; then access stops (data is kept).
+        if (!empty($org['subscription_ends_at'])
+            && (string) $org['subscription_ends_at'] < date('Y-m-d', strtotime('-' . \App\Models\Billing::graceDays() . ' days'))) {
             return 'expired';
         }
         return 'active';

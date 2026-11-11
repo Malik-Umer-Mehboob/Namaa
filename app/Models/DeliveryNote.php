@@ -65,11 +65,11 @@ final class DeliveryNote
         return (int) Database::transaction(static function (\PDO $pdo) use ($organizationId, $userId, $h, $items): int {
             $number = self::PREFIX . str_pad((string) CounterService::next($organizationId, 'delivery_note', 1), 6, '0', STR_PAD_LEFT);
             $pdo->prepare(
-                'INSERT INTO delivery_notes (organization_id, note_number, show_prices, customer_id, note_date, reference, notes,
+                'INSERT INTO delivery_notes (organization_id, note_number, show_prices, customer_id, note_date, reference, project_name, notes,
                     source_type, source_id, source_number, subtotal, vat_total, total, created_by, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())'
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())'
             )->execute([
-                $organizationId, $number, $h['show_prices'], $h['customer_id'], $h['note_date'], $h['reference'], $h['notes'],
+                $organizationId, $number, $h['show_prices'], $h['customer_id'], $h['note_date'], $h['reference'], $h['project_name'], $h['notes'],
                 $h['source_type'], $h['source_id'], $h['source_number'], $h['subtotal'], $h['vat_total'], $h['total'], $userId,
             ]);
             $id = (int) $pdo->lastInsertId();
@@ -82,10 +82,10 @@ final class DeliveryNote
     {
         Database::transaction(static function (\PDO $pdo) use ($organizationId, $id, $h, $items): void {
             $pdo->prepare(
-                'UPDATE delivery_notes SET show_prices = ?, customer_id = ?, note_date = ?, reference = ?, notes = ?,
+                'UPDATE delivery_notes SET show_prices = ?, customer_id = ?, note_date = ?, reference = ?, project_name = ?, notes = ?,
                     subtotal = ?, vat_total = ?, total = ?, updated_at = NOW()
                  WHERE id = ? AND organization_id = ? AND deleted_at IS NULL'
-            )->execute([$h['show_prices'], $h['customer_id'], $h['note_date'], $h['reference'], $h['notes'], $h['subtotal'], $h['vat_total'], $h['total'], $id, $organizationId]);
+            )->execute([$h['show_prices'], $h['customer_id'], $h['note_date'], $h['reference'], $h['project_name'], $h['notes'], $h['subtotal'], $h['vat_total'], $h['total'], $id, $organizationId]);
             $pdo->prepare('DELETE FROM delivery_note_items WHERE delivery_note_id = ?')->execute([$id]);
             self::insertItems($id, $items);
         });

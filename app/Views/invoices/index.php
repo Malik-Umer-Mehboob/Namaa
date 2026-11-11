@@ -39,6 +39,10 @@ $statusPill = static function (array $inv) use ($zatcaStatuses, $zLabel): string
     if ($z) {
         $out .= ' <span class="zatca-badge zb-' . e(strtolower($z['status'])) . '" title="ZATCA (' . e($z['environment']) . ')">' . e($zLabel[$z['status']] ?? $z['status']) . '</span>';
     }
+    // Customer payment of an issued invoice.
+    if (Invoice::isIssued($inv) && ($inv['document_type'] ?? 'invoice') === 'invoice') {
+        $out .= ($inv['payment_status'] ?? 'unpaid') === 'paid' ? ' <span class="pay-badge is-paid">Paid</span>' : ' <span class="pay-badge">Unpaid</span>';
+    }
     return $out;
 };
 
@@ -63,6 +67,13 @@ $menu = static function (array $inv) use ($icon, $isNoteTab, $docWord): void {
             <?php if ($issued && !$isNoteTab): ?>
                 <a role="menuitem" href="<?= e(url('/invoices/credit-note?invoice_id=' . (int) $inv['id'])) ?>"><span class="mi"><?= $icon('credit') ?>Credit note</span></a>
                 <a role="menuitem" href="<?= e(url('/invoices/debit-note?invoice_id=' . (int) $inv['id'])) ?>"><span class="mi"><?= $icon('debit') ?>Debit note</span></a>
+                <?php $isPaid = ($inv['payment_status'] ?? 'unpaid') === 'paid'; ?>
+                <form method="post" action="<?= e(url('/invoices/payment-status')) ?>">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
+                    <input type="hidden" name="status" value="<?= $isPaid ? 'unpaid' : 'paid' ?>">
+                    <button type="submit" role="menuitem"><span class="mi"><?= $icon('issue') ?><?= $isPaid ? 'Mark as unpaid' : 'Mark as paid' ?></span></button>
+                </form>
                 <div class="menu-sep" role="separator"></div>
             <?php endif; ?>
             <?php if (!$isNoteTab): ?>

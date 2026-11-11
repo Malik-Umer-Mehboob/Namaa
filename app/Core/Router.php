@@ -32,7 +32,8 @@ final class Router
 
     public function dispatch(Request $request): void
     {
-        if (in_array($request->method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
+        // The payment webhook is called by Moyasar's server (no browser session); it is checked by its own secret.
+        if (in_array($request->method, ['POST', 'PUT', 'PATCH', 'DELETE'], true) && $request->path !== '/billing/webhook') {
             Csrf::assert();
         }
 

@@ -27,3 +27,18 @@ window.pdfKeepSpaces = function (root) {
     n.parentNode.replaceChild(frag, n);
   });
 };
+
+/*
+ * Saves an html2pdf job without empty trailing pages: when the content is a few pixels taller than
+ * the page, html2pdf adds a blank last page. Pages after the ones the content really needs are removed.
+ * ratio = page height / page width (A4 portrait: 841.89 / 595.28).
+ */
+window.pdfSaveTrimmed = function (worker, el, ratio) {
+  var pageHeightPx = el.offsetWidth * (ratio || 841.89 / 595.28);
+  var needed = Math.max(1, Math.ceil((el.scrollHeight - 8) / pageHeightPx));
+  return worker.toPdf().get('pdf').then(function (pdf) {
+    for (var n = pdf.internal.getNumberOfPages(); n > needed; n--) {
+      pdf.deletePage(n);
+    }
+  }).save();
+};

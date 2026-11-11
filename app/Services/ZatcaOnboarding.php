@@ -57,7 +57,7 @@ final class ZatcaOnboarding
         $b[6] = chr((ord($b[6]) & 0x0f) | 0x40);
         $b[8] = chr((ord($b[8]) & 0x3f) | 0x80);
         $uuid = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($b), 4));
-        return '1-MashPOS|2-' . self::APP_VERSION . '|3-' . $uuid;
+        return '1-Namaa|2-' . self::APP_VERSION . '|3-' . $uuid;
     }
 
     /**

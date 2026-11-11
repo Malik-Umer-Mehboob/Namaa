@@ -17,7 +17,7 @@ $money = static fn ($v): string => $v === null ? '<span class="wf-muted">—</sp
 ?>
 <div class="cr-head">
     <h1>Imported invoices</h1>
-    <p>Invoices brought in from Wafeq, Zoho or another program. They are kept for history only: they are not sent to ZATCA again and do not change Mash POS invoice numbers.</p>
+    <p>Invoices brought in from Wafeq, Zoho or another program. They are kept for history only: they are not sent to ZATCA again and do not change Namaa invoice numbers.</p>
 </div>
 
 <div class="im-two">

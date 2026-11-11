@@ -196,6 +196,12 @@ $previewNames = org_name_lines($org);
             include VIEW_PATH . '/partials/field.php';
             $name = 'crn'; $label = 'Commercial registration number (CRN)'; $required = true; $value = $org['crn']; $inputmode = 'numeric'; $maxlength = 10; $hint = 'Exactly 10 digits. Stored as text.';
             include VIEW_PATH . '/partials/field.php';
+            $name = 'contact_email'; $label = 'Company email'; $required = false; $value = $org['contact_email'] ?? ''; $type = 'email'; $inputmode = null; $maxlength = 191; $dir = 'ltr'; $hint = 'Optional. Printed in the header of invoices and quotations.';
+            include VIEW_PATH . '/partials/field.php';
+            $name = 'contact_phone'; $label = 'Company phone'; $required = false; $value = $org['contact_phone'] ?? ''; $type = 'tel'; $inputmode = 'tel'; $maxlength = 25; $hint = 'Optional. Printed in the header of invoices and quotations.';
+            include VIEW_PATH . '/partials/field.php';
+            // Reset the shared field options for the fields below.
+            $type = 'text'; $inputmode = null; $maxlength = null; $dir = null; $hint = null;
             ?>
             <label class="checkbox" style="align-items:center">
                 <input type="checkbox" id="vat_registered" name="vat_registered" value="1" <?= old('vat_registered', (int) $org['vat_registered'] ? '1' : '') ? 'checked' : '' ?>>

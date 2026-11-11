@@ -80,6 +80,14 @@ final class AuthService
                 'country_code' => 'SA',
             ]);
             Organization::attachUser($orgId, $userId, 'owner');
+            // Free trial (TRIAL_DAYS in .env, 0 = none), then the company subscribes on the Subscription page.
+            $trial = \App\Models\Billing::trialDays();
+            if ($trial > 0) {
+                $pdo->prepare('UPDATE organizations SET subscription_ends_at = ? WHERE id = ?')
+                    ->execute([date('Y-m-d', strtotime('+' . $trial . ' days')), $orgId]);
+            }
+            // The agreement was ticked on the sign-up form.
+            $pdo->prepare('UPDATE organizations SET terms_accepted_at = NOW() WHERE id = ?')->execute([$orgId]);
             // With approval switched on, the new company waits for the super admin.
             $needsApproval = \App\Models\AppSetting::signupRequiresApproval();
             if ($needsApproval) {
@@ -133,7 +141,8 @@ final class AuthService
             return ['ok' => false, 'message' => 'Invalid credentials.'];
         }
         $state = \App\Models\AdminClients::state($org);
-        if ($state !== 'active') {
+        // An expired subscription may still sign in: it only reaches the subscription page to renew.
+        if ($state !== 'active' && $state !== 'expired') {
             return ['ok' => false, 'message' => Auth::blockedMessage($state)];
         }
 
@@ -156,10 +165,10 @@ final class AuthService
         $stmt->execute([$email, hash('sha256', $token)]);
 
         $link = url('/reset-password?token=' . urlencode($token) . '&email=' . urlencode($email));
-        $body = "You requested a password reset for your Mash POS account.\n\n"
+        $body = "You requested a password reset for your Namaa account.\n\n"
             . "Open this link within 60 minutes:\n{$link}\n\n"
             . "If you did not request this, you can ignore this email.";
-        Mailer::send($email, 'Reset your Mash POS password', $body);
+        Mailer::send($email, 'Reset your Namaa password', $body);
 
     }
 

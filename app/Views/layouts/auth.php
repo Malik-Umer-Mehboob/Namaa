@@ -7,7 +7,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= e($title ?? 'Sign in') ?> · Mash POS</title>
+    <title><?= e($title ?? 'Sign in') ?> · Namaa</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
@@ -19,8 +19,8 @@
 <div class="auth-shell">
     <aside class="auth-brand">
         <div class="wf-brand">
-            <span class="wf-logo" aria-hidden="true">M</span>
-            <span class="wf-logo-text">Mash POS</span>
+            <span class="wf-logo" aria-hidden="true">N</span>
+            <span class="wf-logo-text">Namaa</span>
         </div>
         <h2>Quotations and ZATCA invoicing for Saudi businesses</h2>
         <p>Bilingual documents, live previews and e-invoicing with ZATCA (Fatoora), in one simple workspace.</p>

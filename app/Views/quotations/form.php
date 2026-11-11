@@ -152,6 +152,9 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
             include VIEW_PATH . '/partials/field.php';
             $name = 'project_name'; $label = 'Project name'; $value = $quotation['project_name'] ?? ''; $attrs = 'dir="auto"'; $maxlength = 191; $placeholder = 'Optional. Any words or numbers';
             include VIEW_PATH . '/partials/field.php';
+            $placeholder = null; $maxlength = null; $attrs = '';
+            $doc = $quotation ?? [];
+            include VIEW_PATH . '/partials/doc_contact.php';
             ?>
         </div>
     </section>
@@ -165,7 +168,7 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
                     <tr>
                         <th class="c-sn">#</th>
                         <th>Description*</th>
-                        <th>Qty*</th>
+                        <th class="th-ql"><?php $doc = $quotation ?? []; include VIEW_PATH . '/partials/qty_label.php'; ?>*</th>
                         <th>Price*</th>
                         <th>Tax rate</th>
                         <th class="num">Amount</th>

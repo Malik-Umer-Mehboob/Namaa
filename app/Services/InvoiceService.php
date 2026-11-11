@@ -67,9 +67,8 @@ final class InvoiceService
         }
 
         $salesmanId = (int) ($input['salesman_id'] ?? 0);
-        if ($salesmanId <= 0) {
-            $errors['salesman_id'] = 'Select a salesman.';
-        } elseif ($salesmanId !== $currentSalesmanId && !Salesman::find($organizationId, $salesmanId)) {
+        // Optional: an invoice without a salesman was made by the user himself.
+        if ($salesmanId > 0 && $salesmanId !== $currentSalesmanId && !Salesman::find($organizationId, $salesmanId)) {
             $errors['salesman_id'] = 'Select a valid salesman.';
         }
 
@@ -166,7 +165,7 @@ final class InvoiceService
                 'original_invoice_date' => $isNote ? (string) $original['invoice_date'] : null,
                 'note_reason' => $isNote ? $reason : null,
                 'customer_id' => (int) ($customer['id'] ?? 0),
-                'salesman_id' => $salesmanId,
+                'salesman_id' => $salesmanId > 0 ? $salesmanId : null,
                 'invoice_date' => $date,
                 'expiry_date' => $expiry !== '' ? $expiry : null,
                 'project_name' => $project !== '' ? $project : null,

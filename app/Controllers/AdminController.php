@@ -121,7 +121,7 @@ final class AdminController
         $result = AdminClients::paginate($search, $page, $filter);
 
         View::render('admin/dashboard', [
-            'title' => 'Clients',
+            'title' => 'Dashboard',
             'admin' => $admin,
             'totals' => AdminClients::totals(),
             'clients' => $result['rows'],
@@ -133,6 +133,8 @@ final class AdminController
             'approvalOn' => AppSetting::signupRequiresApproval(),
             'log' => SuperAdmin::recentLog(12),
             'retryLastRun' => ZatcaHealth::lastRetryRun(),
+            'revenue' => \App\Models\Billing::revenue(),
+            'subCounts' => array_count_values(array_column(\App\Models\Billing::subscriptions(), 'status')),
         ], 'layouts/admin');
     }
 
@@ -305,6 +307,91 @@ final class AdminController
     }
 
     /** Full super admin audit trail. */
+    /** Every client's subscription: plan, start, months paying, renewal date, card, auto renewal and status. */
+    public function subscriptions(Request $request): void
+    {
+        $admin = AdminAuth::require();
+        $filter = $request->string('status');
+        $all = \App\Models\Billing::subscriptions();
+        $counts = array_count_values(array_column($all, 'status'));
+        View::render('admin/subscriptions', [
+            'title' => 'Subscriptions',
+            'admin' => $admin,
+            'rows' => $filter !== '' ? array_values(array_filter($all, static fn ($r) => $r['status'] === $filter)) : $all,
+            'counts' => $counts,
+            'total' => count($all),
+            'filter' => $filter,
+            'graceDays' => \App\Models\Billing::graceDays(),
+            'breadcrumbs' => [['label' => 'Subscriptions']],
+        ], 'layouts/admin');
+    }
+
+    /** Plans shown on the website and the payments received through Moyasar. */
+    public function plans(Request $request): void
+    {
+        $admin = AdminAuth::require();
+        View::render('admin/plans', [
+            'title' => 'Plans & payments',
+            'admin' => $admin,
+            'plans' => \App\Models\Billing::plans(false),
+            'payments' => \App\Models\Billing::history(null, 200),
+            'breadcrumbs' => [['label' => 'Plans & payments']],
+        ], 'layouts/admin');
+    }
+
+    public function planSave(Request $request): void
+    {
+        $admin = AdminAuth::require();
+        $id = (int) $request->string('id');
+        $money = static fn (string $v): ?float => preg_match('/^\d{1,7}(\.\d{1,2})?$/', str_replace(',', '', trim($v))) ? (float) str_replace(',', '', trim($v)) : null;
+        $monthly = $money($request->string('price_monthly'));
+        $yearly = $money($request->string('price_yearly'));
+        $nameEn = mb_substr(trim($request->string('name_en')), 0, 60);
+        $nameAr = mb_substr(trim($request->string('name_ar')), 0, 60);
+        if ($monthly === null || $yearly === null || $nameEn === '' || $nameAr === '') {
+            Session::toast('error', 'Enter both names and valid prices.');
+            redirect(admin_path('/plans'));
+        }
+        \App\Core\Database::pdo()->prepare(
+            'UPDATE subscription_plans SET name_en = ?, name_ar = ?, price_monthly = ?, price_yearly = ?, features_en = ?, features_ar = ?,
+                is_featured = ?, is_active = ?, sort_order = ?, updated_at = NOW() WHERE id = ?'
+        )->execute([$nameEn, $nameAr, $monthly, $yearly, mb_substr((string) $request->input('features_en', ''), 0, 2000), mb_substr((string) $request->input('features_ar', ''), 0, 2000),
+            $request->string('is_featured') === '1' ? 1 : 0, $request->string('is_active') === '1' ? 1 : 0, (int) $request->string('sort_order'), $id]);
+        SuperAdmin::log((int) $admin['id'], null, 'plan.updated', $nameEn . ' ' . $monthly . '/' . $yearly, $request->ip);
+        Session::toast('success', 'Plan saved. The website shows the new prices.');
+        redirect(admin_path('/plans'));
+    }
+
+    /** Texts and contact details of the public website. */
+    public function website(Request $request): void
+    {
+        $admin = AdminAuth::require();
+        View::render('admin/website', [
+            'title' => 'Website',
+            'admin' => $admin,
+            'values' => \App\Models\SiteSettings::all(),
+            'apiUrl' => url('/api/site'),
+            'breadcrumbs' => [['label' => 'Website']],
+        ], 'layouts/admin');
+    }
+
+    public function websiteSave(Request $request): void
+    {
+        $admin = AdminAuth::require();
+        $values = [];
+        foreach (array_keys(\App\Models\SiteSettings::FIELDS) as $k) {
+            $values[$k] = (string) $request->input($k, '');
+        }
+        if ($values['trial_days'] !== '' && !ctype_digit($values['trial_days'])) {
+            Session::toast('error', 'Free trial days must be a number.');
+            redirect(admin_path('/website'));
+        }
+        \App\Models\SiteSettings::save($values);
+        SuperAdmin::log((int) $admin['id'], null, 'website.updated', '', $request->ip);
+        Session::toast('success', 'Website content saved.');
+        redirect(admin_path('/website'));
+    }
+
     public function activity(Request $request): void
     {
         $admin = AdminAuth::require();
@@ -379,11 +466,14 @@ final class AdminController
     {
         $admin = AdminAuth::require();
         $org = $this->client((int) $request->string('id'));
-        $active = (int) $org['is_active'] !== 1;
+        // Explicit "block" / "activate" (buttons in lists), or switch the current state.
+        $set = $request->string('set');
+        $active = $set === 'activate' ? true : ($set === 'block' ? false : (int) $org['is_active'] !== 1);
         AdminClients::setActive((int) $org['id'], $active);
         SuperAdmin::log((int) $admin['id'], (int) $org['id'], $active ? 'client.unblocked' : 'client.blocked', '', $request->ip);
-        Session::toast('success', $active ? 'Client unblocked: they can sign in again.' : 'Client blocked: they cannot sign in until you unblock them.');
-        redirect(admin_path('/clients/view?id=') . (int) $org['id']);
+        Session::toast('success', $active ? 'Client activated: they can sign in again.' : 'Client blocked: they cannot sign in. All their data is kept.');
+        $back = $request->string('back');
+        redirect(in_array($back, ['/', '/subscriptions'], true) ? admin_path($back === '/' ? '' : $back) : admin_path('/clients/view?id=') . (int) $org['id']);
     }
 
     /** Sets a new password for one of the client's users. */

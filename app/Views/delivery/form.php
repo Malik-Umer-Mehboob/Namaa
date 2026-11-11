@@ -85,6 +85,10 @@ $row = static function (string $i, array $r): void {
                 <label for="reference">Reference</label>
                 <input id="reference" name="reference" type="text" maxlength="150" dir="auto" value="<?= e((string) old('reference', (string) ($note['reference'] ?? ''))) ?>" placeholder="Optional, e.g. salesman or PO number">
             </div>
+            <div class="field ct-span-2">
+                <label for="project_name">Project name</label>
+                <input id="project_name" name="project_name" type="text" maxlength="191" dir="auto" value="<?= e((string) old('project_name', (string) ($note['project_name'] ?? ''))) ?>" placeholder="Optional. Branch or site, e.g. KFC Olaya">
+            </div>
         </div>
     </section>
 

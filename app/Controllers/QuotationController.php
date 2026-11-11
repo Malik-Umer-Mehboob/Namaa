@@ -102,7 +102,14 @@ final class QuotationController
             redirect('/quotations/create' . ($mode === 2 ? '?mode=2' : ''));
         }
 
+        $extras = \App\Services\DocExtras::fromRequest($request);
+        if ($extras['error'] !== null) {
+            Session::flashErrors(['contact_email' => $extras['error']], $input);
+            Session::toast('error', $extras['error']);
+            redirect('/quotations/create' . ($mode === 2 ? '?mode=2' : ''));
+        }
         $id = Quotation::create((int) $org['id'], $result['header'], $result['items']);
+        \App\Services\DocExtras::save('quotations', (int) $org['id'], $id, $extras);
         $saved = Quotation::find((int) $org['id'], $id);
         AuditLog::record((int) $org['id'], (int) $user['id'], 'quotation.created', ['quotation_id' => $id, 'number' => $saved['quote_number'] ?? null], $request->ip);
 
@@ -194,7 +201,13 @@ final class QuotationController
             redirect('/quotations/edit?id=' . $id);
         }
 
+        $extras = \App\Services\DocExtras::fromRequest($request);
+        if ($extras['error'] !== null) {
+            Session::toast('error', $extras['error']);
+            redirect('/quotations/edit?id=' . $id);
+        }
         Quotation::update((int) $org['id'], $id, $result['header'], $result['items']);
+        \App\Services\DocExtras::save('quotations', (int) $org['id'], $id, $extras);
         AuditLog::record((int) $org['id'], (int) $user['id'], 'quotation.updated', ['quotation_id' => $id], $request->ip);
 
         Session::toast('success', 'Quotation ' . $existing['quote_number'] . ' updated.');
@@ -248,7 +261,7 @@ final class QuotationController
             'salesman_name' => $salesman['name'] ?? null,
             'salesman_code' => $salesman['code'] ?? null,
             'items' => $result['items'],
-        ];
+        ] + array_diff_key(\App\Services\DocExtras::fromRequest($request), ['error' => 1]);
         // Discount or VAT errors (e.g. discount above subtotal) are shown on save; the preview still renders.
         View::render('quotations/print', [
             'title' => 'Preview',

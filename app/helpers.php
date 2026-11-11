@@ -141,3 +141,21 @@ function admin_enabled(): bool
 {
     return (bool) preg_match('/^[A-Za-z0-9_-]{8,64}$/', admin_base());
 }
+
+/** Saudi Riyal currency symbol (U+20C1) in the riyal font, for printed documents. */
+function riyal(): string
+{
+    return '<span class="riyal" aria-label="SAR">&#x20C1;</span>';
+}
+
+/** Item description for printed documents: first line bold (like Wafeq), the rest normal. */
+function doc_desc(?string $text): string
+{
+    $lines = preg_split('/\r\n|\r|\n/', trim((string) $text)) ?: [''];
+    $first = array_shift($lines);
+    $out = '<span class="d-first">' . e((string) $first) . '</span>';
+    foreach ($lines as $line) {
+        $out .= '<br>' . e($line);
+    }
+    return $out;
+}

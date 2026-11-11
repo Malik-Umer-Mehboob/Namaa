@@ -44,10 +44,7 @@
             <?php if (error('password_confirmation')): ?><p class="error"><?= e(error('password_confirmation')) ?></p><?php endif; ?>
         </div>
 
-        <label class="checkbox">
-            <input type="checkbox" name="terms" value="1" <?= old('terms') ? 'checked' : '' ?>>
-            <span>I agree to the terms of use and confirm this information is accurate.</span>
-        </label>
+        <?php $agreeName = 'terms'; $agreeChecked = (bool) old('terms'); include VIEW_PATH . '/partials/agreement.php'; ?>
         <?php if (error('terms')): ?><p class="error"><?= e(error('terms')) ?></p><?php endif; ?>
 
         <button class="btn btn-primary" type="submit">Create account</button>

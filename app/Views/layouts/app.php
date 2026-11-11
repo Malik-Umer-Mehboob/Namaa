@@ -25,7 +25,7 @@ $navIcon = static fn (string $n): string => \App\Core\Icon::svg('nav-' . $n, 20)
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= e($title ?? 'Dashboard') ?> · Mash POS</title>
+    <title><?= e($title ?? 'Dashboard') ?> · Namaa</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
@@ -40,8 +40,8 @@ $navIcon = static fn (string $n): string => \App\Core\Icon::svg('nav-' . $n, 20)
     <aside class="sidebar" data-sidebar>
         <div class="wf-brand-row">
             <a class="wf-brand" href="<?= e($setupComplete ? url('/dashboard') : url('/settings/organization')) ?>">
-                <span class="wf-logo" aria-hidden="true">M</span>
-                <span class="wf-logo-text">Mash POS</span>
+                <span class="wf-logo" aria-hidden="true">N</span>
+                <span class="wf-logo-text">Namaa</span>
             </a>
         </div>
 
@@ -110,6 +110,7 @@ $navIcon = static fn (string $n): string => \App\Core\Icon::svg('nav-' . $n, 20)
         </nav>
         <div class="spacer"></div>
         <nav aria-label="Account" class="wf-nav wf-nav-bottom">
+            <a href="<?= e(url('/billing')) ?>" class="<?= is_active_path('/billing') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('shield', 19) ?><span>Subscription</span></a>
             <a href="<?= e(url('/settings')) ?>" class="<?= is_active_path('/settings') ? 'active' : '' ?>"><?= $navIcon('settings') ?><span>Settings</span></a>
             <form method="post" action="<?= e(url('/logout')) ?>">
                 <?= csrf_field() ?>
@@ -195,6 +196,18 @@ $navIcon = static fn (string $n): string => \App\Core\Icon::svg('nav-' . $n, 20)
                 <div class="zatca-test-strip <?= $zatcaWaiting['oldest_hours'] >= 20 ? 'is-urgent' : '' ?>" role="alert">
                     <?= (int) $zatcaWaiting['count'] ?> document<?= $zatcaWaiting['count'] === 1 ? '' : 's' ?> not yet accepted by ZATCA (oldest <?= e((string) $zatcaWaiting['oldest_hours']) ?> h).
                     <a href="<?= e(url('/invoices')) ?>">Open invoices</a>
+                </div>
+            <?php endif; ?>
+            <?php
+            // Subscription reminder: 7 days or less left, or inside the grace days after the end.
+            $subLeft = isset($organization) && is_array($organization) ? \App\Models\Billing::daysLeft($organization) : null;
+            $subAuto = isset($organization['auto_renew']) && (int) $organization['auto_renew'] === 1 && !empty($organization['card_last4']);
+            ?>
+            <?php if ($subLeft !== null && $subLeft <= 5 && !is_active_path('/billing')): ?>
+                <?php // Alert 5 days before the end (and during the relief day). ?>
+                <div class="wf-sub-banner<?= $subLeft < 0 ? ' is-late' : '' ?>" role="note">
+                    <span><?php if ($subLeft < 0): ?>Your subscription has ended. Renew today to keep access; your data is safe.<?php elseif ($subAuto): ?>Your subscription renews <?= $subLeft === 0 ? 'today' : 'in ' . (int) $subLeft . ' day' . ($subLeft === 1 ? '' : 's') ?> with your saved card (<?= e(strtoupper((string) $organization['card_brand'])) ?> •••• <?= e((string) $organization['card_last4']) ?>).<?php else: ?><?= $subLeft === 0 ? 'Your subscription ends today.' : 'Your subscription ends in ' . (int) $subLeft . ' day' . ($subLeft === 1 ? '' : 's') . '.' ?> Renew to keep access.<?php endif; ?></span>
+                    <a href="<?= e(url('/billing')) ?>"><?= $subAuto && $subLeft >= 0 ? 'View subscription' : 'Renew now' ?></a>
                 </div>
             <?php endif; ?>
             <?php if ($zatcaDevice && $zatcaDevice['environment'] !== 'production'): ?>

@@ -16,14 +16,14 @@ namespace App\Core;
  *   MAIL_USERNAME=you@gmail.com
  *   MAIL_PASSWORD=your-app-password
  *   MAIL_FROM_ADDRESS=you@gmail.com
- *   MAIL_FROM_NAME="Mash POS"
+ *   MAIL_FROM_NAME="Namaa"
  */
 final class Mailer
 {
     public static function send(string $to, string $subject, string $body): bool
     {
         $from = Env::get('MAIL_FROM_ADDRESS', 'noreply@localhost') ?: 'noreply@localhost';
-        $name = Env::get('MAIL_FROM_NAME', 'Mash POS') ?: 'Mash POS';
+        $name = Env::get('MAIL_FROM_NAME', 'Namaa') ?: 'Namaa';
         $host = trim((string) Env::get('MAIL_HOST', ''));
         $error = '';
 
@@ -35,7 +35,7 @@ final class Mailer
                 'Reply-To: ' . $from,
                 'MIME-Version: 1.0',
                 'Content-Type: text/plain; charset=UTF-8',
-                'X-Mailer: MashPOS',
+                'X-Mailer: Namaa',
             ];
             $sent = @mail($to, self::encodeName($subject), $body, implode("\r\n", $headers));
             if (!$sent) {
@@ -122,7 +122,7 @@ final class Mailer
                 'MIME-Version: 1.0',
                 'Content-Type: text/plain; charset=UTF-8',
                 'Content-Transfer-Encoding: 8bit',
-                'X-Mailer: MashPOS',
+                'X-Mailer: Namaa',
             ];
             $text = str_replace(["\r\n", "\r"], "\n", $body);
             $text = preg_replace('/^\./m', '..', $text) ?? $text;

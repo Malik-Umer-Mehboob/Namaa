@@ -1,5 +1,5 @@
 <h1>Sign in</h1>
-<p class="lede">Access your Mash POS workspace with email or username.</p>
+<p class="lede">Access your Namaa workspace with email or username.</p>
 <?php if (error('login')): ?><div class="form-error" role="alert"><?= e(error('login')) ?></div><?php endif; ?>
 <form method="post" action="<?= e(url('/login')) ?>" data-busy>
     <?= csrf_field() ?>

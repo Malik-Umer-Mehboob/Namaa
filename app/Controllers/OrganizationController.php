@@ -49,6 +49,8 @@ final class OrganizationController
             'country_code' => $request->string('country_code') ?: 'SA',
             'postal_code' => $request->string('postal_code'),
             'crn' => $request->string('crn'),
+            'contact_email' => $request->string('contact_email'),
+            'contact_phone' => $request->string('contact_phone'),
             'vat_registered' => $request->bool('vat_registered') ? '1' : '0',
             'vat_number' => $request->string('vat_number'),
         ];

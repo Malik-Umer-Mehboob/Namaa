@@ -28,6 +28,8 @@ use App\Controllers\InvoiceLedgerController;
 use App\Controllers\LocaleController;
 use App\Controllers\DeliveryNoteController;
 use App\Controllers\InvoiceImportController;
+use App\Controllers\BillingController;
+use App\Controllers\SiteApiController;
 
 $router = new Router();
 
@@ -75,6 +77,17 @@ $router->get('/contracts/renew', [ContractController::class, 'renew']);
 $router->get('/contracts/report', [ContractController::class, 'report']);
 $router->get('/contracts/prices', [ContractController::class, 'prices']);
 $router->get('/lang', [LocaleController::class, 'switch']);
+$router->get('/billing', [BillingController::class, 'index']);
+$router->get('/billing/checkout', [BillingController::class, 'checkout']);
+$router->post('/billing/checkout', [BillingController::class, 'checkout']);
+$router->get('/billing/card', [BillingController::class, 'changeCard']);
+$router->post('/billing/auto-renew', [BillingController::class, 'autoRenew']);
+$router->post('/billing/stop', [BillingController::class, 'stop']);
+$router->get('/billing/callback', [BillingController::class, 'callback']);
+$router->post('/billing/webhook', [BillingController::class, 'webhook']);
+$router->get('/billing/receipt', [BillingController::class, 'receipt']);
+// Public data for the separate website (plans, prices and texts set in Super Admin).
+$router->get('/api/site', [SiteApiController::class, 'show']);
 $router->get('/delivery-notes', [DeliveryNoteController::class, 'index']);
 $router->get('/delivery-notes/create', [DeliveryNoteController::class, 'create']);
 $router->post('/delivery-notes', [DeliveryNoteController::class, 'store']);
@@ -83,6 +96,7 @@ $router->post('/delivery-notes/update', [DeliveryNoteController::class, 'update'
 $router->post('/delivery-notes/delete', [DeliveryNoteController::class, 'delete']);
 $router->get('/delivery-notes/view', [DeliveryNoteController::class, 'show']);
 $router->get('/invoices/refills', [InvoiceLedgerController::class, 'refills']);
+$router->post('/invoices/payment-status', [InvoiceController::class, 'paymentStatus']);
 $router->get('/invoices/imported', [InvoiceImportController::class, 'index']);
 $router->post('/invoices/import', [InvoiceImportController::class, 'upload']);
 $router->get('/invoices/import/map', [InvoiceImportController::class, 'map']);
@@ -149,6 +163,11 @@ if (admin_enabled()) {
     $router->get(admin_path('/zatca'), [AdminController::class, 'zatca']);
     $router->post(admin_path('/clients/zatca-send'), [AdminController::class, 'zatcaSend']);
     $router->get(admin_path('/activity'), [AdminController::class, 'activity']);
+    $router->get(admin_path('/subscriptions'), [AdminController::class, 'subscriptions']);
+    $router->get(admin_path('/plans'), [AdminController::class, 'plans']);
+    $router->post(admin_path('/plans'), [AdminController::class, 'planSave']);
+    $router->get(admin_path('/website'), [AdminController::class, 'website']);
+    $router->post(admin_path('/website'), [AdminController::class, 'websiteSave']);
     $router->get(admin_path('/settings'), [AdminController::class, 'settings']);
     $router->post(admin_path('/settings'), [AdminController::class, 'settingsSave']);
     $router->post(admin_path('/clients/approval'), [AdminController::class, 'approval']);

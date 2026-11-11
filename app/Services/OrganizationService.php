@@ -103,6 +103,15 @@ final class OrganizationService
             ->vatNumber('vat_number', $vatRegistered);
 
         $v->max('address_ar', 255, 'Arabic address')->arabicAddress('address_ar');
+        // Optional contact details printed on documents.
+        $email = trim((string) ($input['contact_email'] ?? ''));
+        if ($email !== '' && (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 191)) {
+            $v->fail('contact_email', 'Enter a valid email address.');
+        }
+        $phone = trim((string) ($input['contact_phone'] ?? ''));
+        if ($phone !== '' && !preg_match('/^\+?[0-9 ()-]{5,25}$/', $phone)) {
+            $v->fail('contact_phone', 'Enter a valid phone number.');
+        }
 
         $crn = $v->value('crn');
         if ($crn !== '' && Organization::crnTaken($crn, $orgId)) {
@@ -141,6 +150,8 @@ final class OrganizationService
             'country_code' => $v->value('country_code') ?: 'SA',
             'postal_code' => $v->value('postal_code'),
             'crn' => $v->value('crn'),
+            'contact_email' => trim((string) ($input['contact_email'] ?? '')) ?: null,
+            'contact_phone' => trim((string) ($input['contact_phone'] ?? '')) ?: null,
             'vat_registered' => $vatRegistered,
             'vat_number' => $v->value('vat_number') !== '' ? $v->value('vat_number') : null,
             'setup_completed_at' => null,

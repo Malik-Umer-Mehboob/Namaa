@@ -36,7 +36,7 @@ $mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
     <title><?= e($q['quote_number']) ?> · <?= e($q['customer_name']) ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= e(asset('css/quote-print.css')) ?>">
     <style>
         /* Notes from the text editor */
@@ -69,63 +69,48 @@ $mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
 <?php endif; ?>
 
 <main class="sheet">
-    <header class="doc-head">
-        <div class="head-en">
-            <?php if (!empty($org['logo_path'])): ?>
-                <img class="doc-logo" src="<?= e(url('/media/logo')) ?>" alt="">
-            <?php endif; ?>
-            <?php if ($names['en'] !== ''): ?><div class="co-name"><?= e($names['en']) ?></div><?php endif; ?>
-            <div class="co-meta">
-                <?php if ($addressEn !== ''): ?><div><?= e($addressEn) ?></div><?php endif; ?>
-                <?php if ($hasVat): ?><div>VAT number <?= e($org['vat_number']) ?></div><?php endif; ?>
-                <?php if (!empty($org['crn'])): ?><div>CR Number <?= e($org['crn']) ?></div><?php endif; ?>
-            </div>
-        </div>
-        <div class="head-ar ar" dir="rtl">
-            <?php if ($names['ar'] !== ''): ?><div class="co-name"><?= e($names['ar']) ?></div><?php endif; ?>
-            <div class="co-meta">
-                <?php if ($addressAr !== ''): ?><div><?= e($addressAr) ?></div><?php endif; ?>
-                <?php if ($countryArabic !== ''): ?><div><?= e($countryArabic) ?></div><?php endif; ?>
-                <?php if ($hasVat): ?><div>رقم التسجيل الضريبي <?= e($org['vat_number']) ?></div><?php endif; ?>
-                <?php if (!empty($org['crn'])): ?><div>رقم السجل التجاري <?= e($org['crn']) ?></div><?php endif; ?>
-            </div>
-        </div>
-    </header>
+    <?php include VIEW_PATH . '/partials/doc_head.php'; ?>
 
     <h1 class="doc-title">Quote <span class="ar">عرض سعر</span></h1>
 
+    <?php $reference = trim((string) ($q['salesman_name'] ?? '')); ?>
     <table class="info">
         <tr>
             <th>Customer</th>
             <td colspan="4" dir="auto"><?= e($q['customer_name']) ?></td>
             <th class="ar" dir="rtl">العميل</th>
         </tr>
+        <?php if (!empty($q['contact_email']) || !empty($q['contact_phone'])): ?>
         <tr>
-            <th>Number</th>
-            <td><?= e($q['quote_number']) ?></td>
-            <th class="ar" dir="rtl">رقم</th>
-            <th>Date of issue</th>
-            <td><?= e($q['quote_date']) ?></td>
-            <th class="ar" dir="rtl">تاريخ الإصدار</th>
-        </tr>
-        <?php if (!empty($q['expiry_date'])): ?>
-        <tr>
-            <th></th>
-            <td></td>
-            <th class="ar" dir="rtl"></th>
-            <th>Expiry date</th>
-            <td><?= e($q['expiry_date']) ?></td>
-            <th class="ar" dir="rtl">تاريخ الانتهاء</th>
+            <th>Email</th>
+            <td dir="ltr"><?= e((string) ($q['contact_email'] ?? '')) ?: '—' ?></td>
+            <th class="ar" dir="rtl">البريد الإلكتروني</th>
+            <th>Contact number</th>
+            <td dir="ltr"><?= e((string) ($q['contact_phone'] ?? '')) ?: '—' ?></td>
+            <th class="ar" dir="rtl">رقم التواصل</th>
         </tr>
         <?php endif; ?>
-        <?php if ($hasProjectRow): ?>
+        <tr class="info-gap">
+            <th>Quote number</th>
+            <td><?= e($q['quote_number']) ?></td>
+            <th class="ar" dir="rtl">رقم عرض السعر</th>
+            <th>Date</th>
+            <td><?= e($q['quote_date']) ?></td>
+            <th class="ar" dir="rtl">التاريخ</th>
+        </tr>
+        <tr>
+            <th>Expiry date</th>
+            <td><?= !empty($q['expiry_date']) ? e($q['expiry_date']) : '—' ?></td>
+            <th class="ar" dir="rtl">تاريخ الانتهاء</th>
+            <th>Reference</th>
+            <td dir="auto"><?= $reference !== '' ? e($reference) : '—' ?></td>
+            <th class="ar" dir="rtl">رقم المرجع</th>
+        </tr>
+        <?php if (($q['project_name'] ?? '') !== ''): ?>
         <tr>
             <th>Project</th>
-            <td dir="auto"><?= ($q['project_name'] ?? '') !== '' ? e($q['project_name']) : '—' ?></td>
+            <td colspan="4" dir="auto"><?= e($q['project_name']) ?></td>
             <th class="ar" dir="rtl">المشروع</th>
-            <th>Salesman</th>
-            <td dir="auto"><?= !empty($q['salesman_name']) ? e($q['salesman_name']) . ' (' . e($q['salesman_code']) . ')' : '—' ?></td>
-            <th class="ar" dir="rtl">المندوب</th>
         </tr>
         <?php endif; ?>
     </table>
@@ -136,7 +121,7 @@ $mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
             <tr>
                 <th class="c-n">#</th>
                 <th class="c-d">Description<br><span class="ar">الوصف</span></th>
-                <th class="c-q">Quantity<br><span class="ar">الكمية</span></th>
+                <?php [$qhEn, $qhAr] = \App\Services\DocExtras::qtyHeader($q, 'Quantity'); ?><th class="c-q"><?= e($qhEn) ?><br><span class="ar"><?= e($qhAr) ?></span></th>
                 <th class="num">Amount<br><span class="ar">المبلغ</span></th>
             </tr>
         </thead>
@@ -144,7 +129,7 @@ $mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
         <?php foreach ($q['items'] as $n => $item): ?>
             <tr>
                 <td class="c-n"><?= $n + 1 ?></td>
-                <td class="c-d" dir="auto"><?= nl2br(e($item['description'])) ?></td>
+                <td class="c-d" dir="auto"><?= doc_desc($item['description']) ?></td>
                 <td class="c-q" dir="auto"><?= e((string) ($item['quantity_text'] ?? '')) ?></td>
                 <td class="num"><?= $item['unit_price'] !== null ? e(fmt_money($item['unit_price'])) : '' ?></td>
             </tr>
@@ -157,7 +142,7 @@ $mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
             <tr>
                 <th class="c-n">#</th>
                 <th class="c-d">Description<br><span class="ar">الوصف</span></th>
-                <th class="num">Qty<br><span class="ar">الكمية</span></th>
+                <?php [$qhEn, $qhAr] = \App\Services\DocExtras::qtyHeader($q); ?><th class="num"><?= e($qhEn) ?><br><span class="ar"><?= e($qhAr) ?></span></th>
                 <th class="num">Price<br><span class="ar">السعر</span></th>
                 <th class="num">Taxable amount<br><span class="ar">المبلغ الخاضع للضريبة</span></th>
                 <th class="num">VAT amount<br><span class="ar">القيمة المضافة</span></th>
@@ -168,7 +153,7 @@ $mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
         <?php foreach ($q['items'] as $n => $item): ?>
             <tr>
                 <td class="c-n"><?= $n + 1 ?></td>
-                <td class="c-d" dir="auto"><?= nl2br(e($item['description'])) ?></td>
+                <td class="c-d" dir="auto"><?= doc_desc($item['description']) ?></td>
                 <?php $hasPrice = $item['unit_price'] !== null; // quantity and price are optional on a quotation ?>
                 <td class="num"><?= $item['quantity'] !== null ? e(fmt_qty($item['quantity'])) : '' ?></td>
                 <td class="num"><?= $hasPrice ? e(fmt_money($item['unit_price'])) : '' ?></td>
@@ -182,15 +167,15 @@ $mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
     <?php endif; ?>
 
     <table class="totals">
-        <tr><th>Subtotal <span class="ar">المجموع الفرعي</span></th><td class="cur">SAR</td><td class="num"><?= e(fmt_money($q['subtotal'])) ?></td></tr>
+        <tr><th>Subtotal <span class="ar">المجموع الفرعي</span></th><td class="cur"><?= riyal() ?></td><td class="num"><?= e(fmt_money($q['subtotal'])) ?></td></tr>
         <?php if ((float) ($q['discount_amount'] ?? 0) > 0): ?>
-        <tr><th>Discount <span class="ar">الخصم</span></th><td class="cur">SAR</td><td class="num">&minus;<?= e(fmt_money($q['discount_amount'])) ?></td></tr>
+        <tr><th>Discount <span class="ar">الخصم</span></th><td class="cur"><?= riyal() ?></td><td class="num">&minus;<?= e(fmt_money($q['discount_amount'])) ?></td></tr>
         <?php endif; ?>
         <?php if ($showVat): ?>
-        <tr><th><?= $isMode2 ? 'VAT ' . (int) $mode2VatRate . '%' : 'Total VAT' ?> <span class="ar">إجمالي ضريبة القيمة المضافة</span></th><td class="cur">SAR</td><td class="num"><?= e(fmt_money($q['vat_total'])) ?></td></tr>
-        <tr class="grand"><th>Total <span class="ar">المجموع شامل القيمة المضافة</span></th><td class="cur">SAR</td><td class="num"><?= e(fmt_money($q['total'])) ?></td></tr>
+        <tr><th><?= $isMode2 ? 'VAT ' . (int) $mode2VatRate . '%' : 'Total VAT' ?> <span class="ar">إجمالي ضريبة القيمة المضافة</span></th><td class="cur"><?= riyal() ?></td><td class="num"><?= e(fmt_money($q['vat_total'])) ?></td></tr>
+        <tr class="grand"><th>Total <span class="ar">المجموع شامل القيمة المضافة</span></th><td class="cur"><?= riyal() ?></td><td class="num"><?= e(fmt_money($q['total'])) ?></td></tr>
         <?php else: ?>
-        <tr class="grand"><th>Total <span class="ar">المجموع</span></th><td class="cur">SAR</td><td class="num"><?= e(fmt_money($q['total'])) ?></td></tr>
+        <tr class="grand"><th>Total <span class="ar">المجموع</span></th><td class="cur"><?= riyal() ?></td><td class="num"><?= e(fmt_money($q['total'])) ?></td></tr>
         <?php endif; ?>
     </table>
 
@@ -210,9 +195,9 @@ $mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
 
     <footer class="doc-foot">
         <div class="foot-name">
-            <?= e($names['en']) ?><?= ($names['en'] !== '' && $names['ar'] !== '') ? ' · ' : '' ?><span class="ar"><?= e($names['ar']) ?></span>
+            <?= e($names['en']) ?><span class="ar"><?= e($names['ar']) ?></span>
         </div>
-        <div class="foot-num"><?= e($q['quote_number']) ?></div>
+        <div class="foot-num">Page 1 of 1 - <?= e($q['quote_number']) ?></div>
     </footer>
 </main>
 
@@ -236,14 +221,15 @@ $mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
         function run() {
             var sheet = document.querySelector('.sheet');
             window.pdfKeepSpaces && window.pdfKeepSpaces(sheet);
-            html2pdf().set({
+            var job = html2pdf().set({
                 margin: 0,
                 filename: fileName,
                 image: { type: 'jpeg', quality: 0.98 },
                 html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
                 jsPDF: { unit: 'pt', format: 'a4', orientation: 'portrait' },
                 pagebreak: { mode: ['css', 'legacy'] }
-            }).from(sheet).save().then(function () { done(true); }, function () { done(false); });
+            }).from(sheet);
+            (window.pdfSaveTrimmed ? window.pdfSaveTrimmed(job, sheet) : job.save()).then(function () { done(true); }, function () { done(false); });
         }
         window.addEventListener('load', function () {
             (document.fonts ? document.fonts.ready : Promise.resolve()).then(run, run);

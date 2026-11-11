@@ -267,7 +267,7 @@ $topActions = ($previewDownload
             <?php endif; ?>
             <?php endif; ?>
 
-            <?php $salesmanRequired = true; include VIEW_PATH . '/partials/salesman_picker.php'; ?>
+            <?php $salesmanRequired = false; include VIEW_PATH . '/partials/salesman_picker.php'; ?>
 
             <div class="field date-field<?= $invoiceDate === '' ? ' is-empty' : '' ?>" data-date-field>
                 <label for="invoice_date">Date of issue <span class="req">*</span></label>
@@ -302,6 +302,7 @@ $topActions = ($previewDownload
                        placeholder="Optional. Any words or numbers" aria-invalid="<?= error('project_name') ? 'true' : 'false' ?>">
                 <?php if (error('project_name')): ?><p class="error"><?= e(error('project_name')) ?></p><?php endif; ?>
             </div>
+            <?php $doc = $invoice ?? []; include VIEW_PATH . '/partials/doc_contact.php'; ?>
         </div>
     </section>
 
@@ -374,7 +375,7 @@ $topActions = ($previewDownload
                     <tr>
                         <th class="c-sn">#</th>
                         <th>Description</th>
-                        <th>Qty</th>
+                        <th class="th-ql"><?php $doc = $invoice ?? []; include VIEW_PATH . '/partials/qty_label.php'; ?></th>
                         <th>Price (SAR)</th>
                         <th>VAT</th>
                         <th>Type<?= $isNote ? '' : '*' ?></th>

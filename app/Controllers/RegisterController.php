@@ -45,6 +45,10 @@ final class RegisterController
             redirect('/login');
         }
         Session::toast('success', 'Account created. Complete your organization profile to continue.');
+        if (($intended = Session::get('intended')) && str_starts_with((string) $intended, '/billing')) {
+            Session::forget('intended');
+            redirect((string) $intended);
+        }
         redirect('/settings/organization');
     }
 }

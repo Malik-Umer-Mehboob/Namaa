@@ -91,8 +91,8 @@ $f = static fn (string $name, string $default = '') => (string) old($name, $devi
                 <div class="form-grid two">
                     <div class="field">
                         <label for="common_name">Device name <span class="req">*</span></label>
-                        <input id="common_name" name="common_name" value="<?= e($f('common_name', 'Mash-POS-01')) ?>" maxlength="64" aria-invalid="<?= error('common_name') ? 'true' : 'false' ?>">
-                        <?php if (error('common_name')): ?><p class="error"><?= e(error('common_name')) ?></p><?php else: ?><p class="hint">Name of this POS/server, e.g. Mash-POS-01.</p><?php endif; ?>
+                        <input id="common_name" name="common_name" value="<?= e($f('common_name', 'Namaa-01')) ?>" maxlength="64" aria-invalid="<?= error('common_name') ? 'true' : 'false' ?>">
+                        <?php if (error('common_name')): ?><p class="error"><?= e(error('common_name')) ?></p><?php else: ?><p class="hint">Name of this POS/server, e.g. Namaa-01.</p><?php endif; ?>
                     </div>
                     <div class="field">
                         <label for="branch_name">Branch <span class="req">*</span></label>

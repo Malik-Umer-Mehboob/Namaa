@@ -29,9 +29,9 @@ $docUrl = static fn (int $docId) => url(admin_path('/clients/document')) . '?' .
         </form>
         <a class="btn btn-secondary btn-sm" href="<?= e(url(admin_path('/clients/zatca?org=') . $id)) ?>">ZATCA settings</a>
         <form method="post" action="<?= e(url(admin_path('/clients/toggle'))) ?>"
-              onsubmit="return confirm('<?= (int) $org['is_active'] === 1 ? 'Block this client? Its users cannot sign in until you unblock it.' : 'Unblock this client?' ?>');">
+              onsubmit="return confirm('<?= (int) $org['is_active'] === 1 ? 'Block this client? Its users cannot sign in; all data is kept.' : 'Activate this client again?' ?>');">
             <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
-            <button class="btn <?= (int) $org['is_active'] === 1 ? 'btn-danger' : 'btn-secondary' ?> btn-sm" type="submit"><?= (int) $org['is_active'] === 1 ? 'Block' : 'Unblock' ?></button>
+            <button class="btn <?= (int) $org['is_active'] === 1 ? 'btn-danger' : 'btn-secondary' ?> btn-sm" type="submit"><?= (int) $org['is_active'] === 1 ? 'Block' : 'Activate' ?></button>
         </form>
     </div>
 </div>

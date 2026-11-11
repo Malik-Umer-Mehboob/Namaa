@@ -68,7 +68,7 @@ $customerAddress = implode(', ', array_filter(
     <title><?= e($numberLabel) ?> · <?= e($inv['customer_name']) ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= e(asset('css/quote-print.css')) ?>">
     <style>
         /* Draft watermark: a draft is not a tax invoice until it is issued. */
@@ -196,28 +196,7 @@ $customerAddress = implode(', ', array_filter(
 <?php endif; ?>
 
 <main class="sheet">
-    <header class="doc-head">
-        <div class="head-en">
-            <?php if (!empty($org['logo_path'])): ?>
-                <img class="doc-logo" src="<?= e(url('/media/logo')) ?>" alt="">
-            <?php endif; ?>
-            <?php if ($names['en'] !== ''): ?><div class="co-name"><?= e($names['en']) ?></div><?php endif; ?>
-            <div class="co-meta">
-                <?php if ($addressEn !== ''): ?><div><?= e($addressEn) ?></div><?php endif; ?>
-                <?php if ($hasVat): ?><div>VAT number <?= e($org['vat_number']) ?></div><?php endif; ?>
-                <?php if (!empty($org['crn'])): ?><div>CR Number <?= e($org['crn']) ?></div><?php endif; ?>
-            </div>
-        </div>
-        <div class="head-ar ar" dir="rtl">
-            <?php if ($names['ar'] !== ''): ?><div class="co-name"><?= e($names['ar']) ?></div><?php endif; ?>
-            <div class="co-meta">
-                <?php if ($addressAr !== ''): ?><div><?= e($addressAr) ?></div><?php endif; ?>
-                <?php if ($countryArabic !== ''): ?><div><?= e($countryArabic) ?></div><?php endif; ?>
-                <?php if ($hasVat): ?><div>رقم التسجيل الضريبي <?= e($org['vat_number']) ?></div><?php endif; ?>
-                <?php if (!empty($org['crn'])): ?><div>رقم السجل التجاري <?= e($org['crn']) ?></div><?php endif; ?>
-            </div>
-        </div>
-    </header>
+    <?php include VIEW_PATH . '/partials/doc_head.php'; ?>
 
     <?php if (!$isIssued): ?>
         <div class="draft-mark" aria-hidden="true">DRAFT</div>
@@ -229,52 +208,63 @@ $customerAddress = implode(', ', array_filter(
         <p class="draft-note">Draft: not issued yet, not valid as a tax invoice.</p>
     <?php endif; ?>
 
+    <?php
+    // Info box in Wafeq's order: customer, address, VAT number, number / date, due date / reference.
+    $reference = trim((string) ($inv['salesman_name'] ?? ''));
+    ?>
     <table class="info">
         <tr>
             <th>Customer</th>
             <td colspan="4" dir="auto"><?= e($inv['customer_name']) ?></td>
             <th class="ar" dir="rtl">العميل</th>
         </tr>
-        <?php if (!empty($inv['customer_vat_number'])): ?>
-        <tr>
-            <th>Customer VAT</th>
-            <td colspan="4"><?= e($inv['customer_vat_number']) ?></td>
-            <th class="ar" dir="rtl">الرقم الضريبي للعميل</th>
-        </tr>
-        <?php endif; ?>
         <tr>
             <th>Address</th>
             <td colspan="4" dir="auto"><?= e($customerAddress) ?></td>
             <th class="ar" dir="rtl">العنوان</th>
         </tr>
+        <?php if (!empty($inv['contact_email']) || !empty($inv['contact_phone'])): ?>
         <tr>
-            <th>Number</th>
-            <td><?= e($numberLabel) ?></td>
-            <th class="ar" dir="rtl">رقم الفاتورة</th>
-            <th>Date of issue</th>
-            <td><?= e($inv['invoice_date']) ?><?= $issueTime !== '' ? ' ' . e($issueTime) : '' ?></td>
-            <th class="ar" dir="rtl">تاريخ الإصدار</th>
-        </tr>
-        <?php if (!empty($inv['expiry_date'])): ?>
-        <tr>
-            <th></th>
-            <td></td>
-            <th class="ar" dir="rtl"></th>
-            <th>Expiry date</th>
-            <td><?= e($inv['expiry_date']) ?></td>
-            <th class="ar" dir="rtl">تاريخ الانتهاء</th>
+            <th>Email</th>
+            <td dir="ltr"><?= e((string) ($inv['contact_email'] ?? '')) ?: '—' ?></td>
+            <th class="ar" dir="rtl">البريد الإلكتروني</th>
+            <th>Contact number</th>
+            <td dir="ltr"><?= e((string) ($inv['contact_phone'] ?? '')) ?: '—' ?></td>
+            <th class="ar" dir="rtl">رقم التواصل</th>
         </tr>
         <?php endif; ?>
+        <?php if (!empty($inv['customer_vat_number'])): ?>
+        <tr>
+            <th>VAT number</th>
+            <td colspan="4"><?= e($inv['customer_vat_number']) ?></td>
+            <th class="ar" dir="rtl">رقم التسجيل الضريبي</th>
+        </tr>
+        <?php endif; ?>
+        <tr class="info-gap">
+            <th><?= $docType === 'invoice' ? 'Invoice number' : ($docType === 'credit_note' ? 'Credit note number' : 'Debit note number') ?></th>
+            <td><?= e($numberLabel) ?></td>
+            <th class="ar" dir="rtl"><?= $docType === 'invoice' ? 'رقم الفاتورة' : ($docType === 'credit_note' ? 'رقم الإشعار الدائن' : 'رقم الإشعار المدين') ?></th>
+            <th>Date</th>
+            <td><?= e($inv['invoice_date']) ?><?= $issueTime !== '' ? ' ' . e($issueTime) : '' ?></td>
+            <th class="ar" dir="rtl">التاريخ</th>
+        </tr>
+        <tr>
+            <th>Due date</th>
+            <td><?= !empty($inv['expiry_date']) ? e($inv['expiry_date']) : e($inv['invoice_date']) ?></td>
+            <th class="ar" dir="rtl">تاريخ الاستحقاق</th>
+            <th>Reference</th>
+            <td dir="auto"><?= $reference !== '' ? e($reference) : '—' ?></td>
+            <th class="ar" dir="rtl">رقم المرجع</th>
+        </tr>
+        <?php if (($inv['project_name'] ?? '') !== ''): ?>
         <tr>
             <th>Project</th>
-            <td dir="auto"><?= ($inv['project_name'] ?? '') !== '' ? e($inv['project_name']) : '—' ?></td>
+            <td colspan="4" dir="auto"><?= e($inv['project_name']) ?></td>
             <th class="ar" dir="rtl">المشروع</th>
-            <th>Salesman</th>
-            <td dir="auto"><?= !empty($inv['salesman_name']) ? e($inv['salesman_name']) . ' (' . e($inv['salesman_code']) . ')' : '—' ?></td>
-            <th class="ar" dir="rtl">المندوب</th>
         </tr>
+        <?php endif; ?>
         <?php if ($docType !== 'invoice'): ?>
-        <tr>
+        <tr class="info-gap">
             <th>Original invoice</th>
             <td colspan="4"><?= e((string) ($inv['original_invoice_number'] ?? '')) ?><?= !empty($inv['original_invoice_date']) ? ' · ' . e((string) $inv['original_invoice_date']) : '' ?></td>
             <th class="ar" dir="rtl">الفاتورة الأصلية</th>
@@ -299,7 +289,7 @@ $customerAddress = implode(', ', array_filter(
             <tr>
                 <th class="c-n">#</th>
                 <th class="c-d">Description<br><span class="ar">الوصف</span></th>
-                <th class="num">Qty<br><span class="ar">الكمية</span></th>
+                <?php [$qhEn, $qhAr] = \App\Services\DocExtras::qtyHeader($inv); ?><th class="num"><?= e($qhEn) ?><br><span class="ar"><?= e($qhAr) ?></span></th>
                 <th class="num">Price<br><span class="ar">السعر</span></th>
                 <th class="num">Taxable amount<br><span class="ar">المبلغ الخاضع للضريبة</span></th>
                 <th class="num">VAT amount<br><span class="ar">القيمة المضافة</span></th>
@@ -310,7 +300,7 @@ $customerAddress = implode(', ', array_filter(
         <?php foreach ($inv['items'] as $n => $item): ?>
             <tr>
                 <td class="c-n"><?= $n + 1 ?></td>
-                <td class="c-d" dir="auto"><?= nl2br(e($item['description'])) ?></td>
+                <td class="c-d" dir="auto"><?= doc_desc($item['description']) ?></td>
                 <td class="num"><?= $item['quantity'] !== null ? e(fmt_qty($item['quantity'])) : '' ?></td>
                 <td class="num"><?= $item['unit_price'] !== null ? e(fmt_money($item['unit_price'])) : '' ?></td>
                 <td class="num"><?= e(fmt_money($item['taxable_amount'])) ?></td>
@@ -325,7 +315,7 @@ $customerAddress = implode(', ', array_filter(
     <?php if ($isIssued && $qr): ?>
         <div class="qr-box">
             <div data-qr="<?= e($qr) ?>"></div>
-            ZATCA QR
+            <div class="qr-cap">This QR code is encoded as per ZATCA e-invoicing requirements<br><span class="ar" dir="rtl">تم ترميز هذا الرمز وفقًا لمتطلبات هيئة الزكاة والضريبة والجمارك للفوترة الإلكترونية</span></div>
         </div>
     <?php elseif (!$isIssued): ?>
         <div class="qr-box"><div class="qr-placeholder">ZATCA QR code is added when the invoice is issued</div></div>
@@ -333,17 +323,17 @@ $customerAddress = implode(', ', array_filter(
         <div class="qr-box"><div class="qr-placeholder">Add the company VAT number in Settings → Organization to print the ZATCA QR code</div></div>
     <?php endif; ?>
     <table class="totals">
-        <tr><th>Subtotal <span class="ar">المجموع الفرعي</span></th><td class="cur">SAR</td><td class="num"><?= e(fmt_money($inv['subtotal'])) ?></td></tr>
+        <tr><th>Subtotal <span class="ar">المجموع الفرعي</span></th><td class="cur"><?= riyal() ?></td><td class="num"><?= e(fmt_money($inv['subtotal'])) ?></td></tr>
         <?php if ((float) ($inv['discount_amount'] ?? 0) > 0): ?>
-        <tr><th>Discount <span class="ar">الخصم</span></th><td class="cur">SAR</td><td class="num">&minus;<?= e(fmt_money($inv['discount_amount'])) ?></td></tr>
+        <tr><th>Discount <span class="ar">الخصم</span></th><td class="cur"><?= riyal() ?></td><td class="num">&minus;<?= e(fmt_money($inv['discount_amount'])) ?></td></tr>
         <?php endif; ?>
-        <tr><th>Total VAT <span class="ar">إجمالي ضريبة القيمة المضافة</span></th><td class="cur">SAR</td><td class="num"><?= e(fmt_money($inv['vat_total'])) ?></td></tr>
-        <tr class="grand"><th>Total <span class="ar">المجموع شامل القيمة المضافة</span></th><td class="cur">SAR</td><td class="num"><?= e(fmt_money($inv['total'])) ?></td></tr>
+        <tr><th>Total VAT <span class="ar">إجمالي ضريبة القيمة المضافة</span></th><td class="cur"><?= riyal() ?></td><td class="num"><?= e(fmt_money($inv['vat_total'])) ?></td></tr>
+        <tr class="grand"><th>Total <span class="ar">المجموع شامل القيمة المضافة</span></th><td class="cur"><?= riyal() ?></td><td class="num"><?= e(fmt_money($inv['total'])) ?></td></tr>
         <?php $retention = (float) ($inv['retention_amount'] ?? 0); ?>
         <?php if ($retention > 0): ?>
             <?php $retLabel = ($inv['retention_mode'] ?? '') === 'percent' && !empty($inv['retention_value']) ? ' (' . rtrim(rtrim(number_format((float) $inv['retention_value'], 3, '.', ''), '0'), '.') . '%)' : ''; ?>
-            <tr><th>Retention<?= e($retLabel) ?> <span class="ar">المحتجزات</span></th><td class="cur">SAR</td><td class="num">&minus;<?= e(fmt_money($retention)) ?></td></tr>
-            <tr class="grand"><th>Net due <span class="ar">صافي المستحق</span></th><td class="cur">SAR</td><td class="num"><?= e(fmt_money(round((float) $inv['total'] - $retention, 2))) ?></td></tr>
+            <tr><th>Retention<?= e($retLabel) ?> <span class="ar">المحتجزات</span></th><td class="cur"><?= riyal() ?></td><td class="num">&minus;<?= e(fmt_money($retention)) ?></td></tr>
+            <tr class="grand"><th>Net due <span class="ar">صافي المستحق</span></th><td class="cur"><?= riyal() ?></td><td class="num"><?= e(fmt_money(round((float) $inv['total'] - $retention, 2))) ?></td></tr>
         <?php endif; ?>
     </table>
     </div>
@@ -379,9 +369,9 @@ $customerAddress = implode(', ', array_filter(
 
     <footer class="doc-foot">
         <div class="foot-name">
-            <?= e($names['en']) ?><?= ($names['en'] !== '' && $names['ar'] !== '') ? ' · ' : '' ?><span class="ar"><?= e($names['ar']) ?></span>
+            <?= e($names['en']) ?><span class="ar"><?= e($names['ar']) ?></span>
         </div>
-        <div class="foot-num"><?= e($numberLabel) ?></div>
+        <div class="foot-num">Page 1 of 1 - <?= e($numberLabel) ?></div>
     </footer>
 </main>
 
@@ -405,14 +395,15 @@ $customerAddress = implode(', ', array_filter(
         function run() {
             var sheet = document.querySelector('.sheet');
             window.pdfKeepSpaces && window.pdfKeepSpaces(sheet);
-            html2pdf().set({
+            var job = html2pdf().set({
                 margin: 0,
                 filename: fileName,
                 image: { type: 'jpeg', quality: 0.98 },
                 html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
                 jsPDF: { unit: 'pt', format: 'a4', orientation: 'portrait' },
                 pagebreak: { mode: ['css', 'legacy'] }
-            }).from(sheet).save().then(function () { done(true); }, function () { done(false); });
+            }).from(sheet);
+            (window.pdfSaveTrimmed ? window.pdfSaveTrimmed(job, sheet) : job.save()).then(function () { done(true); }, function () { done(false); });
         }
         window.addEventListener('load', function () {
             (document.fonts ? document.fonts.ready : Promise.resolve()).then(run, run);

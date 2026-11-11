@@ -42,6 +42,11 @@ final class LoginController
         }
 
         Session::toast('success', 'Welcome back.');
+        // A plan chosen on the website before signing in: go straight to paying for it.
+        if (($intended = Session::get('intended')) && str_starts_with((string) $intended, '/billing')) {
+            Session::forget('intended');
+            redirect((string) $intended);
+        }
         $org = Auth::organization();
         if ($org && !OrganizationService::isComplete($org)) {
             redirect('/settings/organization');
