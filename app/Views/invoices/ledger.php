@@ -53,6 +53,7 @@ $monthLabel = $month === 'all' ? 'All time' : date('F Y', strtotime($month . '-0
     <?php $hasRule = InvoiceLedger::hasRule($selected); ?>
     <div class="cr-cards lg-cards">
         <div class="cr-card"><small>Invoices · <?= e($monthLabel) ?></small><strong><?= (int) $totals['count'] ?></strong>
+            <?php if (!empty($totals['notes'])): ?><span><?= (int) $totals['notes'] ?> credit / debit note(s) also listed</span><?php endif; ?>
             <span><?= $hasRule ? e(InvoiceLedger::ruleText((float) $selected['inv_subtotal_pct'], (float) $selected['inv_vat_pct'], (float) $selected['inv_total_pct'])) : 'no rule set' ?></span></div>
         <div class="cr-card"><small>Total sales</small><strong><?= $money($totals['sales']) ?></strong><span>salesman’s share <?= e(fmt_money($totals['salesman'])) ?></span></div>
         <div class="cr-card"><small>Company share · paid</small><strong><?= $money($totals['paid']) ?></strong><span>of <?= e(fmt_money($totals['company'])) ?></span></div>

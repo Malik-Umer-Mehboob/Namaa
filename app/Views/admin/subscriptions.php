@@ -22,10 +22,23 @@ $q = static fn (string $s): string => url(admin_path('/subscriptions')) . ($s !=
     </div>
 </div>
 
-<div class="ad-subcards">
-    <a href="<?= e($q('')) ?>" class="ad-subcard<?= $filter === '' ? ' is-on' : '' ?>"><small>All clients</small><strong><?= (int) $total ?></strong></a>
+<?php
+$svgI = static fn (string $body): string => '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $body . '</svg>';
+// Icon and colour per box (same look as the dashboard tiles).
+$tileIco = [
+    '' => ['t-indigo', $svgI('<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 11a3 3 0 1 0 0-6M21 20c0-2.6-1.6-4.8-4-5.6"/>')],
+    'active' => ['t-green', $svgI('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>')],
+    'renewing' => ['t-indigo', $svgI('<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/>')],
+    'expiring' => ['t-amber', $svgI('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>')],
+    'grace' => ['t-amber', $svgI('<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>')],
+    'expired' => ['t-red', $svgI('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')],
+    'no_end' => ['t-grey', $svgI('<path d="M7 12c0-2 1.5-3.5 3.5-3.5S14 12 14 12s1.5 3.5 3.5 3.5S21 14 21 12s-1.5-3.5-3.5-3.5S14 12 14 12s-1.5 3.5-3.5 3.5S7 14 7 12z"/>')],
+];
+?>
+<div class="db2-tiles ad-subtiles">
+    <a href="<?= e($q('')) ?>" class="db2-tile ad-subtile<?= $filter === '' ? ' is-on' : '' ?>"><span class="t-ico <?= $tileIco[''][0] ?>"><?= $tileIco[''][1] ?></span><small>All clients</small><strong><?= (int) $total ?></strong><em>Every company</em></a>
     <?php foreach ($labels as $k => [$l, $cls, $hint]): ?>
-        <a href="<?= e($q($k)) ?>" class="ad-subcard <?= e($cls) ?><?= $filter === $k ? ' is-on' : '' ?>"><small><?= e($l) ?></small><strong><?= (int) ($counts[$k] ?? 0) ?></strong><span><?= e($hint) ?></span></a>
+        <a href="<?= e($q($k)) ?>" class="db2-tile ad-subtile<?= $filter === $k ? ' is-on' : '' ?>"><span class="t-ico <?= $tileIco[$k][0] ?>"><?= $tileIco[$k][1] ?></span><small><?= e($l) ?></small><strong><?= (int) ($counts[$k] ?? 0) ?></strong><em><?= e($hint) ?></em></a>
     <?php endforeach; ?>
 </div>
 
@@ -58,16 +71,6 @@ $q = static fn (string $s): string => url(admin_path('/subscriptions')) . ($s !=
     <?php endif; ?>
 </section>
 <style>
-    .ad-subcards { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
-    .ad-subcard { display: grid; gap: 2px; padding: 14px 16px; background: #fff; border: 1px solid var(--wf-border); border-radius: 12px; text-decoration: none; color: var(--wf-text); position: relative; transition: border-color 150ms ease, box-shadow 150ms ease; }
-    .ad-subcard::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--wf-primary); }
-    .ad-subcard.ad-active::before { background: #12b76a; } .ad-subcard.ad-renew::before { background: #6366f1; } .ad-subcard.ad-warn::before { background: #f79009; } .ad-subcard.ad-blocked::before { background: #f04438; } .ad-subcard.ad-muted::before { background: #98a2b3; }
-    .ad-subcard small { font-size: 12.5px; color: var(--wf-muted); }
-    .ad-subcard strong { font-size: 22px; font-weight: 600; }
-    .ad-subcard span { font-size: 11.5px; color: #98a2b3; }
-    .ad-subcard:hover { border-color: #c9cdfa; }
-    .ad-subcard.is-on { border-color: var(--wf-primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, .1); }
     .ad-badge.ad-renew { background: #eef0ff; color: #4f46e5; } .ad-badge.ad-warn { background: #fffaeb; color: #b54708; } .ad-badge.ad-muted { background: #f2f4f7; color: #475467; }
     .ad-err { margin-top: 3px; font-size: 11.5px; color: #b42318; }
-    @media (max-width: 1300px) { .ad-subcards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 </style>

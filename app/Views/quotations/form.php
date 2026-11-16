@@ -122,40 +122,48 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
             </div>
         </div>
 
-        <div class="wf-stack">
-            <?php include VIEW_PATH . '/partials/customer_picker.php'; ?>
-
-            <?php $salesmanRequired = false; include VIEW_PATH . '/partials/salesman_picker.php'; ?>
-
+        <?php // Header fields in rows, like the client's layout: 70/30 · three columns · two columns. ?>
+        <div class="dh-rows">
+            <div class="dh-row dh-70-30">
+                <div class="dh-cell"><?php include VIEW_PATH . '/partials/customer_picker.php'; ?></div>
+                <div class="dh-cell"><?php $salesmanRequired = false; include VIEW_PATH . '/partials/salesman_picker.php'; ?></div>
+            </div>
+            <div class="dh-row dh-3">
+                <?php
+                $name = 'project_name'; $label = 'Project name'; $value = $quotation['project_name'] ?? ''; $attrs = 'dir="auto"'; $maxlength = 191; $placeholder = 'Optional. Branch or site';
+                include VIEW_PATH . '/partials/field.php';
+                $placeholder = null; $maxlength = null; $attrs = '';
+                $doc = $quotation ?? [];
+                include VIEW_PATH . '/partials/doc_contact.php';
+                ?>
+            </div>
             <?php
             // A fresh copy ("date pending") starts with empty dates; the date of issue blinks until one is picked.
             $datePending = (int) ($quotation['date_pending'] ?? 0) === 1;
             $dateGap = (int) ($quotation['date_gap'] ?? \App\Services\QuotationService::DEFAULT_VALID_DAYS);
             $issueDate = $datePending ? '' : (string) ($quotation['quote_date'] ?? date('Y-m-d'));
             $issueValue = (string) old('quote_date', $issueDate);
-            ?>
-            <div class="date-wrap<?= $datePending ? ' date-field' . ($issueValue === '' ? ' is-empty' : '') : '' ?>" <?= $datePending ? 'data-date-field' : '' ?>>
-                <?php
-                $name = 'quote_date'; $label = 'Date of issue'; $required = $datePending; $type = 'date'; $value = $issueDate; $attrs = 'data-issue-date';
-                include VIEW_PATH . '/partials/field.php';
-                ?>
-                <?php if ($datePending && !error('quote_date')): ?>
-                    <p class="hint date-hint">This is a copy. Pick the date of issue, then save.</p>
-                <?php endif; ?>
-            </div>
-            <?php
             // Old quotations without an expiry date get the default gap; a copy fills it in when the date is picked.
             $expiryDefault = $datePending ? '' : (!empty($quotation['expiry_date'])
                 ? (string) $quotation['expiry_date']
                 : date('Y-m-d', strtotime($issueDate . ' +' . \App\Services\QuotationService::DEFAULT_VALID_DAYS . ' days')));
-            $name = 'expiry_date'; $label = 'Expiry date'; $required = false; $type = 'date'; $value = $expiryDefault; $attrs = 'data-expiry-date data-default-gap="' . $dateGap . '"';
-            include VIEW_PATH . '/partials/field.php';
-            $name = 'project_name'; $label = 'Project name'; $value = $quotation['project_name'] ?? ''; $attrs = 'dir="auto"'; $maxlength = 191; $placeholder = 'Optional. Any words or numbers';
-            include VIEW_PATH . '/partials/field.php';
-            $placeholder = null; $maxlength = null; $attrs = '';
-            $doc = $quotation ?? [];
-            include VIEW_PATH . '/partials/doc_contact.php';
             ?>
+            <div class="dh-row dh-2">
+                <div class="date-wrap<?= $datePending ? ' date-field' . ($issueValue === '' ? ' is-empty' : '') : '' ?>" <?= $datePending ? 'data-date-field' : '' ?>>
+                    <?php
+                    $name = 'quote_date'; $label = 'Starting date'; $required = true; $type = 'date'; $value = $issueDate; $attrs = 'data-issue-date';
+                    include VIEW_PATH . '/partials/field.php';
+                    ?>
+                    <?php if ($datePending && !error('quote_date')): ?>
+                        <p class="hint date-hint">This is a copy. Pick the date of issue, then save.</p>
+                    <?php endif; ?>
+                </div>
+                <?php
+                $name = 'expiry_date'; $label = 'Expiry date'; $required = true; $type = 'date'; $value = $expiryDefault; $attrs = 'data-expiry-date data-default-gap="' . $dateGap . '"';
+                include VIEW_PATH . '/partials/field.php';
+                $type = 'text'; $required = false; $attrs = '';
+                ?>
+            </div>
         </div>
     </section>
 

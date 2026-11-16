@@ -112,9 +112,9 @@ $customerAddress = implode(', ', array_filter(
         .notes-text p, .notes-text div { margin: 0; }
         .notes-text ul, .notes-text ol { margin: 4px 0; padding-left: 20px; }
         <?php if ($isPreview): ?>
-        /* Live preview next to the form: no toolbar, plain white page. */
-        body { background: #fff; }
-        .sheet { margin: 0 auto; box-shadow: none; }
+        /* Live preview / PDF page: the white paper stands out on a soft grey desk, with a light shadow. */
+        body { background: #eceef2; padding: 18px 12px 24px; }
+        .sheet { margin: 0 auto; box-shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 12px 32px -8px rgba(16, 24, 40, .22); border-radius: 2px; }
         <?php endif; ?>
     </style>
 </head>
@@ -135,7 +135,7 @@ $customerAddress = implode(', ', array_filter(
     <?php else: ?>
         <a class="tb-btn" href="<?= e(url('/invoices/edit?id=' . (int) $inv['id'])) ?>">Edit</a>
         <form method="post" action="<?= e(url('/invoices/issue')) ?>" class="tb-form"
-              onsubmit="return confirm('Issue this document now? It gets its number and the ZATCA QR code, and can no longer be edited or deleted.');">
+              onsubmit="return confirm('Issue this document now? It is locked and, for companies connected to ZATCA, sent to ZATCA. It can no longer be edited.');">
             <?= csrf_field() ?>
             <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
             <button class="tb-btn tb-issue" type="submit">Issue <?= $docType === 'invoice' ? 'invoice' : str_replace('_', ' ', $docType) ?></button>
@@ -198,15 +198,11 @@ $customerAddress = implode(', ', array_filter(
 <main class="sheet">
     <?php include VIEW_PATH . '/partials/doc_head.php'; ?>
 
-    <?php if (!$isIssued): ?>
-        <div class="draft-mark" aria-hidden="true">DRAFT</div>
-    <?php elseif ($notCleared): ?>
+    <?php // A saved draft prints like the final document (like Wafeq); its status shows inside the software. ?>
+    <?php if ($isIssued && $notCleared): ?>
         <div class="draft-mark" aria-hidden="true" style="font-size:44px">NOT CLEARED</div>
     <?php endif; ?>
     <h1 class="doc-title"><?= e($titleEn) ?> <span class="ar"><?= e($titleAr) ?></span></h1>
-    <?php if (!$isIssued && !$isPreview): ?>
-        <p class="draft-note">Draft: not issued yet, not valid as a tax invoice.</p>
-    <?php endif; ?>
 
     <?php
     // Info box in Wafeq's order: customer, address, VAT number, number / date, due date / reference.
@@ -312,12 +308,12 @@ $customerAddress = implode(', ', array_filter(
     </table>
 
     <div class="totals-row">
-    <?php if ($isIssued && $qr): ?>
+    <?php if ($qr): ?>
         <div class="qr-box">
             <div data-qr="<?= e($qr) ?>"></div>
             <div class="qr-cap">This QR code is encoded as per ZATCA e-invoicing requirements<br><span class="ar" dir="rtl">تم ترميز هذا الرمز وفقًا لمتطلبات هيئة الزكاة والضريبة والجمارك للفوترة الإلكترونية</span></div>
         </div>
-    <?php elseif (!$isIssued): ?>
+    <?php elseif (false): ?>
         <div class="qr-box"><div class="qr-placeholder">ZATCA QR code is added when the invoice is issued</div></div>
     <?php else: ?>
         <div class="qr-box"><div class="qr-placeholder">Add the company VAT number in Settings → Organization to print the ZATCA QR code</div></div>
@@ -332,23 +328,19 @@ $customerAddress = implode(', ', array_filter(
         <?php $retention = (float) ($inv['retention_amount'] ?? 0); ?>
         <?php if ($retention > 0): ?>
             <?php $retLabel = ($inv['retention_mode'] ?? '') === 'percent' && !empty($inv['retention_value']) ? ' (' . rtrim(rtrim(number_format((float) $inv['retention_value'], 3, '.', ''), '0'), '.') . '%)' : ''; ?>
-            <tr><th>Retention<?= e($retLabel) ?> <span class="ar">المحتجزات</span></th><td class="cur"><?= riyal() ?></td><td class="num">&minus;<?= e(fmt_money($retention)) ?></td></tr>
-            <tr class="grand"><th>Net due <span class="ar">صافي المستحق</span></th><td class="cur"><?= riyal() ?></td><td class="num"><?= e(fmt_money(round((float) $inv['total'] - $retention, 2))) ?></td></tr>
+            <tr><th>Retention<?= e($retLabel) ?> <span class="ar">حجز حسن التنفيذ</span></th><td class="cur"><?= riyal() ?></td><td class="num">&minus;<?= e(fmt_money($retention)) ?></td></tr>
+            <tr class="grand"><th>Net due <span class="ar">المبلغ المستحق</span></th><td class="cur"><?= riyal() ?></td><td class="num"><?= e(fmt_money(round((float) $inv['total'] - $retention, 2))) ?></td></tr>
         <?php endif; ?>
     </table>
     </div>
-    <?php if ($isIssued && $qr): ?>
+    <?php if ($qr): ?>
     <script src="<?= e(asset('vendor/qrcode.js')) ?>"></script>
+    <script src="<?= e(asset('js/qr-render.js')) ?>"></script>
     <script>
-        // Draws the ZATCA QR code (Base64 TLV text) as SVG, before printing or PDF export starts.
+        // ZATCA QR code: big enough, with a white quiet zone, so phones scan it (also in the PDF).
         (function () {
             var box = document.querySelector('[data-qr]');
-            if (!box || typeof qrcode !== 'function') return;
-            var qr = qrcode(0, 'M');
-            qr.addData(box.getAttribute('data-qr'));
-            qr.make();
-            // A crisp bitmap image: prints well and is copied exactly into the PDF (an SVG path is not).
-            box.innerHTML = '<img src="' + qr.createDataURL(6, 0) + '" alt="ZATCA QR code">';
+            if (box) window.renderZatcaQr(box, box.getAttribute('data-qr'), 150);
         })();
     </script>
     <?php endif; ?>

@@ -54,7 +54,7 @@ final class DeliveryNote
         $count->execute($params);
         $stmt = Database::pdo()->prepare(
             'SELECT d.id, d.note_number, d.note_date, d.show_prices, d.reference, d.source_type, d.source_number, d.total, c.contact_name AS customer_name '
-            . $from . ' ORDER BY d.id DESC LIMIT ' . self::PER_PAGE . ' OFFSET ' . ((max(1, $page) - 1) * self::PER_PAGE)
+            . $from . ' ORDER BY CHAR_LENGTH(d.note_number) DESC, d.note_number DESC, d.id DESC LIMIT ' . self::PER_PAGE . ' OFFSET ' . ((max(1, $page) - 1) * self::PER_PAGE)
         );
         $stmt->execute($params);
         return ['rows' => $stmt->fetchAll(), 'total' => (int) $count->fetchColumn()];

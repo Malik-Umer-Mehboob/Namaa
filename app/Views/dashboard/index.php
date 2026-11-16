@@ -87,7 +87,7 @@ $peopleMax = max(1.0, ...array_map(static fn ($p) => (float) $p['t'], $people ?:
 <div class="db2-split">
     <div class="db2-tiles">
         <article class="db2-tile"><span class="t-ico t-indigo"><?= $ic['invoice'] ?></span><small>Invoices</small><strong><?= (int) $s['invoicesToday'] ?></strong><em>Today</em></article>
-        <article class="db2-tile"><span class="t-ico t-indigo"><?= $ic['quote'] ?></span><small>Quotations</small><strong><?= (int) $s['quotes'] ?></strong><em>Last <?= DS::QUOTE_DAYS ?> days</em></article>
+        <article class="db2-tile"><span class="t-ico t-indigo"><?= $ic['quote'] ?></span><small>Quotations</small><strong><?= (int) $s['quotes'] ?></strong><em>Last <?= DS::QUOTE_DAYS ?> days · <?= (int) $s['quotesTotal'] ?> total</em></article>
         <article class="db2-tile"><span class="t-ico t-indigo"><?= $ic['contract'] ?></span><small>Contract papers</small><strong><?= (int) $s['contracts'] ?></strong><em>Last <?= DS::CONTRACT_DAYS ?> days</em></article>
         <article class="db2-tile"><span class="t-ico t-green"><?= $ic['value'] ?></span><small>Invoice value</small><strong><?= riyal() ?> <?= e($money($s['invoiceValueToday'])) ?></strong><em>Today</em></article>
         <article class="db2-tile"><span class="t-ico t-red"><?= $ic['vat'] ?></span><small>VAT on invoices</small><strong><?= riyal() ?> <?= e($money($s['invoiceVatToday'])) ?></strong><em>Today</em></article>

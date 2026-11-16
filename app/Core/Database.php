@@ -19,7 +19,7 @@ final class Database
         }
 
         $host = Env::get('DB_HOST', '127.0.0.1');
-        $port = Env::get('DB_PORT', '3308');
+        $port = Env::get('DB_PORT', '3306');
         $db = Env::get('DB_DATABASE', 'pos_saas');
         $user = Env::get('DB_USERNAME', 'root');
         $pass = Env::get('DB_PASSWORD', '');
@@ -33,7 +33,7 @@ final class Database
                 PDO::ATTR_EMULATE_PREPARES => false,
             ]);
         } catch (PDOException $e) {
-            throw new RuntimeException('Unable to connect to the database: ' . $e->getMessage(), (int)$e->getCode(), $e);
+            throw new RuntimeException('Unable to connect to the database.');
         }
 
         return self::$pdo;
@@ -77,6 +77,21 @@ final class Database
     }
 
     public static function migrate(): void
+    {
+        // Speed: once every migration file has been applied, a small stamp file lets later requests
+        // skip the database check completely. A new or changed migration file changes the stamp.
+        $dir = BASE_PATH . '/database/migrations';
+        $files = is_dir($dir) ? (glob($dir . '/*.sql') ?: []) : [];
+        $stampFile = BASE_PATH . '/storage/migrations.stamp';
+        $stamp = md5(implode('|', array_map(static fn ($f) => basename($f) . ':' . filesize($f), $files)));
+        if (is_file($stampFile) && trim((string) @file_get_contents($stampFile)) === $stamp) {
+            return;
+        }
+        self::runMigrations();
+        @file_put_contents($stampFile, $stamp);
+    }
+
+    private static function runMigrations(): void
     {
         $pdo = self::pdo();
         $pdo->exec(

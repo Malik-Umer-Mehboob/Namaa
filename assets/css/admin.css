@@ -123,3 +123,10 @@ body.wf.is-admin .toolbar input[type="search"], body.wf.is-admin .toolbar input[
 .ad-cardchip { display: inline-block; padding: 1px 6px; border-radius: 5px; background: #f2f4f7; color: #344054; font-size: 11px; font-weight: 700; letter-spacing: .02em; }
 .ad-code-sm { font-size: 11.5px; color: #667085; }
 .ad-sec-title { font-size: 18px; font-weight: 600; margin: 6px 0 12px; }
+/* Subscriptions page: same tiles as the dashboard, clickable filters */
+.ad-subtiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 16px; }
+.ad-subtile { text-decoration: none !important; color: inherit; cursor: pointer; }
+.ad-subtile.is-on { border-color: var(--wf-primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, .1); }
+.ad-subtile em { white-space: normal; }
+.t-amber { background: #fff6e5; color: #d97706; } .t-grey { background: #f2f4f7; color: #667085; }
+@media (max-width: 1200px) { .ad-subtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -7,7 +7,7 @@ namespace App\Services;
 use App\Core\Database;
 
 /**
- * Retention (المحتجزات): the customer keeps back a percentage of the subtotal (after discount) or a fixed
+ * Retention (حجز حسن التنفيذ): the customer keeps back a percentage of the subtotal (after discount) or a fixed
  * amount, paid later. It does not change the invoice total or VAT; it only lowers the "net due".
  */
 final class Retention

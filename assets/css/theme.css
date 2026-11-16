@@ -1327,3 +1327,85 @@ a.db2-scard:hover .db2-open { background: var(--wf-primary); color: #fff; }
 .db2-scard { grid-template-columns: auto 1fr 1fr; grid-template-areas: "av info info" "av n v" "open open open"; row-gap: 8px; }
 .db2-open { justify-self: stretch; text-align: center; padding: 7px 10px; margin-top: 4px; }
 a.db2-scard, a.db2-scard:hover, a.db2-scard *:hover { text-decoration: none !important; }
+/* Live field checks */
+input.is-invalid, select.is-invalid, textarea.is-invalid { border-color: #f04438 !important; box-shadow: 0 0 0 3px rgba(240, 68, 56, .12) !important; }
+.live-error { margin: 4px 0 0; font-size: 12.5px; color: #d92d20; }
+
+/* Document header fields in rows (quotations / invoices): 70/30 · three columns · two columns */
+.dh-rows { display: grid; gap: 14px; margin-top: 22px; }
+.dh-row { display: grid; gap: 14px; align-items: start; }
+.dh-70-30 { grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); }
+.dh-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dh-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dh-row > *, .dh-row .field { min-width: 0; margin: 0; }
+.dh-row .field input, .dh-row .field select, .dh-row .sp-trigger, .dh-row .cp-trigger { width: 100%; }
+.dh-row .hint { font-size: 12.5px; }
+body.wf .is-doc .dh-row .field > label, .dh-row .wf-field-label { font-size: 14.5px; margin-bottom: 6px; }
+.wf-doc-fields:has(.dh-rows) { max-width: 760px; }
+@media (max-width: 760px) { .dh-70-30, .dh-3, .dh-2 { grid-template-columns: 1fr; } }
+
+/* Create / edit document pages on smaller screens: the form and the live preview never overlap.
+   (These come last so they win over the wider-preview rules above.) */
+body.wf .content.is-doc .doc-split > * { min-width: 0; }
+.wf-issuer-card { min-width: 0; overflow-wrap: break-word; word-break: normal; }
+.wf-issuer-card strong, .wf-issuer-card span { white-space: normal; }
+@media (max-width: 1280px) {
+  body.wf .content.is-doc .doc-split { grid-template-columns: minmax(0, 1fr) minmax(380px, 46%); }
+}
+@media (max-width: 1100px) {
+  body.wf .content.is-doc .doc-split,
+  body.wf .content.is-doc .doc-split.preview-hidden { grid-template-columns: minmax(0, 1fr); }
+  body.wf .content.is-doc .doc-split-main { padding: 24px 18px 60px; }
+  .wf-issuer { grid-template-columns: 72px minmax(0, 1fr); }
+}
+
+/* ===== Contract form: compact rows ===== */
+body.wf .content.is-centered:has(#contract-form) { max-width: 1120px; }
+.ct-rows { display: grid; gap: 14px; padding: 18px 22px 12px; }
+.ct-row { display: grid; gap: 14px; align-items: start; }
+.ct-row[hidden] { display: none; }
+.ct-row > .field { min-width: 0; margin: 0; }
+.ct-r-number { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.ct-r-64 { grid-template-columns: minmax(0, 64fr) minmax(0, 18fr) minmax(0, 18fr); }
+.ct-r-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ct-r-addr { grid-template-columns: minmax(0, 22fr) minmax(0, 26fr) minmax(0, 26fr) minmax(0, 26fr); }
+.ct-rows .hint { font-size: 12px; margin-top: 4px; }
+.ct-salesman .hint { display: none; }
+/* Contract number with a pencil */
+.ct-number { position: relative; display: flex; align-items: center; }
+.ct-number .ct-hash { position: absolute; left: 12px; color: #98a2b3; font-weight: 600; }
+.ct-number input { padding-left: 26px !important; padding-right: 44px !important; width: 100%; }
+.ct-number input[readonly] { background: #f9fafb; color: #344054; cursor: default; }
+.ct-number-edit { position: absolute; right: 6px; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--wf-border); border-radius: 8px; background: #fff; color: #475467; cursor: pointer; transition: border-color 140ms ease, color 140ms ease; }
+.ct-number-edit:hover, .ct-number.is-editing .ct-number-edit { border-color: var(--wf-primary); color: var(--wf-primary); }
+[dir="rtl"] .ct-number .ct-hash { left: auto; right: 12px; }
+[dir="rtl"] .ct-number input { padding-left: 44px !important; padding-right: 26px !important; }
+[dir="rtl"] .ct-number-edit { right: auto; left: 6px; }
+/* Layout cards: radio and text on top, a small picture of the layout below */
+.ct-tpl-pics .ct-tpl-card { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; }
+.ct-tpl-head { display: flex; gap: 10px; align-items: flex-start; }
+.ct-tpl-head strong { display: block; font-size: 14px; }
+.ct-tpl-head em { font-style: normal; font-weight: 500; color: var(--wf-muted); }
+.ct-tpl-head small { display: block; color: var(--wf-muted); font-size: 12.5px; margin-top: 2px; }
+.ct-tpl-pic { display: block; padding: 10px; border-radius: 8px; background: #f6f7fb; transition: background-color 140ms ease; }
+.ct-tpl-pic svg { display: block; width: 100%; max-width: 230px; height: auto; margin: 0 auto; filter: drop-shadow(0 4px 10px rgba(16, 24, 40, .08)); }
+.ct-tpl-card:has(input:checked) .ct-tpl-pic { background: #fff; }
+@media (max-width: 980px) { .ct-r-64, .ct-r-addr { grid-template-columns: 1fr 1fr; } .ct-r-64 > .ct-company { grid-column: 1 / -1; } }
+@media (max-width: 640px) { .ct-r-number, .ct-r-64, .ct-r-3, .ct-r-addr, .ct-tpl { grid-template-columns: 1fr; } }
+
+/* ===== Light background with a soft pattern around the contract form ===== */
+body.wf .content.is-contract { position: relative; }
+body.wf:has(.content.is-contract) .content-wrap {
+  background-color: #f6f7fb;
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(79, 70, 229, .10) 1px, transparent 0),
+    linear-gradient(180deg, rgba(99, 102, 241, .07) 0%, rgba(99, 102, 241, 0) 260px);
+  background-size: 22px 22px, 100% 100%;
+}
+body.wf .content.is-contract #contract-form .wf-section { background: #fff; border: 1px solid #eceef3; border-radius: 14px; box-shadow: 0 1px 2px rgba(16, 24, 40, .03), 0 12px 28px -18px rgba(16, 24, 40, .18); overflow: hidden; margin-bottom: 16px; }
+/* Layout cards: radio sits at the start next to its text */
+.ct-tpl-head input[type="radio"] { width: auto !important; flex: none; margin-top: 3px; }
+.ct-tpl-head > span { flex: 1; text-align: start; }
+/* Short bilingual labels in the narrow columns stay on one line */
+.ct-r-64 .ct-bilabel { gap: 6px; font-size: 13px; }
+.ct-r-64 .ct-bilabel span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

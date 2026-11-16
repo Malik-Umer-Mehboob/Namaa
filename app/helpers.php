@@ -139,7 +139,7 @@ function admin_path(string $suffix = ''): string
 
 function admin_enabled(): bool
 {
-    return (bool) preg_match('/^[A-Za-z0-9_-]{8,64}$/', admin_base());
+    return (bool) preg_match('/^[A-Za-z0-9_-]{2,64}$/', admin_base());
 }
 
 /** Saudi Riyal currency symbol (U+20C1) in the riyal font, for printed documents. */

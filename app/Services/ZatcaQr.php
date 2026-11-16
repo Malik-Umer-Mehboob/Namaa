@@ -37,6 +37,16 @@ final class ZatcaQr
         ]);
     }
 
+    /**
+     * QR for a saved draft (and the live preview): the same five ZATCA fields as an issued invoice,
+     * timed at the moment the draft was saved. Phase 2 companies get the signed QR when it is issued.
+     */
+    public static function forDraft(array $organization, array $invoice): ?string
+    {
+        $invoice['issued_at'] = $invoice['issued_at'] ?? ($invoice['created_at'] ?? null) ?: date('Y-m-d H:i:s');
+        return self::forInvoice($organization, $invoice);
+    }
+
     /** @param array<int,string> $fields tag => value */
     public static function encode(array $fields): string
     {

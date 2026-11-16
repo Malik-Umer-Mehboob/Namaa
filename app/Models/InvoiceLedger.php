@@ -18,7 +18,7 @@ final class InvoiceLedger
     {
         $sql = "SELECT s.id, s.code, s.name, s.inv_subtotal_pct, s.inv_vat_pct, s.inv_total_pct, s.inv_rule_updated_at,
                        (SELECT COUNT(*) FROM invoices i WHERE i.salesman_id = s.id AND i.organization_id = s.organization_id
-                          AND i.deleted_at IS NULL AND i.status = 'issued') AS invoices
+                          AND i.deleted_at IS NULL AND i.status = 'issued' AND i.document_type = 'invoice') AS invoices
                 FROM salesmen s WHERE s.organization_id = ? AND s.deleted_at IS NULL";
         $params = [$organizationId];
         if ($search !== '') {
@@ -154,7 +154,9 @@ final class InvoiceLedger
 
     public static function totals(array $rows): array
     {
-        $t = ['count' => count($rows), 'sales' => 0.0, 'company' => 0.0, 'salesman' => 0.0, 'paid' => 0.0, 'pending' => 0.0, 'norule' => 0];
+        // Count invoices only; credit / debit notes change the amounts but are not extra invoices.
+        $invoiceRows = array_filter($rows, static fn ($r) => ($r['document_type'] ?? 'invoice') === 'invoice');
+        $t = ['count' => count($invoiceRows), 'notes' => count($rows) - count($invoiceRows), 'sales' => 0.0, 'company' => 0.0, 'salesman' => 0.0, 'paid' => 0.0, 'pending' => 0.0, 'norule' => 0];
         foreach ($rows as $r) {
             $sign = self::sign($r);
             $t['sales'] += $sign * (float) $r['total'];

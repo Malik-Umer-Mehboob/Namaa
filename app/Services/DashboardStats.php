@@ -35,7 +35,9 @@ final class DashboardStats
         $invToday = $one("SELECT COUNT(*) n, COALESCE(SUM(total),0) t, COALESCE(SUM(vat_total),0) v FROM invoices WHERE $invWhere AND invoice_date = ? $sm", [$organizationId, $today]);
         $quotes = $one("SELECT COUNT(*) n FROM quotations WHERE organization_id = ? AND deleted_at IS NULL AND quote_date >= ? $sm",
             [$organizationId, date('Y-m-d', strtotime('-' . (self::QUOTE_DAYS - 1) . ' days'))]);
+        $quotesAll = $one("SELECT COUNT(*) n FROM quotations WHERE organization_id = ? AND deleted_at IS NULL $sm", [$organizationId]);
         $contractValue = "COALESCE(c.amount, s.contract_price * GREATEST(c.duration_years, 1), 0)";
+
         $contracts = $one("SELECT COUNT(*) n FROM contracts c WHERE c.organization_id = ? AND c.deleted_at IS NULL AND DATE(c.created_at) >= ? $smC",
             [$organizationId, date('Y-m-d', strtotime('-' . (self::CONTRACT_DAYS - 1) . ' days'))]);
         $contractsToday = $one("SELECT COUNT(*) n, COALESCE(SUM($contractValue),0) t FROM contracts c LEFT JOIN salesmen s ON s.id = c.salesman_id
@@ -91,6 +93,7 @@ final class DashboardStats
             'invoiceValueToday' => (float) ($invToday['t'] ?? 0),
             'invoiceVatToday' => (float) ($invToday['v'] ?? 0),
             'quotes' => (int) ($quotes['n'] ?? 0),
+            'quotesTotal' => (int) ($quotesAll['n'] ?? 0),
             'contracts' => (int) ($contracts['n'] ?? 0),
             'contractValueToday' => (float) ($contractsToday['t'] ?? 0),
             'contractsToday' => (int) ($contractsToday['n'] ?? 0),

@@ -552,6 +552,8 @@ final class InvoiceController
             'countryAr' => QuotationService::COUNTRY_AR,
             'countries' => CustomerService::COUNTRIES,
             'preview' => true,
+            // The QR shows in the live preview too (it is final once the invoice is saved).
+            'qr' => ZatcaQr::forDraft($org, $invoice),
             'toasts' => [],
         ], null);
     }
@@ -573,8 +575,8 @@ final class InvoiceController
             'title' => Invoice::label($invoice),
             'organization' => $org,
             'invoice' => $invoice,
-            // ZATCA QR code (Phase 1: 5 fields), only on issued invoices.
-            'qr' => Invoice::isIssued($invoice) ? self::printQr($org, $invoice, $zatcaDoc) : null,
+            // ZATCA QR code: issued invoices use the final (Phase 2 signed) QR; drafts the five ZATCA fields.
+            'qr' => Invoice::isIssued($invoice) ? self::printQr($org, $invoice, $zatcaDoc) : ZatcaQr::forDraft($org, $invoice),
             'zatcaDoc' => $zatcaDoc,
             // Credit/debit notes written against this invoice (shown on screen only).
             'relatedNotes' => Invoice::isNote($invoice) ? [] : Invoice::notesFor((int) $org['id'], (int) $invoice['id']),

@@ -85,3 +85,80 @@
     });
   });
 })();
+
+/*
+ * Turns off the Grammarly browser extension inside the app's text fields (it opens pop-ups and
+ * asks for an account) and keeps the browser's own spell check on: misspelled words are underlined
+ * and a right click offers the correction on the same page.
+ */
+(function () {
+  function quiet(el) {
+    if (!el || el.dataset.noGrammarly) return;
+    el.setAttribute('data-gramm', 'false');
+    el.setAttribute('data-gramm_editor', 'false');
+    el.setAttribute('data-enable-grammarly', 'false');
+    if (el.tagName === 'TEXTAREA' || el.isContentEditable) el.setAttribute('spellcheck', 'true');
+    el.dataset.noGrammarly = '1';
+  }
+  function scan(root) {
+    (root.querySelectorAll ? root : document).querySelectorAll('textarea, input[type="text"], [contenteditable="true"]').forEach(quiet);
+  }
+  function start() {
+    scan(document);
+    new MutationObserver(function (list) {
+      list.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) { if (n.matches && n.matches('textarea, input[type="text"], [contenteditable="true"]')) quiet(n); scan(n); } }); });
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+
+/*
+ * Live checks for Saudi address and VAT fields (customers, invoices, settings): digits only,
+ * no typing beyond the allowed length, and a red border with the message as soon as the user
+ * leaves the field, instead of only after Save. Skipped when the form's country is not Saudi Arabia.
+ */
+(function () {
+  var rules = [
+    { re: /(^|_)postal_code$/, len: 5, test: function (v) { return /^\d{5}$/.test(v); }, msg: 'Postal code must be exactly 5 digits.', ar: 'يجب أن يتكون الرمز البريدي من 5 أرقام.' },
+    { re: /(^|_)building_number$/, len: 4, test: function (v) { return /^\d{4}$/.test(v); }, msg: 'Building number must be exactly 4 digits.', ar: 'يجب أن يتكون رقم المبنى من 4 أرقام.' },
+    { re: /additional_number$/, len: 4, test: function (v) { return /^\d{4}$/.test(v); }, msg: 'Additional number must be exactly 4 digits.', ar: 'يجب أن يتكون الرقم الإضافي من 4 أرقام.' },
+    { re: /(^|_)vat_number$/, len: 15, test: function (v) { return /^3\d{13}3$/.test(v); }, msg: 'VAT number: 15 digits, starting and ending with 3.', ar: 'الرقم الضريبي: 15 رقماً يبدأ وينتهي بالرقم 3.' }
+  ];
+  var isAr = (document.documentElement.getAttribute('lang') || '').indexOf('ar') === 0;
+  function ruleFor(el) {
+    var n = el.getAttribute('name') || '';
+    for (var i = 0; i < rules.length; i++) if (rules[i].re.test(n)) return rules[i];
+    return null;
+  }
+  function saudi(el) {
+    var f = el.form; if (!f) return true;
+    var c = f.querySelector('[name="country_code"], [name="customer_country_code"]');
+    return !c || !c.value || c.value === 'SA';
+  }
+  function msgEl(el) {
+    var m = el.parentNode.querySelector('.live-error[data-for="' + el.name + '"]');
+    if (!m) { m = document.createElement('p'); m.className = 'error live-error'; m.dataset.for = el.name; el.insertAdjacentElement('afterend', m); }
+    return m;
+  }
+  function check(el, strict) {
+    var r = ruleFor(el); if (!r) return;
+    var v = el.value.trim(), bad = saudi(el) && v !== '' && !r.test(v);
+    var m = el.parentNode.querySelector('.live-error[data-for="' + el.name + '"]');
+    if (bad && (strict || v.length >= r.len)) {
+      el.setAttribute('aria-invalid', 'true'); el.classList.add('is-invalid');
+      msgEl(el).textContent = isAr ? r.ar : r.msg;
+    } else if (!bad) {
+      el.removeAttribute('aria-invalid'); el.classList.remove('is-invalid');
+      if (m) m.remove();
+    }
+  }
+  document.addEventListener('input', function (e) {
+    var el = e.target, r = el && el.name ? ruleFor(el) : null;
+    if (!r || !saudi(el)) return;
+    var digits = el.value.replace(/\D/g, '').slice(0, r.len);   // digits only, never longer than allowed
+    if (digits !== el.value) el.value = digits;
+    check(el, false);
+  });
+  document.addEventListener('focusout', function (e) { if (e.target && e.target.name && ruleFor(e.target)) check(e.target, true); });
+  document.addEventListener('change', function (e) { if (e.target && e.target.name && ruleFor(e.target)) check(e.target, true); });
+})();

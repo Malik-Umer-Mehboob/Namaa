@@ -43,9 +43,9 @@ $mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
         .notes-text p, .notes-text div { margin: 0; }
         .notes-text ul, .notes-text ol { margin: 4px 0; padding-left: 20px; }
         <?php if ($isPreview): ?>
-        /* Live preview next to the form: no toolbar, plain white page. */
-        body { background: #fff; }
-        .sheet { margin: 0 auto; box-shadow: none; }
+        /* Live preview / PDF page: the white paper stands out on a soft grey desk, with a light shadow. */
+        body { background: #eceef2; padding: 18px 12px 24px; }
+        .sheet { margin: 0 auto; box-shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 12px 32px -8px rgba(16, 24, 40, .22); border-radius: 2px; }
         <?php endif; ?>
     </style>
     <style>

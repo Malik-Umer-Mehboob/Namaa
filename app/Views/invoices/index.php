@@ -57,7 +57,7 @@ $menu = static function (array $inv) use ($icon, $isNoteTab, $docWord): void {
             <?php if (!$issued): ?>
                 <a role="menuitem" href="<?= e(url('/invoices/edit?id=' . (int) $inv['id'])) ?>"><span class="mi"><?= $icon('edit') ?>Edit</span></a>
                 <form method="post" action="<?= e(url('/invoices/issue')) ?>"
-                      onsubmit="return confirm('Finalize <?= e($label) ?> now? It gets its number and the ZATCA QR code, and can no longer be edited or deleted.');">
+                      onsubmit="return confirm('Finalize <?= e($label) ?> now? It is locked and, for companies connected to ZATCA, sent to ZATCA. It can no longer be edited.');">
                     <?= csrf_field() ?>
                     <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
                     <button type="submit" role="menuitem" class="is-primary"><span class="mi"><?= $icon('issue') ?>Finalize</span></button>
@@ -228,7 +228,7 @@ $dateCell = static function (array $inv): string {
         <div class="wf-panel-actions">
             <?php if (!$oIssued): ?>
                 <a class="btn btn-secondary" href="<?= e(url('/invoices/edit?id=' . (int) $open['id'])) ?>">Edit</a>
-                <form method="post" action="<?= e(url('/invoices/issue')) ?>" onsubmit="return confirm('Finalize <?= e(Invoice::label($open)) ?> now? It gets its number and the ZATCA QR code, and can no longer be edited or deleted.');">
+                <form method="post" action="<?= e(url('/invoices/issue')) ?>" onsubmit="return confirm('Finalize <?= e(Invoice::label($open)) ?> now? It is locked and, for companies connected to ZATCA, sent to ZATCA. It can no longer be edited.');">
                     <?= csrf_field() ?>
                     <input type="hidden" name="id" value="<?= (int) $open['id'] ?>">
                     <button class="btn btn-primary" type="submit"><?= $icon('issue') ?> Finalize</button>

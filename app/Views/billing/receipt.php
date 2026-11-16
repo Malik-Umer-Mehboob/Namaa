@@ -97,12 +97,14 @@ $qr = $seller['vat'] !== '' ? ZatcaQr::encode([
 </div>
 <?php if ($qr): ?>
 <script src="<?= e(asset('vendor/qrcode.js')) ?>"></script>
+<script src="<?= e(asset('js/qr-render.js')) ?>"></script>
 <script>
   (function () {
     var img = document.querySelector('[data-qr]');
-    if (!img || typeof qrcode !== 'function') return;
-    var q = qrcode(0, 'M'); q.addData(img.getAttribute('data-qr')); q.make();
-    img.src = q.createDataURL(6, 0);
+    if (!img) return;
+    var box = document.createElement('div');
+    img.replaceWith(box);
+    window.renderZatcaQr(box, img.getAttribute('data-qr'), 140);
   })();
 </script>
 <?php endif; ?>

@@ -72,7 +72,7 @@ final class Quotation
             "SELECT q.*, c.contact_name AS customer_name, s.name AS salesman_name, s.code AS salesman_code
              $from
              WHERE $where
-             ORDER BY q.id DESC
+             ORDER BY CHAR_LENGTH(q.quote_number) DESC, q.quote_number DESC, q.id DESC
              LIMIT " . self::PER_PAGE . " OFFSET $offset"
         );
         $stmt->execute($params);

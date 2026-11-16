@@ -132,6 +132,8 @@ final class I18n
             '/^Your plan ended on (\d{4}-\d{2}-\d{2})\. You can keep working for (\d+) more day\(s\); renew now to avoid interruption\.$/u' => 'انتهت باقتك في $1. يمكنك الاستمرار لمدة $2 يوم إضافي؛ جدّد الآن لتجنب التوقف.',
             '/^(\d+) days left$/u' => 'متبقٍ $1 يوم',
             '/^Last (\d+) days$/u' => 'آخر $1 يوماً',
+            '/^Last (\d+) days · (\d+) total$/u' => 'آخر $1 يوماً · الإجمالي $2',
+            '/^(\d+) credit \/ debit note\(s\) also listed$/u' => 'تظهر أيضاً $1 إشعارات دائنة / مدينة',
             '/^Next (\d+) days$/u' => 'الأيام الـ $1 القادمة',
             '/^Today · (\d+) papers$/u' => 'اليوم · $1 أوراق',
             '/^No contract paper ends in the next (\d+) days\.$/u' => 'لا توجد أوراق عقود تنتهي خلال $1 أيام.',

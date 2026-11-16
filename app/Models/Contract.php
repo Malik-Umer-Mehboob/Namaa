@@ -70,6 +70,7 @@ final class Contract
         $stmt = Database::pdo()->prepare(
             'SELECT c.id, c.contract_number, c.customer_name, c.city, c.region, c.content_title, c.start_date, c.end_date,
                     c.duration_years, c.start_hijri, c.end_hijri, c.contact_phone, c.renewed_by_id, s.name AS salesman_name ' . $from .
+            // Newest contract first (the order they were made), even when a number was changed by hand.
             ' ORDER BY c.id DESC LIMIT ' . self::PER_PAGE . ' OFFSET ' . ((max(1, $page) - 1) * self::PER_PAGE)
         );
         $stmt->execute($params);
@@ -93,6 +94,24 @@ final class Contract
             ]);
             return (int) $pdo->lastInsertId();
         });
+    }
+
+    /** True when another contract of the company already uses this number. */
+    public static function numberTaken(int $organizationId, string $number, int $exceptId = 0): bool
+    {
+        $stmt = Database::pdo()->prepare('SELECT 1 FROM contracts WHERE organization_id = ? AND contract_number = ? AND id <> ? AND deleted_at IS NULL LIMIT 1');
+        $stmt->execute([$organizationId, $number, $exceptId]);
+        return (bool) $stmt->fetchColumn();
+    }
+
+    /** Changes the contract number (pencil button); null keeps the current one. */
+    public static function setNumber(int $organizationId, int $id, ?string $number): void
+    {
+        if ($number === null || $number === '') {
+            return;
+        }
+        Database::pdo()->prepare('UPDATE contracts SET contract_number = ?, updated_at = NOW() WHERE id = ? AND organization_id = ?')
+            ->execute([$number, $id, $organizationId]);
     }
 
     public static function update(int $organizationId, int $id, array $d): void

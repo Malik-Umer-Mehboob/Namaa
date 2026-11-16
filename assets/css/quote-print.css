@@ -218,7 +218,9 @@ body { font-family: Inter, Almarai, Tajawal, system-ui, sans-serif; font-size: 1
 /* QR caption */
 .qr-box { width: auto !important; max-width: 300px; text-align: left !important; }
 .qr-box .qr-cap { margin-top: 4px; font-size: 8.5px; color: #344054; line-height: 1.5; }
-.qr-box img, .qr-box svg { margin: 0 0 4px !important; width: 96px !important; height: 96px !important; }
+.qr-box img, .qr-box svg { margin: 0 0 4px !important; }
+/* The QR keeps the exact pixel size it was drawn at (crisp modules, white quiet zone): phones must scan it. */
+.qr-box img.zatca-qr { max-width: none !important; image-rendering: pixelated; background: #fff; }
 
 /* Notes */
 .notes-title { font-size: 12px; font-weight: 700; }

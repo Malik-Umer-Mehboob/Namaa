@@ -185,6 +185,7 @@ final class ContractController
         $data = $this->validatedContract($request, (int) $org['id'], $old ? '/contracts/renew?id=' . $renewalOf : '/contracts/create');
         $data += ContractLedger::lockFor(Salesman::find((int) $org['id'], (int) $data['salesman_id']), ContractLedger::years($data));
         $id = Contract::create((int) $org['id'], (int) $user['id'], $data);
+        Contract::setNumber((int) $org['id'], $id, $data['custom_number'] ?? null);
         if ($old && empty($old['renewed_by_id'])) {
             Contract::markRenewed((int) $org['id'], (int) $old['id'], $id);
         }
@@ -212,8 +213,9 @@ final class ContractController
             $data += ContractLedger::lockFor(Salesman::find((int) $org['id'], (int) $data['salesman_id']), ContractLedger::years($data));
         }
         Contract::update((int) $org['id'], $id, $data);
+        Contract::setNumber((int) $org['id'], $id, $data['custom_number'] ?? null);
         AuditLog::record((int) $org['id'], (int) $user['id'], 'contract.updated', ['id' => $id], $request->ip);
-        Session::toast('success', 'Contract ' . $existing['contract_number'] . ' updated.');
+        Session::toast('success', 'Contract ' . ($data['custom_number'] ?? $existing['contract_number']) . ' updated.');
         redirect('/contracts/papers?open=' . $id);
     }
 
@@ -489,12 +491,23 @@ final class ContractController
                 $errors[$f] = 'Use at most 60 characters.';
             }
         }
+        // Contract number: may be changed with the pencil button; it must stay unique in the company.
+        $customNumber = mb_substr(trim($request->string('contract_number')), 0, 30);
+        if ($customNumber !== '') {
+            if (!preg_match('/^[\p{L}\p{N}\-\/_. ]{1,30}$/u', $customNumber)) {
+                $errors['contract_number'] = 'Use letters, digits, - / _ or . (at most 30).';
+            } elseif (Contract::numberTaken($organizationId, $customNumber, (int) $request->string('id'))) {
+                $errors['contract_number'] = 'Another contract already has this number.';
+            }
+            $in['contract_number'] = $customNumber;
+        }
         if ($errors) {
             Session::flashErrors($errors, $in);
             Session::toast('error', 'Please fill in the highlighted fields.');
             redirect($back);
         }
         return [
+            'custom_number' => $customNumber !== '' ? $customNumber : null,
             'content_id' => (int) $content['id'],
             'content_title' => (string) $content['title'],
             'template' => (int) $in['template'],

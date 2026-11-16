@@ -146,7 +146,7 @@ $topActions = ($previewDownload
             <div class="number-preview">
                 <span>Next <?= e(strtolower($docLabel)) ?> number</span>
                 <strong><?= e($nextNumber) ?></strong>
-                <small>Given when you issue it; drafts have no number, so issued numbers never have gaps</small>
+                <small>Given when you save; a saved invoice keeps its number (it is never deleted)</small>
             </div>
         <?php endif; ?>
         <?php if ($isNote): ?>
@@ -203,7 +203,7 @@ $topActions = ($previewDownload
         <?php elseif (!empty($invoice['quotation_number'])): ?>
             Created from quotation <strong><?= e($invoice['quotation_number']) ?></strong>.
         <?php endif; ?>
-        The number is given when you finalize it; drafts have no number, so numbers never have gaps.
+        The number is given when you save.
     </p>
 
     <section class="wf-doc-fields wf-doc-fields-wide">
@@ -250,59 +250,66 @@ $topActions = ($previewDownload
             </div>
         </div>
 
-        <div class="wf-stack">
-            <?php if ($isNote): ?>
-            <div class="field">
-                <label>Customer</label>
-                <div class="readonly-value" dir="auto"><?= e((string) ($invoice['customer_name'] ?? '')) ?></div>
-                <input type="hidden" name="customer_id" value="<?= (int) $invoice['customer_id'] ?>">
-            </div>
-            <?php else: ?>
-            <?php
-            $pickerExtra = 'data-required data-customer-select' . ($quotation ? ' data-quotation-customer="' . (int) $quotation['customer_id'] . '"' : '');
-            include VIEW_PATH . '/partials/customer_picker.php';
-            ?>
-            <?php if ($quotation): ?>
-                <p class="error" data-customer-mismatch hidden>Customer must match quotation <?= e($quotation['quote_number']) ?> (<?= e($quotation['customer_name']) ?>).</p>
-            <?php endif; ?>
-            <?php endif; ?>
-
-            <?php $salesmanRequired = false; include VIEW_PATH . '/partials/salesman_picker.php'; ?>
-
-            <div class="field date-field<?= $invoiceDate === '' ? ' is-empty' : '' ?>" data-date-field>
-                <label for="invoice_date">Date of issue <span class="req">*</span></label>
-                <input id="invoice_date" name="invoice_date" type="date" value="<?= e($invoiceDate) ?>" data-required data-issue-date
-                       aria-invalid="<?= error('invoice_date') ? 'true' : 'false' ?>" aria-describedby="invoice_date-hint">
-                <?php if (error('invoice_date')): ?>
-                    <p class="error"><?= e(error('invoice_date')) ?></p>
+        <?php // Header fields in rows: 70/30 · three columns · two columns. ?>
+        <div class="dh-rows">
+            <div class="dh-row dh-70-30">
+                <div class="dh-cell">
+                <?php if ($isNote): ?>
+                <div class="field">
+                    <label>Customer</label>
+                    <div class="readonly-value" dir="auto"><?= e((string) ($invoice['customer_name'] ?? '')) ?></div>
+                    <input type="hidden" name="customer_id" value="<?= (int) $invoice['customer_id'] ?>">
+                </div>
                 <?php else: ?>
-                    <p class="hint date-hint" id="invoice_date-hint"><?= (int) ($invoice['date_pending'] ?? 0) === 1
-                        ? 'This is a copy. Pick the date of issue, then save.'
-                        : ($invoiceDate !== '' ? 'Today’s date is filled in. You can change it.' : 'The invoice is saved only after you pick a date.') ?></p>
+                <?php
+                $pickerExtra = 'data-required data-customer-select' . ($quotation ? ' data-quotation-customer="' . (int) $quotation['customer_id'] . '"' : '');
+                include VIEW_PATH . '/partials/customer_picker.php';
+                ?>
+                <?php if ($quotation): ?>
+                    <p class="error" data-customer-mismatch hidden>Customer must match quotation <?= e($quotation['quote_number']) ?> (<?= e($quotation['customer_name']) ?>).</p>
+                <?php endif; ?>
+                <?php endif; ?>
+                </div>
+                <div class="dh-cell">
+                <?php $salesmanRequired = false; include VIEW_PATH . '/partials/salesman_picker.php'; ?>
+                </div>
+            </div>
+            <div class="dh-row dh-3">
+                <div class="field">
+                    <label for="project_name">Project name</label>
+                    <input id="project_name" name="project_name" type="text" value="<?= e($val('project_name')) ?>" dir="auto" maxlength="191"
+                           placeholder="Optional. Branch or site" aria-invalid="<?= error('project_name') ? 'true' : 'false' ?>">
+                    <?php if (error('project_name')): ?><p class="error"><?= e(error('project_name')) ?></p><?php endif; ?>
+                </div>
+                <?php $doc = $invoice ?? []; include VIEW_PATH . '/partials/doc_contact.php'; ?>
+            </div>
+            <div class="dh-row dh-2">
+                <div class="field date-field<?= $invoiceDate === '' ? ' is-empty' : '' ?>" data-date-field>
+                    <label for="invoice_date">Date of issue <span class="req">*</span></label>
+                    <input id="invoice_date" name="invoice_date" type="date" value="<?= e($invoiceDate) ?>" data-required data-issue-date
+                           aria-invalid="<?= error('invoice_date') ? 'true' : 'false' ?>" aria-describedby="invoice_date-hint">
+                    <?php if (error('invoice_date')): ?>
+                        <p class="error"><?= e(error('invoice_date')) ?></p>
+                    <?php else: ?>
+                        <p class="hint date-hint" id="invoice_date-hint"><?= (int) ($invoice['date_pending'] ?? 0) === 1
+                            ? 'This is a copy. Pick the date of issue, then save.'
+                            : ($invoiceDate !== '' ? 'Today’s date is filled in. You can change it.' : 'The invoice is saved only after you pick a date.') ?></p>
+                    <?php endif; ?>
+                </div>
+                <?php if (!$isNote): ?>
+                <div class="field">
+                    <label for="expiry_date">Expiry date <span class="req">*</span></label>
+                    <input id="expiry_date" name="expiry_date" type="date" value="<?= e($expiryDate) ?>" data-required data-expiry-date
+                           data-default-gap="<?= (int) ($invoice['date_gap'] ?? \App\Services\InvoiceService::DEFAULT_VALID_DAYS) ?>"
+                           aria-invalid="<?= error('expiry_date') ? 'true' : 'false' ?>" aria-describedby="expiry_date-hint">
+                    <?php if (error('expiry_date')): ?>
+                        <p class="error"><?= e(error('expiry_date')) ?></p>
+                    <?php else: ?>
+                        <p class="hint" id="expiry_date-hint">Filled in automatically (<?= (int) \App\Services\InvoiceService::DEFAULT_VALID_DAYS ?> days after the date of issue). You can change it.</p>
+                    <?php endif; ?>
+                </div>
                 <?php endif; ?>
             </div>
-
-            <?php if (!$isNote): ?>
-            <div class="field">
-                <label for="expiry_date">Expiry date <span class="req">*</span></label>
-                <input id="expiry_date" name="expiry_date" type="date" value="<?= e($expiryDate) ?>" data-required data-expiry-date
-                       data-default-gap="<?= (int) ($invoice['date_gap'] ?? \App\Services\InvoiceService::DEFAULT_VALID_DAYS) ?>"
-                       aria-invalid="<?= error('expiry_date') ? 'true' : 'false' ?>" aria-describedby="expiry_date-hint">
-                <?php if (error('expiry_date')): ?>
-                    <p class="error"><?= e(error('expiry_date')) ?></p>
-                <?php else: ?>
-                    <p class="hint" id="expiry_date-hint">Filled in automatically (<?= (int) \App\Services\InvoiceService::DEFAULT_VALID_DAYS ?> days after the date of issue). You can change it.</p>
-                <?php endif; ?>
-            </div>
-            <?php endif; ?>
-
-            <div class="field">
-                <label for="project_name">Project name</label>
-                <input id="project_name" name="project_name" type="text" value="<?= e($val('project_name')) ?>" dir="auto" maxlength="191"
-                       placeholder="Optional. Any words or numbers" aria-invalid="<?= error('project_name') ? 'true' : 'false' ?>">
-                <?php if (error('project_name')): ?><p class="error"><?= e(error('project_name')) ?></p><?php endif; ?>
-            </div>
-            <?php $doc = $invoice ?? []; include VIEW_PATH . '/partials/doc_contact.php'; ?>
         </div>
     </section>
 

@@ -25,8 +25,8 @@ final class Invoice
     public const TYPE_SIMPLIFIED = 'simplified'; // B2C simplified tax invoice
 
     /**
-     * Number shown for an invoice. A draft has no number yet: numbers are given only when an
-     * invoice is issued, so the series of issued invoices has no gaps.
+     * Number shown for an invoice. Numbers are given on the first save; very old drafts saved
+     * before that rule have none and show "Draft #id".
      */
     public static function label(array $invoice): string
     {
@@ -59,7 +59,7 @@ final class Invoice
         $stmt = $pdo->prepare(
             'SELECT i.*, s.name AS salesman_name, s.code AS salesman_code
              FROM invoices i
-             INNER JOIN salesmen s ON s.id = i.salesman_id
+             LEFT JOIN salesmen s ON s.id = i.salesman_id
              WHERE i.id = ? AND i.organization_id = ? AND i.deleted_at IS NULL
              LIMIT 1'
         );
@@ -139,7 +139,9 @@ final class Invoice
             $params[] = $salesmanId;
         }
 
-        $from = 'FROM invoices i INNER JOIN salesmen s ON s.id = i.salesman_id';
+        // LEFT JOIN: invoices made by the user himself have no salesman.
+        // Order: by document number, newest number first; old drafts saved before numbering (no number) last.
+        $from = 'FROM invoices i LEFT JOIN salesmen s ON s.id = i.salesman_id';
 
         $pdo = Database::pdo();
         $count = $pdo->prepare("SELECT COUNT(*) $from WHERE $where");
@@ -151,7 +153,7 @@ final class Invoice
             "SELECT i.*, s.name AS salesman_name, s.code AS salesman_code
              $from
              WHERE $where
-             ORDER BY i.id DESC
+             ORDER BY (i.invoice_number IS NULL) ASC, CHAR_LENGTH(i.invoice_number) DESC, i.invoice_number DESC, i.id DESC
              LIMIT " . self::PER_PAGE . " OFFSET $offset"
         );
         $stmt->execute($params);
@@ -247,9 +249,21 @@ final class Invoice
         });
     }
 
-    /** Inserts a new draft invoice and its lines. The number is given later, when it is issued. */
+    /** Next number of an invoice / credit note / debit note series (inside the caller's transaction). */
+    private static function takeNumber(int $organizationId, string $docType): string
+    {
+        $doc = isset(self::DOC_PREFIX[$docType]) ? $docType : self::DOC_INVOICE;
+        $sequence = CounterService::next($organizationId, $doc === self::DOC_INVOICE ? 'invoice' : $doc, 1);
+        return self::DOC_PREFIX[$doc] . str_pad((string) $sequence, 6, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Inserts a new draft invoice and its lines. The number is given at once, on the first save
+     * (like Wafeq), so a draft can be found and printed by its number; numbered drafts are never deleted.
+     */
     private static function insert(\PDO $pdo, int $organizationId, ?int $quotationId, ?string $quotationNumber, array $header, array $items): int
     {
+        $number = self::takeNumber($organizationId, (string) ($header['document_type'] ?? self::DOC_INVOICE));
         $stmt = $pdo->prepare(
             'INSERT INTO invoices
                 (organization_id, invoice_number, invoice_type, document_type, original_invoice_id, original_invoice_number,
@@ -258,10 +272,11 @@ final class Invoice
                  customer_building_number, customer_street_address, customer_district, customer_city,
                  customer_postal_code, customer_additional_number, subtotal, discount_amount, vat_total, total,
                  show_stamp, created_at, updated_at)
-             VALUES (?, NULL, ?, ?, ?, ?, ?, ?, \'draft\', ?, ?, ?, ?, ?, ?, ?, \'SAR\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())'
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, \'draft\', ?, ?, ?, ?, ?, ?, ?, \'SAR\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())'
         );
         $stmt->execute([
             $organizationId,
+            $number,
             $header['invoice_type'],
             $header['document_type'] ?? self::DOC_INVOICE,
             $header['original_invoice_id'] ?? null,
@@ -313,6 +328,7 @@ final class Invoice
             }
 
             $today = date('Y-m-d');
+            $number = self::takeNumber($organizationId, self::DOC_INVOICE);
 
             $pdo->prepare(
                 'INSERT INTO invoices
@@ -321,14 +337,14 @@ final class Invoice
                      customer_building_number, customer_street_address, customer_district, customer_city,
                      customer_postal_code, customer_additional_number, subtotal, discount_amount, vat_total, total,
                      show_stamp, created_at, updated_at)
-                 SELECT organization_id, NULL, invoice_type, \'draft\', NULL, NULL, customer_id, salesman_id, ?,
+                 SELECT organization_id, ?, invoice_type, \'draft\', NULL, NULL, customer_id, salesman_id, ?,
                         DATE_ADD(?, INTERVAL GREATEST(COALESCE(DATEDIFF(expiry_date, invoice_date), 30), 0) DAY),
                         1, project_name, currency, notes, customer_name, customer_country_code, customer_vat_number,
                         customer_building_number, customer_street_address, customer_district, customer_city,
                         customer_postal_code, customer_additional_number, subtotal, discount_amount, vat_total, total,
                         show_stamp, NOW(), NOW()
                  FROM invoices WHERE id = ? AND organization_id = ?'
-            )->execute([$today, $today, $id, $organizationId]);
+            )->execute([$number, $today, $today, $id, $organizationId]);
             $newId = (int) $pdo->lastInsertId();
 
             $pdo->prepare(
@@ -338,7 +354,7 @@ final class Invoice
                  FROM invoice_items WHERE invoice_id = ? ORDER BY position, id'
             )->execute([$newId, $id]);
 
-            return ['id' => $newId, 'invoice_number' => 'Draft #' . $newId];
+            return ['id' => $newId, 'invoice_number' => $number];
         });
     }
 
@@ -351,7 +367,8 @@ final class Invoice
         return (bool) Database::transaction(static function (\PDO $pdo) use ($organizationId, $id): bool {
             $stmt = $pdo->prepare(
                 'UPDATE invoices SET deleted_at = NOW(), updated_at = NOW()
-                 WHERE id = ? AND organization_id = ? AND status = \'draft\' AND deleted_at IS NULL'
+                 WHERE id = ? AND organization_id = ? AND status = \'draft\' AND deleted_at IS NULL
+                   AND (invoice_number IS NULL OR invoice_number = \'\')'
             );
             $stmt->execute([$id, $organizationId]);
             if ($stmt->rowCount() === 0) {
