@@ -13,13 +13,17 @@ use App\Core\Database;
  */
 final class InvoiceLedger
 {
-    /** All salesmen with their invoice rule. */
-    public static function rules(int $organizationId, string $search = ''): array
+    /**
+     * All salesmen with their invoice rule. With $withDeleted (ledger pages), a deleted salesman who
+     * still has invoices stays listed, so his record is never lost.
+     */
+    public static function rules(int $organizationId, string $search = '', bool $withDeleted = false): array
     {
-        $sql = "SELECT s.id, s.code, s.name, s.inv_subtotal_pct, s.inv_vat_pct, s.inv_total_pct, s.inv_rule_updated_at,
+        $sql = "SELECT s.id, s.code, s.name, s.deleted_at, s.is_active, s.inv_subtotal_pct, s.inv_vat_pct, s.inv_total_pct, s.inv_rule_updated_at,
                        (SELECT COUNT(*) FROM invoices i WHERE i.salesman_id = s.id AND i.organization_id = s.organization_id
-                          AND i.deleted_at IS NULL AND i.status = 'issued' AND i.document_type = 'invoice') AS invoices
-                FROM salesmen s WHERE s.organization_id = ? AND s.deleted_at IS NULL";
+                          AND i.deleted_at IS NULL AND i.status IN ('issued', 'draft') AND i.document_type = 'invoice') AS invoices
+                FROM salesmen s WHERE s.organization_id = ? AND (s.deleted_at IS NULL"
+            . ($withDeleted ? " OR EXISTS (SELECT 1 FROM invoices x WHERE x.salesman_id = s.id AND x.deleted_at IS NULL)" : '') . ')';
         $params = [$organizationId];
         if ($search !== '') {
             $sql .= ' AND (s.name LIKE ? OR s.code LIKE ?)';
@@ -90,8 +94,10 @@ final class InvoiceLedger
      */
     public static function ruleOf(array $inv): array
     {
-        if ($inv['rule_subtotal_pct'] !== null || $inv['rule_vat_pct'] !== null || $inv['rule_total_pct'] !== null) {
-            return [(float) $inv['rule_subtotal_pct'], (float) $inv['rule_vat_pct'], (float) $inv['rule_total_pct'], true];
+        $locked = $inv['rule_subtotal_pct'] !== null || $inv['rule_vat_pct'] !== null || $inv['rule_total_pct'] !== null;
+        if ($locked || !empty($inv['rule_salesman_id'])) {
+            // The rule kept on the invoice when it was made (a salesman without a rule then stays without).
+            return [(float) $inv['rule_subtotal_pct'], (float) $inv['rule_vat_pct'], (float) $inv['rule_total_pct'], $locked];
         }
         $has = $inv['cur_sub'] !== null || $inv['cur_vat'] !== null || $inv['cur_total'] !== null;
         return [(float) $inv['cur_sub'], (float) $inv['cur_vat'], (float) $inv['cur_total'], $has];
@@ -107,28 +113,64 @@ final class InvoiceLedger
         return $has ? self::share($inv, $s, $v, $t) : null;
     }
 
-    /** Called when an invoice is issued: locks the salesman's current rule and the company share on it. */
-    public static function lockOnIssue(int $organizationId, int $invoiceId): void
+    /**
+     * Called on every save (draft or final): the salesman's rule at the time the invoice is first made
+     * is kept on it, so changing a rule later only affects invoices made after the change. If the
+     * salesman of a draft is changed, the new salesman's current rule is taken.
+     */
+    public static function lockRule(int $organizationId, int $invoiceId): void
     {
         $stmt = Database::pdo()->prepare(
-            'SELECT i.*, s.inv_subtotal_pct, s.inv_vat_pct, s.inv_total_pct FROM invoices i JOIN salesmen s ON s.id = i.salesman_id
-             WHERE i.id = ? AND i.organization_id = ?'
+            'SELECT i.status, i.salesman_id, i.rule_salesman_id, s.inv_subtotal_pct, s.inv_vat_pct, s.inv_total_pct
+             FROM invoices i LEFT JOIN salesmen s ON s.id = i.salesman_id WHERE i.id = ? AND i.organization_id = ?'
         );
         $stmt->execute([$invoiceId, $organizationId]);
         $inv = $stmt->fetch();
-        if (!$inv || !self::hasRule($inv)) {
+        if (!$inv || $inv['status'] !== 'draft' && $inv['rule_salesman_id'] !== null) {
             return;
         }
-        $share = self::share($inv, (float) $inv['inv_subtotal_pct'], (float) $inv['inv_vat_pct'], (float) $inv['inv_total_pct']);
+        if ($inv['salesman_id'] === null) {
+            Database::pdo()->prepare('UPDATE invoices SET rule_subtotal_pct = NULL, rule_vat_pct = NULL, rule_total_pct = NULL, rule_salesman_id = NULL WHERE id = ? AND organization_id = ?')
+                ->execute([$invoiceId, $organizationId]);
+            return;
+        }
+        if ((int) $inv['rule_salesman_id'] === (int) $inv['salesman_id']) {
+            return;   // already locked for this salesman
+        }
+        $has = $inv['inv_subtotal_pct'] !== null || $inv['inv_vat_pct'] !== null || $inv['inv_total_pct'] !== null;
+        Database::pdo()->prepare('UPDATE invoices SET rule_subtotal_pct = ?, rule_vat_pct = ?, rule_total_pct = ?, rule_salesman_id = ? WHERE id = ? AND organization_id = ?')
+            ->execute($has ? [$inv['inv_subtotal_pct'] ?? 0, $inv['inv_vat_pct'] ?? 0, $inv['inv_total_pct'] ?? 0, $inv['salesman_id'], $invoiceId, $organizationId]
+                : [null, null, null, $inv['salesman_id'], $invoiceId, $organizationId]);
+    }
+
+    /** Called when an invoice is issued: locks the company share, using the rule kept on the invoice. */
+    public static function lockOnIssue(int $organizationId, int $invoiceId): void
+    {
+        self::lockRule($organizationId, $invoiceId);
+        $stmt = Database::pdo()->prepare(
+            'SELECT i.*, s.inv_subtotal_pct AS cur_sub, s.inv_vat_pct AS cur_vat, s.inv_total_pct AS cur_total
+             FROM invoices i LEFT JOIN salesmen s ON s.id = i.salesman_id WHERE i.id = ? AND i.organization_id = ?'
+        );
+        $stmt->execute([$invoiceId, $organizationId]);
+        $inv = $stmt->fetch();
+        if (!$inv || $inv['salesman_id'] === null) {
+            return;
+        }
+        [$sub, $vat, $tot, $has] = self::ruleOf($inv);
+        if (!$has) {
+            return;
+        }
+        $share = self::share($inv, $sub, $vat, $tot);
         Database::pdo()->prepare(
             'UPDATE invoices SET rule_subtotal_pct = ?, rule_vat_pct = ?, rule_total_pct = ?, company_share = ? WHERE id = ? AND organization_id = ?'
-        )->execute([$inv['inv_subtotal_pct'] ?? 0, $inv['inv_vat_pct'] ?? 0, $inv['inv_total_pct'] ?? 0, $share, $invoiceId, $organizationId]);
+        )->execute([$sub, $vat, $tot, $share, $invoiceId, $organizationId]);
     }
 
     /** Issued invoices / notes of one salesman (optionally one month by invoice date). */
     public static function invoices(int $organizationId, int $salesmanId, string $month, string $status): array
     {
-        $where = "i.organization_id = ? AND i.deleted_at IS NULL AND i.status = 'issued' AND i.salesman_id = ?";
+        // Drafts are listed too (marked "Draft"); their company share is an estimate until they are issued.
+        $where = "i.organization_id = ? AND i.deleted_at IS NULL AND i.status IN ('issued', 'draft') AND i.salesman_id = ?";
         $params = [$organizationId, $salesmanId];
         if (preg_match('/^\d{4}-\d{2}$/', $month)) {
             $where .= ' AND i.invoice_date >= ? AND i.invoice_date < ?';
@@ -140,7 +182,7 @@ final class InvoiceLedger
         }
         $stmt = Database::pdo()->prepare(
             "SELECT i.id, i.status, i.invoice_number, i.document_type, i.invoice_date, i.subtotal, i.discount_amount, i.vat_total, i.total,
-                    i.rule_subtotal_pct, i.rule_vat_pct, i.rule_total_pct, i.company_share, i.share_status, i.share_paid_at,
+                    i.rule_subtotal_pct, i.rule_vat_pct, i.rule_total_pct, i.rule_salesman_id, i.company_share, i.share_status, i.share_paid_at,
                     c.contact_name AS customer_name,
                     s.inv_subtotal_pct AS cur_sub, s.inv_vat_pct AS cur_vat, s.inv_total_pct AS cur_total
              FROM invoices i
@@ -175,7 +217,7 @@ final class InvoiceLedger
     public static function summary(int $organizationId, string $month): array
     {
         $out = [];
-        foreach (self::rules($organizationId) as $s) {
+        foreach (self::rules($organizationId, '', true) as $s) {
             $t = self::totals(self::invoices($organizationId, (int) $s['id'], $month, 'all'));
             $out[] = $s + ['t' => $t];
         }
@@ -188,7 +230,7 @@ final class InvoiceLedger
         $stmt = Database::pdo()->prepare(
             "SELECT i.*, s.inv_subtotal_pct AS cur_sub, s.inv_vat_pct AS cur_vat, s.inv_total_pct AS cur_total
              FROM invoices i JOIN salesmen s ON s.id = i.salesman_id
-             WHERE i.id = ? AND i.organization_id = ? AND i.deleted_at IS NULL AND i.status = 'issued'"
+             WHERE i.id = ? AND i.organization_id = ? AND i.deleted_at IS NULL AND i.status IN ('issued', 'draft')"
         );
         $stmt->execute([$invoiceId, $organizationId]);
         $inv = $stmt->fetch();

@@ -68,7 +68,7 @@ final class InvoiceService
 
         $salesmanId = (int) ($input['salesman_id'] ?? 0);
         // Optional: an invoice without a salesman was made by the user himself.
-        if ($salesmanId > 0 && $salesmanId !== $currentSalesmanId && !Salesman::find($organizationId, $salesmanId)) {
+        if ($salesmanId > 0 && $salesmanId !== $currentSalesmanId && !Salesman::findActive($organizationId, $salesmanId)) {
             $errors['salesman_id'] = 'Select a valid salesman.';
         }
 

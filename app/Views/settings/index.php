@@ -12,6 +12,13 @@
             <p style="margin:4px 0 0">Branding, bilingual names, address, CRN, and VAT.</p>
         </div>
     </a>
+    <a class="settings-link" href="<?= e(url('/settings/contract-footer')) ?>">
+        <div class="ico">CTR</div>
+        <div>
+            <strong>Contract footer</strong>
+            <p style="margin:4px 0 0">Bank details, bank logo, QR code and contact lines on contract papers.</p>
+        </div>
+    </a>
     <a class="settings-link" href="<?= e(url('/settings/profile')) ?>">
         <div class="ico">ME</div>
         <div>

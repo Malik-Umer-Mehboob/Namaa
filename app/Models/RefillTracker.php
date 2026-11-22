@@ -44,12 +44,12 @@ final class RefillTracker
                        (SELECT GROUP_CONCAT(ii.description ORDER BY ii.position SEPARATOR ', ') FROM invoice_items ii
                           WHERE ii.invoice_id = i.id AND ii.line_kind = 'refill') AS refill_items,
                        EXISTS (SELECT 1 FROM invoices n WHERE n.organization_id = i.organization_id AND n.customer_id = i.customer_id
-                                 AND n.is_refill = 1 AND n.status = 'issued' AND n.deleted_at IS NULL AND n.document_type = 'invoice'
+                                 AND n.is_refill = 1 AND n.status IN ('issued', 'draft') AND n.deleted_at IS NULL AND n.document_type = 'invoice'
                                  AND n.id <> i.id AND (n.invoice_date > i.invoice_date OR (n.invoice_date = i.invoice_date AND n.id > i.id))) AS refilled
                 FROM invoices i
                 LEFT JOIN customers c ON c.id = i.customer_id
                 LEFT JOIN salesmen s ON s.id = i.salesman_id
-                WHERE i.organization_id = ? AND i.deleted_at IS NULL AND i.status = 'issued'
+                WHERE i.organization_id = ? AND i.deleted_at IS NULL AND i.status IN ('issued', 'draft')
                   AND i.document_type = 'invoice' AND i.is_refill = 1 AND i.next_refill_date IS NOT NULL";
     }
 

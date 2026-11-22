@@ -354,7 +354,7 @@ $customerAddress = implode(', ', array_filter(
             <?php endif; ?>
         </div>
         <?php if ($showStamp): ?>
-            <div class="stamp"><img src="<?= e(url('/media/invoice-stamp')) ?>" alt="Invoice stamp"></div>
+            <div class="stamp"><img src="<?= e(media_url('invoice-stamp')) ?>" alt="Invoice stamp"></div>
         <?php endif; ?>
     </section>
     <?php endif; ?>

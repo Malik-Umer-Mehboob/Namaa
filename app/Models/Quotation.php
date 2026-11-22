@@ -13,6 +13,56 @@ final class Quotation
 
     /** Number prefix of the Mode 2 series (Mode 1 uses QUO-). */
     public const MODE2_PREFIX = 'QUO2-';
+    public const MODE3_PREFIX = 'QUO3-';
+
+    /** Documents kept in the quotations table: [English title, Arabic title, number prefix, counter]. */
+    public const KINDS = [
+        'quotation' => ['Quote', 'عرض سعر', 'QUO-', 'quotation'],
+        'purchase_order' => ['Purchase Order', 'أمر شراء', 'PO-', 'purchase_order'],
+        'proforma' => ['Proforma Invoice', 'فاتورة مبدئية', 'PRO-', 'proforma'],
+    ];
+
+    /**
+     * Copies a Mode 1 quotation into a purchase order or a proforma invoice (same lines and totals,
+     * own number series). The quotation itself stays as it is.
+     */
+    public static function convertTo(int $organizationId, int $id, string $kind): ?array
+    {
+        if (!in_array($kind, ['purchase_order', 'proforma'], true)) {
+            return null;
+        }
+        $src = self::find($organizationId, $id);
+        if (!$src || (int) $src['quote_mode'] !== 1 || ($src['doc_kind'] ?? 'quotation') !== 'quotation') {
+            return null;
+        }
+        return Database::transaction(static function (\PDO $pdo) use ($organizationId, $id, $kind): array {
+            [, , $prefix, $counter] = self::KINDS[$kind];
+            $number = $prefix . str_pad((string) CounterService::next($organizationId, $counter, 1), 6, '0', STR_PAD_LEFT);
+            $cols = array_column($pdo->query('SHOW COLUMNS FROM quotations')->fetchAll(), 'Field');
+            $copy = array_values(array_diff($cols, ['id', 'quote_number', 'doc_kind', 'source_quotation_id', 'invoice_id', 'status', 'created_at', 'updated_at', 'deleted_at']));
+            $list = implode(', ', $copy);
+            $pdo->prepare("INSERT INTO quotations (quote_number, doc_kind, source_quotation_id, status, created_at, updated_at, $list)
+                           SELECT ?, ?, id, 'draft', NOW(), NOW(), $list FROM quotations WHERE id = ? AND organization_id = ?")
+                ->execute([$number, $kind, $id, $organizationId]);
+            $newId = (int) $pdo->lastInsertId();
+            $icols = array_column($pdo->query('SHOW COLUMNS FROM quotation_items')->fetchAll(), 'Field');
+            $ilist = implode(', ', array_values(array_diff($icols, ['id', 'quotation_id'])));
+            $pdo->prepare("INSERT INTO quotation_items (quotation_id, $ilist) SELECT ?, $ilist FROM quotation_items WHERE quotation_id = ? ORDER BY position, id")
+                ->execute([$newId, $id]);
+            return ['id' => $newId, 'number' => $number];
+        });
+    }
+
+    /** Number prefix and counter of a mode: QUO- (1), QUO2- (2), QUO3- (3). */
+    public static function prefixFor(int $mode): string
+    {
+        return [2 => self::MODE2_PREFIX, 3 => self::MODE3_PREFIX][$mode] ?? 'QUO-';
+    }
+
+    public static function counterFor(int $mode): string
+    {
+        return [2 => 'quotation_mode2', 3 => 'quotation_mode3'][$mode] ?? 'quotation';
+    }
 
     /** The salesman is optional on a quotation, so it is joined with LEFT JOIN. Converted quotations have moved to invoices, so they are hidden unless asked for. */
     public static function find(int $organizationId, int $id, bool $includeConverted = false): ?array
@@ -41,12 +91,13 @@ final class Quotation
     }
 
     /** @return array{rows:array<int,array>,total:int} */
-    public static function paginate(int $organizationId, int $mode, string $search, int $salesmanId, int $page): array
+    public static function paginate(int $organizationId, int $mode, string $search, int $salesmanId, int $page, string $kind = 'quotation'): array
     {
         // Newest first by creation, so a new quotation or a copy is always at the top.
         // Quotations converted to an invoice are no longer listed here.
-        $where = 'q.organization_id = ? AND q.quote_mode = ? AND q.invoice_id IS NULL AND q.deleted_at IS NULL';
-        $params = [$organizationId, $mode === 2 ? 2 : 1];
+        // $kind: quotation, purchase_order or proforma (the last two are made from a Mode 1 quotation).
+        $where = 'q.organization_id = ? AND q.quote_mode = ? AND q.doc_kind = ? AND q.invoice_id IS NULL AND q.deleted_at IS NULL';
+        $params = [$organizationId, in_array($mode, [2, 3], true) ? $mode : 1, isset(self::KINDS[$kind]) ? $kind : 'quotation'];
 
         if ($search !== '') {
             $where .= ' AND (q.quote_number LIKE ? OR c.contact_name LIKE ? OR q.project_name LIKE ? OR s.name LIKE ?)';
@@ -84,9 +135,9 @@ final class Quotation
     public static function nextNumberPreview(int $organizationId, int $mode): string
     {
         $stmt = Database::pdo()->prepare('SELECT value FROM organization_counters WHERE organization_id = ? AND counter_key = ?');
-        $stmt->execute([$organizationId, $mode === 2 ? 'quotation_mode2' : 'quotation']);
+        $stmt->execute([$organizationId, self::counterFor($mode)]);
         $next = (int) $stmt->fetchColumn() + 1;
-        return ($mode === 2 ? self::MODE2_PREFIX : 'QUO-') . str_pad((string) $next, 6, '0', STR_PAD_LEFT);
+        return self::prefixFor($mode) . str_pad((string) $next, 6, '0', STR_PAD_LEFT);
     }
 
     /** Creates the quotation and gives it the next unique number of its mode (QUO-000001 or QUO2-000001). */
@@ -94,9 +145,9 @@ final class Quotation
     {
         return (int) Database::transaction(static function (\PDO $pdo) use ($organizationId, $header, $items): int {
             // Mode 1 and Mode 2 have separate number series.
-            $mode = (int) ($header['quote_mode'] ?? 1) === 2 ? 2 : 1;
-            $sequence = CounterService::next($organizationId, $mode === 2 ? 'quotation_mode2' : 'quotation', 1);
-            $prefix = $mode === 2 ? self::MODE2_PREFIX : 'QUO-';
+            $mode = in_array((int) ($header['quote_mode'] ?? 1), [2, 3], true) ? (int) $header['quote_mode'] : 1;
+            $sequence = CounterService::next($organizationId, self::counterFor($mode), 1);
+            $prefix = self::prefixFor($mode);
             $number = $prefix . str_pad((string) $sequence, 6, '0', STR_PAD_LEFT);
 
             $stmt = $pdo->prepare(
@@ -175,19 +226,19 @@ final class Quotation
             if ($mode === false) {
                 return null;
             }
-            $mode = (int) $mode === 2 ? 2 : 1;
+            $mode = in_array((int) $mode, [2, 3], true) ? (int) $mode : 1;
 
-            $sequence = CounterService::next($organizationId, $mode === 2 ? 'quotation_mode2' : 'quotation', 1);
-            $number = ($mode === 2 ? self::MODE2_PREFIX : 'QUO-') . str_pad((string) $sequence, 6, '0', STR_PAD_LEFT);
+            $sequence = CounterService::next($organizationId, self::counterFor($mode), 1);
+            $number = self::prefixFor($mode) . str_pad((string) $sequence, 6, '0', STR_PAD_LEFT);
             $today = date('Y-m-d');
 
             $pdo->prepare(
                 'INSERT INTO quotations
                     (organization_id, quote_number, quote_mode, customer_id, salesman_id, quote_date, expiry_date, date_pending, project_name,
-                     currency, status, notes, vat_enabled, show_stamp, subtotal, discount_amount, vat_total, total, created_at, updated_at)
+                     currency, status, notes, vat_enabled, show_stamp, subtotal, manual_subtotal, discount_amount, vat_total, total, created_at, updated_at)
                  SELECT organization_id, ?, quote_mode, customer_id, salesman_id, ?,
                         DATE_ADD(?, INTERVAL GREATEST(COALESCE(DATEDIFF(expiry_date, quote_date), 30), 0) DAY), 1, project_name,
-                        currency, \'draft\', notes, vat_enabled, show_stamp, subtotal, discount_amount, vat_total, total, NOW(), NOW()
+                        currency, \'draft\', notes, vat_enabled, show_stamp, subtotal, manual_subtotal, discount_amount, vat_total, total, NOW(), NOW()
                  FROM quotations WHERE id = ? AND organization_id = ?'
             )->execute([$number, $today, $today, $id, $organizationId]);
             $newId = (int) $pdo->lastInsertId();
@@ -235,5 +286,12 @@ final class Quotation
                 $item['line_total'],
             ]);
         }
+    }
+
+    /** Mode 2: the subtotal typed by hand (null = the lines are added up). */
+    public static function setManualSubtotal(int $organizationId, int $id, ?string $amount): void
+    {
+        Database::pdo()->prepare('UPDATE quotations SET manual_subtotal = ? WHERE id = ? AND organization_id = ?')
+            ->execute([$amount, $id, $organizationId]);
     }
 }

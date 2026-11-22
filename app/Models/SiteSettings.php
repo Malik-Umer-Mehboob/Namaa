@@ -25,6 +25,7 @@ final class SiteSettings
         'email' => ['Email', false],
         'phone' => ['Phone', false],
         'whatsapp' => ['WhatsApp number (digits, e.g. 9665XXXXXXXX)', false],
+        'support_whatsapp' => ['Support WhatsApp number shown inside the software (e.g. +966 57 020 7438)', false],
     ];
 
     private static ?array $cache = null;

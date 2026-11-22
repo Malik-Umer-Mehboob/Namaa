@@ -1,4 +1,6 @@
 <?php
+// Customer VAT / address errors (the fields themselves are hidden; a message shows under the customer).
+$custErrors = array_filter(['customer_vat_number', 'customer_building_number', 'customer_street_address', 'customer_district', 'customer_city', 'customer_postal_code', 'customer_additional_number'], static fn ($f) => (bool) error($f));
 /** @var array $invoice */
 /** @var bool $isEdit */
 /** @var array $salesmanOptions */
@@ -108,13 +110,14 @@ $customerField = static function (string $name, string $label, bool $required, s
     ?>
     <div class="field">
         <label for="<?= e($name) ?>"><?= e($label) ?><?php if ($required): ?> <span class="req" data-std-only>*</span> <span class="muted" data-simp-only>(optional)</span><?php else: ?> <span class="muted">(optional)</span><?php endif; ?></label>
-        <input id="<?= e($name) ?>" name="<?= e($name) ?>" type="text" value="<?= e($value) ?>" <?= $required ? 'data-std-required' . ($isSimplified ? '' : ' data-required') : '' ?> <?= $attrs ?>
+        <input id="<?= e($name) ?>" name="<?= e($name) ?>" type="text" value="<?= e($value) ?>" <?= $attrs ?>
                aria-invalid="<?= $err ? 'true' : 'false' ?>">
         <?php if ($err): ?><p class="error"><?= e($err) ?></p><?php endif; ?>
     </div>
     <?php
 };
 ?>
+<script src="<?= e(asset('js/pdf-download.js')) ?>" defer></script>
 <link rel="stylesheet" href="<?= e(asset('css/quotations.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('css/doc-editor.css')) ?>">
 <script src="<?= e(asset('js/rich-text.js')) ?>" defer></script>
@@ -133,8 +136,9 @@ $eyeIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="
 $previewTitle = $docLabel . ' ' . ($isEdit ? \App\Models\Invoice::label($invoice) : (string) ($nextNumber ?? ''));
 $previewDownload = $isEdit ? url('/invoices/view?id=' . (int) $invoice['id'] . '&pdf=1') : null;
 $topActions = ($previewDownload
-        ? '<a class="wf-tool" href="' . e($previewDownload) . '" target="_blank" rel="noopener">' . $printIcon . '<span>Print / Download</span></a>'
-        : '<span class="wf-tool is-disabled" title="Save first">' . $printIcon . '<span>Print / Download</span></span>')
+        ? '<button type="button" class="wf-tool" data-print-url="' . e(str_replace('&pdf=1', '', $previewDownload)) . '">' . $printIcon . '<span>Print</span></button>'
+          . '<button type="button" class="wf-tool" data-pdf-url="' . e($previewDownload) . '">' . \App\Core\Icon::svg('download', 18) . '<span data-pdf-label>Download PDF</span></button>'
+        : '<span class="wf-tool is-disabled" title="Save first">' . $printIcon . '<span>Print</span></span>')
     . '<button type="button" class="wf-tool" data-preview-toggle aria-expanded="true">' . $eyeIcon . '<span data-preview-toggle-label>Hide preview</span></button>'
     . '<button class="btn btn-secondary" type="submit" form="invoice-form" data-save="draft">Save draft</button>'
     . '<button class="btn btn-primary" type="submit" form="invoice-form" data-save="issue">Save &amp; finalize</button>';
@@ -235,14 +239,14 @@ $topActions = ($previewDownload
 
         <span class="wf-field-label">Issuer*</span>
         <div class="wf-issuer">
-            <a class="wf-issuer-logo" href="<?= e(url('/settings/organization')) ?>" title="Change the logo in Organization settings">
+            <label class="wf-issuer-logo" title="Change the logo" data-quick-logo-box><input type="file" accept="image/png,image/jpeg,image/webp" hidden data-quick-logo data-url="<?= e(url('/settings/logo')) ?>">
                 <?php if (!empty($organization['logo_path'])): ?>
-                    <img src="<?= e(url('/media/logo')) ?>" alt="Company logo">
+                    <img src="<?= e(media_url('logo')) ?>" alt="Company logo">
                 <?php else: ?>
                     <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 18a4.5 4.5 0 1 1 .6-8.96A6 6 0 0 1 19 9.5a3.5 3.5 0 0 1-.5 6.97"/><path d="M12 12v8M9 15l3-3 3 3"/></svg>
                     <span>Logo</span>
                 <?php endif; ?>
-            </a>
+            </label>
             <div class="wf-issuer-card">
                 <?php if ($names['en'] !== ''): ?><strong><?= e($names['en']) ?></strong><?php endif; ?>
                 <?php if ($names['ar'] !== ''): ?><strong class="name-ar" dir="rtl"><?= e($names['ar']) ?></strong><?php endif; ?>
@@ -268,6 +272,17 @@ $topActions = ($previewDownload
                 <?php if ($quotation): ?>
                     <p class="error" data-customer-mismatch hidden>Customer must match quotation <?= e($quotation['quote_number']) ?> (<?= e($quotation['customer_name']) ?>).</p>
                 <?php endif; ?>
+                <?php endif; ?>
+                <?php if (!$isNote): ?>
+                <?php
+                // $custErrors is worked out at the top of this view, before any partial clears the form state.
+                ?>
+                <div class="cust-sum" data-cust-summary data-edit-url="<?= e(url('/customers/edit')) ?>">
+                    <?php if ($custErrors): ?>
+                        <p class="cust-sum-err">This customer has no VAT number or full address yet, which a standard tax invoice needs. Add them to the customer, then pick the customer again.</p>
+                    <?php endif; ?>
+                    <div class="cust-sum-body" data-cust-summary-body></div>
+                </div>
                 <?php endif; ?>
                 </div>
                 <div class="dh-cell">
@@ -313,7 +328,11 @@ $topActions = ($previewDownload
         </div>
     </section>
 
-    <section class="card">
+    <?php
+    // The customer's VAT number and address come from the customer record (Customers → Edit),
+    // so this section is hidden; its fields are still filled in and sent with the form.
+    ?>
+    <section class="card" hidden aria-hidden="true">
         <div class="card-head-row">
             <h2>Customer VAT and address</h2>
             <span class="country-chip" data-country-chip><?= e($countries[$countryCode] ?? $countryCode) ?></span>

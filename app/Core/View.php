@@ -27,7 +27,7 @@ final class View
         $content = ob_get_clean() ?: '';
 
         if ($layout === null) {
-            echo $content;
+            echo DateFormat::html($content);   // documents and standalone pages: day-month-year dates
             Session::clearFormState();
             return;
         }
@@ -35,13 +35,14 @@ final class View
         $layoutFile = VIEW_PATH . '/' . $layout . '.php';
         // Arabic: the finished page is translated (client pages only; documents and admin stay as they are).
         $translate = I18n::isArabic() && in_array($layout, ['layouts/app', 'layouts/auth'], true);
-        if ($translate) {
-            ob_start();
-        }
+        ob_start();
         include $layoutFile;
+        $page = ob_get_clean() ?: '';
         if ($translate) {
-            echo I18n::html(ob_get_clean() ?: '');
+            $page = I18n::html($page);
         }
+        // Every page shows dates as day-month-year (21-11-2026).
+        echo DateFormat::html($page);
         Session::clearFormState();
     }
 }

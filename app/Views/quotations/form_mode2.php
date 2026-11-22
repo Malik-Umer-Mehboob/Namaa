@@ -17,8 +17,9 @@ $eyeIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="
 $previewTitle = 'Quote ' . (string) ($nextNumber ?? '');
 $previewDownload = $isEdit ? url('/quotations/view?id=' . (int) $quotation['id'] . '&pdf=1') : null;
 $topActions = ($previewDownload
-        ? '<a class="wf-tool" href="' . e($previewDownload) . '" target="_blank" rel="noopener">' . $printIcon . '<span>Print / Download</span></a>'
-        : '<span class="wf-tool is-disabled" title="Save the quote first">' . $printIcon . '<span>Print / Download</span></span>')
+        ? '<button type="button" class="wf-tool" data-print-url="' . e(str_replace('&pdf=1', '', $previewDownload)) . '">' . $printIcon . '<span>Print</span></button>'
+          . '<button type="button" class="wf-tool" data-pdf-url="' . e($previewDownload) . '">' . \App\Core\Icon::svg('download', 18) . '<span data-pdf-label>Download PDF</span></button>'
+        : '<span class="wf-tool is-disabled" title="Save the quote first">' . $printIcon . '<span>Print</span></span>')
     . '<button type="button" class="wf-tool" data-preview-toggle aria-expanded="true">' . $eyeIcon . '<span data-preview-toggle-label>Hide preview</span></button>'
     . '<button class="btn btn-primary" type="submit" form="quotation-form">' . ($isEdit ? 'Save changes' : 'Save') . '</button>';
 $val = static fn (string $key, string $default = ''): string => (string) old($key, $quotation[$key] ?? $default);
@@ -40,6 +41,12 @@ $renderRow = static function (string $i, array $row): void {
     $desc = (string) ($row['description'] ?? '');
     $qty = (string) ($row['quantity'] ?? '');
     $price = (string) ($row['unit_price'] ?? '');
+    // Saved lines keep the quantity as text (quantity_text); a new form posts it as "quantity".
+    if ($qty === '' && isset($row['quantity_text'])) {
+        $qty = (string) $row['quantity_text'];
+    }
+    $rateRaw = $row['vat_rate'] ?? '';
+    $rate = $rateRaw === null || $rateRaw === '' ? '' : (string) (int) (float) $rateRaw;
     $eDesc = error("items.$i.description");
     $eQty = error("items.$i.quantity");
     $ePrice = error("items.$i.unit_price");
@@ -60,12 +67,20 @@ $renderRow = static function (string $i, array $row): void {
             <input type="text" inputmode="decimal" name="items[<?= e($i) ?>][unit_price]" value="<?= e($price) ?>" placeholder="Optional" aria-invalid="<?= $ePrice ? 'true' : 'false' ?>">
             <?php if ($ePrice): ?><p class="error"><?= e($ePrice) ?></p><?php endif; ?>
         </td>
+        <td class="c-vat">
+            <select name="items[<?= e($i) ?>][vat_rate]" aria-label="VAT">
+                <option value="" <?= $rate === '' ? 'selected' : '' ?>>—</option>
+                <option value="15" <?= $rate === '15' ? 'selected' : '' ?>>15%</option>
+                <option value="0" <?= $rate === '0' ? 'selected' : '' ?>>0%</option>
+            </select>
+        </td>
         <td class="c-total"><span data-line-total>&mdash;</span></td>
         <td class="c-x"><button type="button" class="icon-x wf-line-delete" data-remove-line aria-label="Remove line" title="Remove line"><?= \App\Core\Icon::svg('delete', 17) ?></button></td>
     </tr>
     <?php
 };
 ?>
+<script src="<?= e(asset('js/pdf-download.js')) ?>" defer></script>
 <link rel="stylesheet" href="<?= e(asset('css/quotations.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('css/doc-editor.css')) ?>">
 <script src="<?= e(asset('js/rich-text.js')) ?>" defer></script>
@@ -75,17 +90,18 @@ $renderRow = static function (string $i, array $row): void {
 
 <div class="doc-split" data-doc-split>
 <div class="doc-split-main">
-<form method="post" id="quotation-form" data-suggest-url="<?= e(url('/items/suggest')) ?>" data-preview-url="<?= e(url('/quotations/preview')) ?>" action="<?= e(url($isEdit ? '/quotations/update' : '/quotations')) ?>" data-mode="2" data-busy novalidate>
+<form method="post" id="quotation-form" data-suggest-url="<?= e(url('/items/suggest')) ?>" data-preview-url="<?= e(url('/quotations/preview')) ?>" action="<?= e(url($isEdit ? '/quotations/update' : '/quotations')) ?>" data-mode="<?= (int) ($mode ?? 2) ?>" data-busy novalidate>
+    <input type="hidden" name="mode" value="<?= (int) ($mode ?? 2) ?>">
     <?= csrf_field() ?>
-    <input type="hidden" name="mode" value="2">
     <?php if ($isEdit): ?>
         <input type="hidden" name="id" value="<?= (int) $quotation['id'] ?>">
     <?php endif; ?>
 
     <div class="wf-doc-top">
-        <h2 class="wf-doc-kind">Quote</h2>
+        <h2 class="wf-doc-kind"><?= e(\App\Models\Quotation::KINDS[$quotation['doc_kind'] ?? 'quotation'][0] ?? 'Quote') ?></h2>
         <span class="wf-doc-no"># <?= e((string) ($nextNumber ?? '')) ?></span>
-        <span class="wf-doc-mode">Mode 2</span>
+        <?php $isOptions = (int) ($mode ?? 2) === 3; ?>
+        <span class="wf-doc-mode">Mode <?= $isOptions ? 3 : 2 ?></span>
     </div>
     <?php if (!empty($copyOf)): ?>
         <p class="wf-doc-note">A new quotation filled from <strong><?= e($copyOf) ?></strong>. It gets its own number when you save.</p>
@@ -96,14 +112,14 @@ $renderRow = static function (string $i, array $row): void {
     <section class="wf-doc-fields">
         <span class="wf-field-label">Issuer*</span>
         <div class="wf-issuer">
-            <a class="wf-issuer-logo" href="<?= e(url('/settings/organization')) ?>" title="Change the logo in Organization settings">
+            <label class="wf-issuer-logo" title="Change the logo" data-quick-logo-box><input type="file" accept="image/png,image/jpeg,image/webp" hidden data-quick-logo data-url="<?= e(url('/settings/logo')) ?>">
                 <?php if (!empty($organization['logo_path'])): ?>
-                    <img src="<?= e(url('/media/logo')) ?>" alt="Company logo">
+                    <img src="<?= e(media_url('logo')) ?>" alt="Company logo">
                 <?php else: ?>
                     <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 18a4.5 4.5 0 1 1 .6-8.96A6 6 0 0 1 19 9.5a3.5 3.5 0 0 1-.5 6.97"/><path d="M12 12v8M9 15l3-3 3 3"/></svg>
                     <span>Logo</span>
                 <?php endif; ?>
-            </a>
+            </label>
             <div class="wf-issuer-card">
                 <?php if ($names['en'] !== ''): ?><strong><?= e($names['en']) ?></strong><?php endif; ?>
                 <?php if ($names['ar'] !== ''): ?><strong class="name-ar" dir="rtl"><?= e($names['ar']) ?></strong><?php endif; ?>
@@ -157,7 +173,11 @@ $renderRow = static function (string $i, array $row): void {
     </section>
 
     <section class="wf-doc-items">
-        <p class="wf-doc-note">Only the customer is required. Quantity can be numbers or words (English or Arabic). Every field is optional: only the lines with a price are added to the subtotal.</p>
+        <?php if ($isOptions): ?>
+        <p class="wf-doc-note">Mode 3: separate options with their own price (for example 1 year · 2 years · 3 years). The customer chooses one, so nothing is added up and there is no subtotal. Quantity and VAT are optional.</p>
+        <?php else: ?>
+        <p class="wf-doc-note">Only the customer is required. Quantity, price and VAT are optional on every line. Leave the prices empty and type one total in <strong>Subtotal</strong> below, or give each line a price.</p>
+        <?php endif; ?>
 
         <div class="table-wrap">
             <table class="lines-table lines-mode2">
@@ -166,7 +186,8 @@ $renderRow = static function (string $i, array $row): void {
                         <th class="c-sn">#</th>
                         <th>Description</th>
                         <th class="th-ql"><?php $doc = $quotation ?? []; include VIEW_PATH . '/partials/qty_label.php'; ?></th>
-                        <th>Price (SAR)</th>
+                        <th>Price</th>
+                        <th>VAT</th>
                         <th class="num">Amount</th>
                         <th></th>
                     </tr>
@@ -191,7 +212,7 @@ $renderRow = static function (string $i, array $row): void {
         $discountValue = (string) old('discount_amount', $savedDiscount > 0 ? number_format($savedDiscount, 2, '.', '') : '');
         $eDiscount = error('discount_amount');
         ?>
-        <div class="totals-wrap">
+        <div class="totals-wrap" <?= $isOptions ? 'hidden' : '' ?>>
             <div class="totals-options">
                 <div class="discount-box<?= $vatOn ? ' is-on' : '' ?>" data-vat-box>
                     <label class="switch">
@@ -199,8 +220,8 @@ $renderRow = static function (string $i, array $row): void {
                         <input type="checkbox" name="vat_enabled" value="1" data-vat-toggle <?= $vatOn ? 'checked' : '' ?>>
                         <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
                         <span class="switch-text">
-                            <strong>VAT <?= (int) $vatRate ?>%</strong>
-                            <small>Optional. Charged on the amount after discount</small>
+                            <strong>VAT <?= (int) $vatRate ?>% on the subtotal</strong>
+                            <small>Optional. Off: only the VAT chosen on lines is added</small>
                         </span>
                     </label>
                 </div>
@@ -226,10 +247,16 @@ $renderRow = static function (string $i, array $row): void {
                 </div>
             </div>
 
+            <?php $manualVal = (string) old('manual_subtotal', isset($quotation['manual_subtotal']) && $quotation['manual_subtotal'] !== null ? number_format((float) $quotation['manual_subtotal'], 2, '.', '') : ''); ?>
             <dl class="totals-box">
-                <div><dt>Subtotal</dt><dd><span class="cur">SAR</span> <span data-subtotal>0.00</span></dd></div>
+                <div class="manual-sub">
+                    <dt><label for="manual_subtotal">Subtotal</label><small>Type one amount for all lines, or leave empty to add up the line prices</small></dt>
+                    <dd><span class="cur">SAR</span> <input id="manual_subtotal" name="manual_subtotal" type="text" inputmode="decimal" value="<?= e($manualVal) ?>" placeholder="Type amount" data-manual-subtotal autocomplete="off" aria-invalid="<?= error('manual_subtotal') ? 'true' : 'false' ?>"></dd>
+                    <?php if (error('manual_subtotal')): ?><p class="error"><?= e(error('manual_subtotal')) ?></p><?php endif; ?>
+                </div>
+                <div hidden><dt>Lines</dt><dd><span data-subtotal>0.00</span></dd></div>
                 <div class="discount-line" data-discount-line <?= $discountOn ? '' : 'hidden' ?>><dt>Discount</dt><dd><span class="cur">SAR</span> &minus;<span data-discount-total>0.00</span></dd></div>
-                <div class="vat-line" data-vat-line <?= $vatOn ? '' : 'hidden' ?>><dt>VAT <?= (int) $vatRate ?>%</dt><dd><span class="cur">SAR</span> <span data-vat-total>0.00</span></dd></div>
+                <div class="vat-line" data-vat-line><dt>Total VAT</dt><dd><span class="cur">SAR</span> <span data-vat-total>0.00</span></dd></div>
                 <div class="grand"><dt>Total</dt><dd><span class="cur">SAR</span> <span data-grand-total>0.00</span></dd></div>
             </dl>
         </div>
@@ -250,7 +277,7 @@ $renderRow = static function (string $i, array $row): void {
 </div>
 
 <template id="line-template">
-    <?php $renderRow('__I__', ['description' => '', 'quantity' => '', 'unit_price' => '']); ?>
+    <?php $renderRow('__I__', ['description' => '', 'quantity' => '', 'unit_price' => '', 'vat_rate' => '']); ?>
 </template>
 
 <dialog class="modal" id="salesman-dialog">

@@ -160,4 +160,81 @@ final class ReportController
         echo json_encode($data, JSON_UNESCAPED_UNICODE);
         exit;
     }
+
+    /** Period of the VAT report: a quarter of a year (default: this quarter) or two dates. */
+    private function vatPeriod(Request $request): array
+    {
+        $year = (int) $request->string('year') ?: (int) date('Y');
+        $q = (int) $request->string('q');
+        $f = $request->string('from');
+        $t = $request->string('to');
+        $ok = static fn (string $d): bool => (bool) \DateTime::createFromFormat('!Y-m-d', $d);
+        if ($q === 0 && $ok($f) && $ok($t)) {
+            return [min($f, $t), max($f, $t), $year, 0];
+        }
+        $q = $q >= 1 && $q <= 4 ? $q : (int) ceil((int) date('n') / 3);
+        [$from, $to] = \App\Services\VatReport::quarter($year, $q);
+        return [$from, $to, $year, $q];
+    }
+
+    public function vat(Request $request): void
+    {
+        $user = Auth::requireUser();
+        $org = Auth::requireCompleteSetup();
+        [$from, $to, $year, $q] = $this->vatPeriod($request);
+        $who = $request->string('who');
+        $drafts = $request->string('drafts', '1') !== '0';
+        $rows = \App\Services\VatReport::rows((int) $org['id'], $from, $to, $who, $drafts);
+        View::render('reports/vat', [
+            'title' => 'VAT report',
+            'user' => $user,
+            'organization' => $org,
+            'rows' => $rows,
+            'totals' => \App\Services\VatReport::totals($rows),
+            'from' => $from, 'to' => $to, 'year' => $year, 'q' => $q, 'who' => $who, 'drafts' => $drafts,
+            'salesmen' => \App\Models\Salesman::everyone((int) $org['id']),
+            'printView' => $request->string('print') === '1',
+            'breadcrumbs' => [['label' => 'Reporting', 'href' => url('/reports')], ['label' => 'VAT report']],
+        ], $request->string('print') === '1' ? null : 'layouts/app');
+    }
+
+    /** Excel (CSV, opens in Excel with Arabic text) of the VAT report: every document and the totals. */
+    public function vatExport(Request $request): void
+    {
+        Auth::requireUser();
+        $org = Auth::requireCompleteSetup();
+        [$from, $to] = $this->vatPeriod($request);
+        $rows = \App\Services\VatReport::rows((int) $org['id'], $from, $to, $request->string('who'), $request->string('drafts', '1') !== '0');
+        $t = \App\Services\VatReport::totals($rows);
+        $d = static fn (?string $v): string => $v ? date('d-m-Y', strtotime($v)) : '';
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="VAT-report-' . $d($from) . '-to-' . $d($to) . '.csv"');
+        $out = fopen('php://output', 'w');
+        fwrite($out, "\xEF\xBB\xBF");
+        fputcsv($out, ['VAT report', $d($from) . ' to ' . $d($to)]);
+        fputcsv($out, []);
+        fputcsv($out, ['Date', 'Number', 'Type', 'Status', 'Customer', 'Customer VAT', 'Salesman', 'Taxable amount', 'VAT', 'Total', 'Payment', 'Received on', 'Method']);
+        foreach ($rows as $r) {
+            $sign = $r['document_type'] === 'credit_note' ? -1 : 1;
+            $kind = ['credit_note' => 'Credit note', 'debit_note' => 'Debit note'][$r['document_type']] ?? (ucfirst((string) $r['invoice_type']) . ' invoice');
+            fputcsv($out, [
+                $d($r['invoice_date']), $r['invoice_number'] ?: 'Draft #' . $r['id'], $kind, ucfirst((string) $r['status']), $r['customer'], $r['customer_vat'],
+                $r['salesman_name'] ?: 'Myself', number_format($sign * ((float) $r['subtotal'] - (float) $r['discount_amount']), 2, '.', ''),
+                number_format($sign * (float) $r['vat_total'], 2, '.', ''), number_format($sign * (float) $r['total'], 2, '.', ''),
+                $r['document_type'] === 'invoice' ? ($r['payment_status'] === 'paid' ? 'Received' : 'Not received') : '',
+                $r['payment_status'] === 'paid' ? $d($r['paid_at']) : '', $r['payment_status'] === 'paid' ? ($r['payment_method'] === 'bank' ? 'Bank transfer' : 'Cash') : '',
+            ]);
+        }
+        fputcsv($out, []);
+        fputcsv($out, ['Invoices', $t['invoices'], 'Credit notes', $t['credit_notes'], 'Debit notes', $t['debit_notes']]);
+        fputcsv($out, ['Total taxable amount', number_format($t['taxable'], 2, '.', '')]);
+        fputcsv($out, ['Total VAT', number_format($t['vat'], 2, '.', '')]);
+        fputcsv($out, ['Total with VAT', number_format($t['total'], 2, '.', '')]);
+        fputcsv($out, ['Payments received', $t['received'], number_format($t['received_total'], 2, '.', '')]);
+        fputcsv($out, ['  Cash', $t['cash'], number_format($t['cash_total'], 2, '.', '')]);
+        fputcsv($out, ['  Bank transfer', $t['bank'], number_format($t['bank_total'], 2, '.', '')]);
+        fputcsv($out, ['Not received', $t['not_received'], number_format($t['not_received_total'], 2, '.', '')]);
+        fclose($out);
+        exit;
+    }
 }

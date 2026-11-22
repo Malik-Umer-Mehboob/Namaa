@@ -37,9 +37,21 @@ final class QuotationService
     public static function validate(array $input, int $organizationId, ?int $currentCustomerId = null, ?int $currentSalesmanId = null, int $mode = 1): array
     {
         $errors = [];
-        $mode = $mode === 2 ? 2 : 1;
+        // Mode 3 (options / price list) uses the Mode 2 lines but has no totals.
+        $mode = in_array($mode, [2, 3], true) ? $mode : 1;
+        $isOptions = $mode === 3;
         // Mode 1 always has VAT (per line). Mode 2 has an optional VAT switch.
         $vatOn = $mode === 1 || (string) ($input['vat_enabled'] ?? '0') === '1';
+        // Mode 2: optional subtotal typed by hand (the total price of all lines together).
+        $manualSubtotal = null;
+        $manualRaw = str_replace(',', '', trim((string) ($input['manual_subtotal'] ?? '')));
+        if ($mode === 2 && $manualRaw !== '') {
+            if (preg_match('/^\d{1,11}(\.\d{1,2})?$/', $manualRaw)) {
+                $manualSubtotal = round((float) $manualRaw, 2);
+            } else {
+                $errors['manual_subtotal'] = 'Enter a valid amount (up to 2 decimals) or leave it empty.';
+            }
+        }
 
         $customerId = (int) ($input['customer_id'] ?? 0);
         if ($customerId <= 0) {
@@ -51,7 +63,7 @@ final class QuotationService
         // Only the customer is mandatory on a quotation; everything else is optional.
         // Optional fields are still checked when they are filled in.
         $salesmanId = (int) ($input['salesman_id'] ?? 0);
-        if ($salesmanId > 0 && $salesmanId !== $currentSalesmanId && !Salesman::find($organizationId, $salesmanId)) {
+        if ($salesmanId > 0 && $salesmanId !== $currentSalesmanId && !Salesman::findActive($organizationId, $salesmanId)) {
             $errors['salesman_id'] = 'Select a valid salesman.';
         }
 
@@ -95,8 +107,8 @@ final class QuotationService
             if (!is_array($row)) {
                 continue;
             }
-            if ($mode === 2) {
-                $line = self::mode2Line($row, (string) $index, $errors);
+            if ($mode >= 2) {
+                $line = self::mode2Line($row, (string) $index, $errors, $isOptions);
                 if ($line !== null) {
                     $items[] = $line;
                 }
@@ -165,6 +177,9 @@ final class QuotationService
 
         $subtotal = round(array_sum(array_map(static fn (array $i): float => (float) $i['taxable_amount'], $items)), 2);
         $vatTotal = round(array_sum(array_map(static fn (array $i): float => (float) $i['vat_amount'], $items)), 2);
+        if ($manualSubtotal !== null) {
+            $subtotal = $manualSubtotal;
+        }
 
         // Discount: a fixed amount (not a percentage) taken off the subtotal before VAT.
         $discountOn = (string) ($input['discount_enabled'] ?? '0') === '1';
@@ -173,7 +188,7 @@ final class QuotationService
         if ($discountOn) {
             if ($discountRaw === '' || !preg_match('/^\d{1,10}(\.\d{1,2})?$/', $discountRaw) || (float) $discountRaw <= 0) {
                 $errors['discount_amount'] = 'Enter a discount amount above 0 (up to 2 decimals).';
-            } elseif ($items !== [] && round((float) $discountRaw, 2) > $subtotal) {
+            } elseif (($items !== [] || $manualSubtotal !== null) && round((float) $discountRaw, 2) > $subtotal) {
                 $errors['discount_amount'] = 'Discount cannot be more than the subtotal.';
             } else {
                 $discount = round((float) $discountRaw, 2);
@@ -181,9 +196,31 @@ final class QuotationService
         }
 
         // VAT is charged on the amount after discount.
-        if ($mode === 2) {
-            // Mode 2: one optional VAT switch for the whole quotation, at the standard rate.
-            $vatTotal = $vatOn ? round(($subtotal - $discount) * self::MODE2_VAT_RATE / 100, 2) : 0.0;
+        if ($isOptions) {
+            // Mode 3: the lines are separate options the customer chooses from, so nothing is added up.
+            $subtotal = 0.0;
+            $discount = 0.0;
+            $vatTotal = 0.0;
+            $vatOn = false;
+            $manualSubtotal = null;
+        } elseif ($mode === 2) {
+            // Mode 2: lines may have their own VAT; a subtotal typed by hand replaces the sum of the lines;
+            // the VAT switch charges 15% on the whole subtotal (and then replaces the line VAT).
+            $lineVat = 0.0;
+            foreach ($items as $it) {
+                $lineVat += (float) $it['vat_amount'];
+            }
+            if ($manualSubtotal !== null) {
+                $subtotal = $manualSubtotal;
+                $discount = min($discount, $subtotal);
+            }
+            if ($vatOn) {
+                $vatTotal = round(($subtotal - $discount) * self::MODE2_VAT_RATE / 100, 2);
+            } elseif ($manualSubtotal === null) {
+                $vatTotal = $subtotal > 0 ? round($lineVat * ($subtotal - $discount) / $subtotal, 2) : 0.0;
+            } else {
+                $vatTotal = 0.0;
+            }
         } elseif ($discount > 0 && $subtotal > 0) {
             // Mode 1: per-line rates, so the VAT goes down in the same ratio as the discount.
             $vatTotal = round($vatTotal * ($subtotal - $discount) / $subtotal, 2);
@@ -203,6 +240,7 @@ final class QuotationService
                 'show_stamp' => (string) ($input['show_stamp'] ?? '1') === '1' ? 1 : 0,
                 'quote_mode' => $mode,
                 'vat_enabled' => $vatOn ? 1 : 0,
+                'manual_subtotal' => $manualSubtotal !== null ? number_format($manualSubtotal, 2, '.', '') : null,
                 'subtotal' => number_format($subtotal, 2, '.', ''),
                 'discount_amount' => number_format($discount, 2, '.', ''),
                 'vat_total' => number_format($vatTotal, 2, '.', ''),
@@ -216,7 +254,7 @@ final class QuotationService
      * Mode 2 line: quantity is free text (digits, English or Arabic words) and the price is optional.
      * Returns null when the line is empty or has errors.
      */
-    private static function mode2Line(array $row, string $index, array &$errors): ?array
+    private static function mode2Line(array $row, string $index, array &$errors, bool $priceRequired = false): ?array
     {
         $description = trim((string) ($row['description'] ?? ''));
         $quantity = trim((string) ($row['quantity'] ?? ''));
@@ -237,7 +275,11 @@ final class QuotationService
             $errors["items.$index.quantity"] = 'Quantity must be at most 100 characters.';
             $lineOk = false;
         }
-        if ($price !== '' && !preg_match('/^\d{1,10}(\.\d{1,2})?$/', $price)) {
+        if ($priceRequired && $price === '') {
+            // Mode 3: every option has its own price.
+            $errors["items.$index.unit_price"] = 'Enter the price of this option.';
+            $lineOk = false;
+        } elseif ($price !== '' && !preg_match('/^\d{1,10}(\.\d{1,2})?$/', $price)) {
             $errors["items.$index.unit_price"] = 'Enter a valid price (up to 2 decimals) or leave it empty.';
             $lineOk = false;
         }
@@ -245,18 +287,26 @@ final class QuotationService
             return null;
         }
 
-        // The price is the amount of the whole line; no qty x price in Mode 2.
-        $amount = $price !== '' ? round((float) $price, 2) : 0.0;
+        // Optional VAT per line: empty = no VAT on this line.
+        $rate = trim((string) ($row['vat_rate'] ?? ''));
+        if ($rate !== '' && !in_array($rate, ['0', '15'], true)) {
+            $rate = '';
+        }
+        // Price × quantity when the quantity is a number; otherwise the price is the amount of the line.
+        $qtyNum = str_replace(',', '', strtr($quantity, ['٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9']));
+        $isNumber = preg_match('/^\d{1,9}(\.\d{1,3})?$/', $qtyNum) === 1;
+        $taxable = $price === '' ? 0.0 : round(($isNumber ? (float) $qtyNum : 1.0) * (float) $price, 2);
+        $vat = ($price !== '' && $rate !== '') ? round($taxable * (float) $rate / 100, 2) : 0.0;
 
         return [
             'description' => $description,
-            'quantity' => '0',
+            'quantity' => $isNumber ? $qtyNum : '0',
             'quantity_text' => $quantity !== '' ? $quantity : null,
-            'unit_price' => $price !== '' ? number_format($amount, 2, '.', '') : null,
-            'vat_rate' => '0.00',
-            'taxable_amount' => number_format($amount, 2, '.', ''),
-            'vat_amount' => '0.00',
-            'line_total' => number_format($amount, 2, '.', ''),
+            'unit_price' => $price !== '' ? number_format(round((float) $price, 2), 2, '.', '') : null,
+            'vat_rate' => $rate !== '' ? number_format((float) $rate, 2, '.', '') : null,
+            'taxable_amount' => number_format($taxable, 2, '.', ''),
+            'vat_amount' => number_format($vat, 2, '.', ''),
+            'line_total' => number_format($taxable + $vat, 2, '.', ''),
         ];
     }
 }

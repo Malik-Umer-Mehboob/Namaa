@@ -39,9 +39,14 @@ $statusPill = static function (array $inv) use ($zatcaStatuses, $zLabel): string
     if ($z) {
         $out .= ' <span class="zatca-badge zb-' . e(strtolower($z['status'])) . '" title="ZATCA (' . e($z['environment']) . ')">' . e($zLabel[$z['status']] ?? $z['status']) . '</span>';
     }
-    // Customer payment of an issued invoice.
-    if (Invoice::isIssued($inv) && ($inv['document_type'] ?? 'invoice') === 'invoice') {
-        $out .= ($inv['payment_status'] ?? 'unpaid') === 'paid' ? ' <span class="pay-badge is-paid">Paid</span>' : ' <span class="pay-badge">Unpaid</span>';
+    // Payment received (the company's own records, not ZATCA): drafts too.
+    if (($inv['document_type'] ?? 'invoice') === 'invoice') {
+        if (($inv['payment_status'] ?? 'unpaid') === 'paid') {
+            $how = ['cash' => 'Cash', 'bank' => 'Bank'][$inv['payment_method'] ?? ''] ?? '';
+            $out .= ' <span class="pay-badge is-paid" title="Payment received">Received' . (!empty($inv['paid_at']) ? ' ' . e(date('Y-m-d', strtotime((string) $inv['paid_at']))) : '') . ($how !== '' ? ' · ' . e($how) : '') . '</span>';
+        } else {
+            $out .= ' <span class="pay-badge" title="Payment not received yet">Not received</span>';
+        }
     }
     return $out;
 };
@@ -67,19 +72,27 @@ $menu = static function (array $inv) use ($icon, $isNoteTab, $docWord): void {
             <?php if ($issued && !$isNoteTab): ?>
                 <a role="menuitem" href="<?= e(url('/invoices/credit-note?invoice_id=' . (int) $inv['id'])) ?>"><span class="mi"><?= $icon('credit') ?>Credit note</span></a>
                 <a role="menuitem" href="<?= e(url('/invoices/debit-note?invoice_id=' . (int) $inv['id'])) ?>"><span class="mi"><?= $icon('debit') ?>Debit note</span></a>
+                <div class="menu-sep" role="separator"></div>
+            <?php endif; ?>
+            <?php if (!$isNoteTab): ?>
                 <?php $isPaid = ($inv['payment_status'] ?? 'unpaid') === 'paid'; ?>
-                <form method="post" action="<?= e(url('/invoices/payment-status')) ?>">
+                <?php if ($isPaid): ?>
+                <form method="post" action="<?= e(url('/invoices/payment-status')) ?>" data-confirm="Mark <?= e(Invoice::label($inv)) ?> as payment not received?" data-confirm-ok="Not received">
                     <?= csrf_field() ?>
                     <input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
-                    <input type="hidden" name="status" value="<?= $isPaid ? 'unpaid' : 'paid' ?>">
-                    <button type="submit" role="menuitem"><span class="mi"><?= $icon('issue') ?><?= $isPaid ? 'Mark as unpaid' : 'Mark as paid' ?></span></button>
+                    <input type="hidden" name="status" value="unpaid">
+                    <button type="submit" role="menuitem"><span class="mi"><?= $icon('issue') ?>Not received</span></button>
                 </form>
+                <?php else: ?>
+                <button type="button" role="menuitem" data-pay-dialog data-id="<?= (int) $inv['id'] ?>" data-label="<?= e(Invoice::label($inv)) ?>"><span class="mi"><?= $icon('issue') ?>Payment received</span></button>
+                <?php endif; ?>
                 <div class="menu-sep" role="separator"></div>
             <?php endif; ?>
             <?php if (!$isNoteTab): ?>
                 <a role="menuitem" href="<?= e(url('/delivery-notes/create?from=invoice&id=' . (int) $inv['id'])) ?>"><span class="mi"><?= $icon('paper') ?>To delivery note</span></a>
             <?php endif; ?>
-            <button type="button" role="menuitem" data-download-pdf data-url="<?= e(url('/invoices/view?id=' . (int) $inv['id'] . '&pdf=1')) ?>"><span class="mi"><?= $icon('print') ?>Print / Download</span><small data-pdf-state></small></button>
+            <button type="button" role="menuitem" data-print-url="<?= e(url('/invoices/view?id=' . (int) $inv['id'] . '')) ?>"><span class="mi"><?= $icon('print') ?>Print</span></button>
+            <button type="button" role="menuitem" data-download-pdf data-url="<?= e(url('/invoices/view?id=' . (int) $inv['id'] . '&pdf=1')) ?>"><span class="mi"><?= $icon('download') ?>Download PDF</span><small data-pdf-state></small></button>
             <?php if ($issued): ?>
                 <a role="menuitem" href="<?= e(url('/invoices/zatca-xml?id=' . (int) $inv['id'])) ?>"><span class="mi"><?= $icon('invoice') ?>ZATCA XML</span></a>
             <?php endif; ?>
@@ -270,3 +283,45 @@ $dateCell = static function (array $inv): string {
     ?>
 <?php endif; ?>
 </div>
+
+<?php // "Payment received" dialog: date and cash / bank transfer (the company's own records, not ZATCA). ?>
+<dialog class="modal pay-dialog" id="pay-dialog">
+    <form method="post" action="<?= e(url('/invoices/payment-status')) ?>" data-busy>
+        <?= csrf_field() ?>
+        <input type="hidden" name="id" value="" data-pay-id>
+        <input type="hidden" name="status" value="paid">
+        <h2>Payment received</h2>
+        <p class="section-copy" data-pay-label></p>
+        <div class="field">
+            <label for="pay_date">Date received</label>
+            <input id="pay_date" name="paid_on" type="date" value="<?= e(date('Y-m-d')) ?>" max="<?= e(date('Y-m-d')) ?>" required>
+        </div>
+        <div class="field">
+            <span class="pay-lbl">Received by</span>
+            <div class="pay-methods">
+                <label class="pay-method"><input type="radio" name="method" value="cash" checked> <span>Cash</span></label>
+                <label class="pay-method"><input type="radio" name="method" value="bank"> <span>Bank transfer</span></label>
+            </div>
+        </div>
+        <div class="modal-actions">
+            <button class="btn btn-secondary btn-sm" type="button" data-close-dialog>Cancel</button>
+            <button class="btn btn-primary btn-sm" type="submit">Save</button>
+        </div>
+    </form>
+</dialog>
+<script>
+  (function () {
+    var dlg = document.getElementById('pay-dialog');
+    if (!dlg) return;
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-pay-dialog]');
+      if (b) {
+        e.preventDefault();
+        dlg.querySelector('[data-pay-id]').value = b.getAttribute('data-id');
+        dlg.querySelector('[data-pay-label]').textContent = b.getAttribute('data-label');
+        dlg.showModal();
+      }
+      if (e.target.closest && e.target.closest('[data-close-dialog]') && dlg.open) dlg.close();
+    }, true);
+  })();
+</script>

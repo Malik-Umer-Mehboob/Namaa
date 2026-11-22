@@ -24,8 +24,8 @@ $menu = static function (array $d) use ($icon): void {
         <button type="button" class="icon-action" data-row-menu-toggle aria-haspopup="menu" aria-expanded="false" title="More actions" aria-label="More actions for <?= e($d['note_number']) ?>"><?= $icon('more') ?></button>
         <div class="kebab-menu row-menu-list" role="menu" data-row-menu-list hidden>
             <a role="menuitem" href="<?= e(url('/delivery-notes/edit?id=' . (int) $d['id'])) ?>"><span class="mi"><?= $icon('edit') ?>Edit</span></a>
-            <a role="menuitem" href="<?= e(url('/delivery-notes/view?id=' . (int) $d['id'] . '&print=1')) ?>" target="_blank" rel="noopener"><span class="mi"><?= $icon('print') ?>Print</span></a>
-            <button type="button" role="menuitem" data-download-pdf data-url="<?= e(url('/delivery-notes/view?id=' . (int) $d['id'] . '&pdf=1')) ?>"><span class="mi"><?= $icon('print') ?>Download PDF</span><small data-pdf-state></small></button>
+            <button type="button" role="menuitem" data-print-url="<?= e(url('/delivery-notes/view?id=' . (int) $d['id'] . '')) ?>"><span class="mi"><?= $icon('print') ?>Print</span></button>
+            <button type="button" role="menuitem" data-download-pdf data-url="<?= e(url('/delivery-notes/view?id=' . (int) $d['id'] . '&pdf=1')) ?>"><span class="mi"><?= $icon('download') ?>Download PDF</span><small data-pdf-state></small></button>
             <div class="menu-sep" role="separator"></div>
             <form method="post" action="<?= e(url('/delivery-notes/delete')) ?>" onsubmit="return confirm('Delete <?= e($d['note_number']) ?>?');">
                 <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $d['id'] ?>">
@@ -106,7 +106,7 @@ $menu = static function (array $d) use ($icon): void {
         </header>
         <div class="wf-panel-actions">
             <a class="btn btn-secondary" href="<?= e(url('/delivery-notes/edit?id=' . (int) $open['id'])) ?>">Edit</a>
-            <a class="btn btn-secondary" href="<?= e(url('/delivery-notes/view?id=' . (int) $open['id'] . '&print=1')) ?>" target="_blank" rel="noopener"><?= $icon('print') ?> Print</a>
+            <button type="button" class="btn btn-secondary" data-print-url="<?= e(url('/delivery-notes/view?id=' . (int) $open['id'] . '')) ?>"><?= $icon('print') ?> Print</button>
             <button type="button" class="btn btn-primary" data-pdf-url="<?= e(url('/delivery-notes/view?id=' . (int) $open['id'] . '&pdf=1')) ?>"><span data-pdf-label>Download PDF</span></button>
             <?php $menu($open); ?>
         </div>

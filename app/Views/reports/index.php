@@ -45,6 +45,11 @@ $person = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r=
 ?>
 <link rel="stylesheet" href="<?= e(asset('css/reports.css')) ?>">
 
+<?php // Report tabs: salesman sales and the VAT report (quarters, all invoices). ?>
+<nav class="rp-tabs" aria-label="Reports">
+    <a href="<?= e(url('/reports')) ?>" class="is-on">Salesman report</a>
+    <a href="<?= e(url('/reports/vat')) ?>">VAT report · quarters</a>
+</nav>
 <div class="rp<?= $salesman ? ' has-salesman' : '' ?>" data-report>
     <!-- Left: salesmen -->
     <aside class="rp-side" aria-label="Salesmen">

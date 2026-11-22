@@ -27,7 +27,7 @@ $cell = static fn ($v): string => $v !== null && (float) $v > 0 ? '<strong>' . e
     <?php else: ?>
         <div class="wf-table-wrap">
             <table class="wf-table sp-table">
-                <thead><tr><th>#</th><th>Salesman name</th><th>Salesman ID</th><th class="num">Subtotal %</th><th class="num">VAT %</th><th class="num">Grand total %</th><th>Last update</th><th class="num">Invoices</th><th class="col-actions"></th></tr></thead>
+                <thead><tr><th>#</th><th>Salesman name</th><th>Salesman ID</th><th class="num">Subtotal %</th><th class="num">VAT %</th><th class="num">Total %</th><th>Last update</th><th class="num">Invoices</th><th class="col-actions"></th></tr></thead>
                 <tbody>
                 <?php foreach ($salesmen as $i => $s): ?>
                     <?php $has = InvoiceLedger::hasRule($s); ?>
@@ -51,11 +51,30 @@ $cell = static fn ($v): string => $v !== null && (float) $v > 0 ? '<strong>' . e
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="salesman_id" value="<?= (int) $s['id'] ?>">
                                     <span class="ir-title">Rule for <strong dir="auto"><?= e((string) $s['name']) ?></strong></span>
-                                    <?php foreach (['subtotal_pct' => ['Subtotal', $s['inv_subtotal_pct'], '1, 2, 3'], 'vat_pct' => ['VAT', $s['inv_vat_pct'], '100, 50, 10'], 'total_pct' => ['Grand total', $s['inv_total_pct'], '15, 16, 17']] as $f => [$l, $v, $hint]): ?>
+                                    <?php foreach (['subtotal_pct' => ['Subtotal', $s['inv_subtotal_pct'], '1, 2, 3'], 'vat_pct' => ['VAT', $s['inv_vat_pct'], ''], 'total_pct' => ['Total', $s['inv_total_pct'], '15, 16, 17']] as $f => [$l, $v, $hint]): ?>
+                                        <?php if ($f === 'vat_pct'): ?>
+                                            <?php
+                                            // VAT: a share of the invoice's VAT amount (not a VAT rate), so a choice list avoids typing "15" by mistake.
+                                            $vatNow = $v === null ? 0.0 : (float) $v;
+                                            $vatChoices = [0 => 'None', 50 => '50% of the VAT', 75 => '75% of the VAT', 100 => '100% of the VAT (all of it)'];
+                                            ?>
+                                            <label class="ir-row"><span><?= e($l) ?></span>
+                                                <select name="vat_pct" class="ir-select" aria-label="Share of the VAT amount">
+                                                    <?php if (!isset($vatChoices[(int) $vatNow]) || (float) (int) $vatNow !== $vatNow): ?>
+                                                        <option value="" selected><?= e($pct($vatNow)) ?>% (old value, choose again)</option>
+                                                    <?php endif; ?>
+                                                    <?php foreach ($vatChoices as $cv => $cl): ?>
+                                                        <option value="<?= $cv ?>" <?= (float) $cv === $vatNow ? 'selected' : '' ?>><?= e($cl) ?></option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </label>
+                                            <small class="ir-hint">Share of the invoice's VAT amount (the 15% VAT itself), not a VAT rate.</small>
+                                        <?php else: ?>
                                         <label class="ir-row"><span><?= e($l) ?></span>
                                             <span class="sp-input"><input name="<?= e($f) ?>" type="text" inputmode="decimal" value="<?= e($pct($v)) ?>" placeholder="0" aria-label="<?= e($l) ?> percent"><span>%</span></span>
                                         </label>
                                         <small class="ir-hint">e.g. <?= e($hint) ?></small>
+                                        <?php endif; ?>
                                     <?php endforeach; ?>
                                     <div class="sp-actions"><button class="btn btn-primary btn-sm" type="submit">Save</button><button class="btn btn-secondary btn-sm" type="button" data-sp-close>Cancel</button></div>
                                 </form>

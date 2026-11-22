@@ -21,11 +21,13 @@
     const discountOut = form.querySelector('[data-discount-total]');
     const discountLine = form.querySelector('[data-discount-line]');
     // Mode 2 form (free-text quantity, optional price, VAT switch).
-    const isMode2 = form.dataset.mode === '2';
+    const isMode2 = form.dataset.mode === '2' || form.dataset.mode === '3';   // Mode 3 uses the same free lines
     const MODE2_VAT_RATE = 15;
     const vatToggle = form.querySelector('[data-vat-toggle]');
     const vatBox = form.querySelector('[data-vat-box]');
     const vatLine = form.querySelector('[data-vat-line]');
+
+    const toLatinDigits = (t) => t.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 
     /* ---------- Totals ---------- */
     function recalc() {
@@ -36,14 +38,19 @@
         const out = row.querySelector('[data-line-total]');
 
         if (isMode2) {
-          // Mode 2: quantity is text, the price is the amount of the whole line and is optional.
+          // Mode 2: everything is optional. A numeric quantity multiplies the price; a worded one does not.
           if (priceRaw === '') {
             out.textContent = '—';
             return;
           }
-          const amount = round2(num(priceRaw));
-          subtotal += amount;
-          out.textContent = fmt(amount);
+          const qtyRaw = toLatinDigits(row.querySelector('[name$="[quantity]"]').value.trim()).replace(/,/g, '');
+          const qtyN = /^\d{1,9}(\.\d{1,3})?$/.test(qtyRaw) ? parseFloat(qtyRaw) : 1;
+          const taxable = round2(qtyN * num(priceRaw));
+          const rateSel = row.querySelector('[name$="[vat_rate]"]');
+          const lineVat = rateSel && rateSel.value !== '' ? round2((taxable * num(rateSel.value)) / 100) : 0;
+          subtotal += taxable;
+          vatTotal += lineVat;
+          out.textContent = fmt(round2(taxable + lineVat));
           return;
         }
 
@@ -69,8 +76,18 @@
       discount = Math.min(Math.max(discount, 0), subtotal);
 
       if (isMode2) {
-        // Mode 2: one optional VAT switch, charged on the amount after discount.
-        vatTotal = vatToggle?.checked ? round2(((subtotal - discount) * MODE2_VAT_RATE) / 100) : 0;
+        // Mode 2: a typed subtotal replaces the sum of the lines; the switch charges 15% on the subtotal,
+        // otherwise only the VAT chosen on lines counts (and none with a typed subtotal).
+        const manualEl = form.querySelector('[data-manual-subtotal]');
+        const linesSum = subtotal;
+        if (manualEl) manualEl.placeholder = linesSum > 0 ? fmt(linesSum) : 'Type amount';
+        const manualRaw = manualEl ? manualEl.value.trim().replace(/,/g, '') : '';
+        const hasManual = manualRaw !== '' && !isNaN(parseFloat(manualRaw));
+        if (hasManual) subtotal = round2(parseFloat(manualRaw));
+        discount = Math.min(discount, subtotal);
+        if (vatToggle?.checked) vatTotal = round2(((subtotal - discount) * MODE2_VAT_RATE) / 100);
+        else if (hasManual) vatTotal = 0;
+        else vatTotal = subtotal > 0 ? round2((vatTotal * (subtotal - discount)) / subtotal) : 0;
       } else if (discount > 0 && subtotal > 0) {
         vatTotal = round2((vatTotal * (subtotal - discount)) / subtotal);
       }
@@ -114,6 +131,8 @@
     });
 
     body.addEventListener('input', recalc);
+    body.addEventListener('change', recalc);
+    form.querySelector('[data-manual-subtotal]')?.addEventListener('input', recalc);
     body.addEventListener('change', recalc);
     renumber();
     recalc();
@@ -165,7 +184,7 @@
     vatToggle?.addEventListener('change', () => {
       const on = vatToggle.checked;
       vatBox?.classList.toggle('is-on', on);
-      if (vatLine) vatLine.hidden = !on;
+      if (vatLine && !isMode2) vatLine.hidden = !on;
       recalc();
     });
 

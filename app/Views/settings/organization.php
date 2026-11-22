@@ -40,7 +40,7 @@ $previewNames = org_name_lines($org);
         <div class="logo-uploader">
             <div class="logo-preview" data-logo-preview>
                 <?php if (!empty($org['logo_path'])): ?>
-                    <img src="<?= e(url('/media/logo')) ?>" alt="Current company logo">
+                    <img src="<?= e(media_url('logo')) ?>" alt="Current company logo">
                 <?php else: ?>
                     <span>Logo</span>
                 <?php endif; ?>
@@ -68,7 +68,7 @@ $previewNames = org_name_lines($org);
             <div class="logo-uploader">
                 <div class="logo-preview" data-stamp-preview>
                     <?php if (!empty($org['stamp_path'])): ?>
-                        <img src="<?= e(url('/media/stamp')) ?>" alt="Current company stamp">
+                        <img src="<?= e(media_url('stamp')) ?>" alt="Current company stamp">
                     <?php else: ?>
                         <span>Stamp</span>
                     <?php endif; ?>
@@ -93,7 +93,7 @@ $previewNames = org_name_lines($org);
             <div class="logo-uploader">
                 <div class="logo-preview" data-invoice-stamp-preview>
                     <?php if (!empty($org['invoice_stamp_path'])): ?>
-                        <img src="<?= e(url('/media/invoice-stamp')) ?>" alt="Current invoice stamp">
+                        <img src="<?= e(media_url('invoice-stamp')) ?>" alt="Current invoice stamp">
                     <?php else: ?>
                         <span>Stamp</span>
                     <?php endif; ?>
@@ -117,7 +117,7 @@ $previewNames = org_name_lines($org);
             <div class="logo-uploader">
                 <div class="logo-preview" data-contract-stamp-preview>
                     <?php if (!empty($org['contract_stamp_path'])): ?>
-                        <img src="<?= e(url('/media/contract-stamp')) ?>" alt="Current contract stamp">
+                        <img src="<?= e(media_url('contract-stamp')) ?>" alt="Current contract stamp">
                     <?php else: ?>
                         <span>Stamp</span>
                     <?php endif; ?>
@@ -173,8 +173,14 @@ $previewNames = org_name_lines($org);
             include VIEW_PATH . '/partials/field.php';
             $name = 'district'; $label = 'District'; $required = true; $value = $org['district'];
             include VIEW_PATH . '/partials/field.php';
+            $name = 'district_ar'; $label = 'District (Arabic)'; $required = false; $value = $org['district_ar'] ?? ''; $dir = 'rtl'; $hint = 'Optional. Printed on the Arabic side of documents.';
+            include VIEW_PATH . '/partials/field.php';
+            $dir = null; $hint = null;
             $name = 'city'; $label = 'City'; $required = true; $value = $org['city'];
             include VIEW_PATH . '/partials/field.php';
+            $name = 'city_ar'; $label = 'City (Arabic)'; $required = false; $value = $org['city_ar'] ?? ''; $dir = 'rtl'; $hint = 'Optional. Printed on the Arabic side of documents.';
+            include VIEW_PATH . '/partials/field.php';
+            $dir = null; $hint = null;
             ?>
             <div class="field">
                 <label for="country_code">Country <span class="req">*</span></label>

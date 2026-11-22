@@ -13,11 +13,13 @@ use App\Core\Database;
 final class ContractLedger
 {
     /** All salesmen with their one-year contract price. */
-    public static function priceList(int $organizationId, string $search = ''): array
+    public static function priceList(int $organizationId, string $search = '', bool $withDeleted = false): array
     {
-        $sql = 'SELECT s.id, s.code, s.name, s.contract_price, s.contract_price_updated_at,
+        // With $withDeleted (ledger page), a deleted salesman who still has contracts stays listed.
+        $sql = 'SELECT s.id, s.code, s.name, s.deleted_at, s.is_active, s.contract_price, s.contract_price_updated_at,
                        (SELECT COUNT(*) FROM contracts c WHERE c.salesman_id = s.id AND c.organization_id = s.organization_id AND c.deleted_at IS NULL) AS contracts
-                FROM salesmen s WHERE s.organization_id = ? AND s.deleted_at IS NULL';
+                FROM salesmen s WHERE s.organization_id = ? AND (s.deleted_at IS NULL'
+            . ($withDeleted ? ' OR EXISTS (SELECT 1 FROM contracts x WHERE x.salesman_id = s.id AND x.deleted_at IS NULL)' : '') . ')';
         $params = [$organizationId];
         if ($search !== '') {
             $sql .= ' AND (s.name LIKE ? OR s.code LIKE ?)';
@@ -138,7 +140,7 @@ final class ContractLedger
     public static function summary(int $organizationId, string $month): array
     {
         $out = [];
-        foreach (self::priceList($organizationId) as $s) {
+        foreach (self::priceList($organizationId, '', true) as $s) {
             $rows = self::contracts($organizationId, (int) $s['id'], $month, 'all');
             $t = self::totals($rows);
             $out[] = $s + ['month_count' => $t['count'], 'total' => $t['total'], 'paid' => $t['paid'], 'pending' => $t['pending'], 'unpriced' => $t['unpriced']];

@@ -32,6 +32,10 @@ $navIcon = static fn (string $n): string => \App\Core\Icon::svg('nav-' . $n, 20)
     <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/zatca.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/theme.css')) ?>">
+    <script>
+        // Collapsed sidebar (icons only), remembered in this browser; set before the page paints.
+        try { if (localStorage.getItem('sidebar-collapsed') === '1') document.documentElement.classList.add('sb-collapsed'); } catch (e) {}
+    </script>
 </head>
 <body class="wf<?= str_contains($pageClass, 'is-doc') ? ' wf-nosidebar' : '' ?>">
 <a class="skip-link" href="#main">Skip to content</a>
@@ -43,12 +47,15 @@ $navIcon = static fn (string $n): string => \App\Core\Icon::svg('nav-' . $n, 20)
                 <span class="wf-logo" aria-hidden="true">N</span>
                 <span class="wf-logo-text">Namaa</span>
             </a>
+            <button type="button" class="sb-toggle" data-sb-toggle aria-label="Collapse side menu" title="Collapse side menu">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m15 10-2 2 2 2"/></svg>
+            </button>
         </div>
 
         <a class="wf-org" href="<?= e(url('/settings/organization')) ?>" title="Organization settings">
             <span class="wf-org-icon" data-topbar-logo>
                 <?php if ($hasLogo): ?>
-                    <img src="<?= e(url('/media/logo')) ?>" alt="">
+                    <img src="<?= e(media_url('logo')) ?>" alt="">
                 <?php else: ?>
                     <?= \App\Core\Icon::svg('building', 20) ?>
                 <?php endif; ?>
@@ -64,7 +71,12 @@ $navIcon = static fn (string $n): string => \App\Core\Icon::svg('nav-' . $n, 20)
                 <a href="<?= e(url('/dashboard')) ?>" class="<?= is_active_path('/dashboard') ? 'active' : '' ?>"><?= $navIcon('dashboard') ?><span>Dashboard</span></a>
                 <a href="<?= e(url('/customers')) ?>" class="<?= is_active_path('/customers') ? 'active' : '' ?>"><?= $navIcon('customers') ?><span>Customers</span></a>
                 <a href="<?= e(url('/salesmen')) ?>" class="<?= is_active_path('/salesmen') ? 'active' : '' ?>"><?= $navIcon('salesmen') ?><span>Salesmen</span></a>
+                <a href="<?= e(url('/items')) ?>" class="<?= is_active_path('/items') && !is_active_path('/items/suggest') ? 'active' : '' ?>"><?= $navIcon('quotations') ?><span>Items</span></a>
+                <a href="<?= e(url('/memo-books')) ?>" class="<?= is_active_path('/memo-books') ? 'active' : '' ?>"><?= $navIcon('contract') ?><span>Memo books</span></a>
                 <a href="<?= e(url('/quotations')) ?>" class="<?= is_active_path('/quotations') ? 'active' : '' ?>"><?= $navIcon('quotations') ?><span>Quotations</span></a>
+                <a href="<?= e(url('/purchase-orders')) ?>" class="<?= is_active_path('/purchase-orders') ? 'active' : '' ?>"><?= $navIcon('quotations') ?><span>Purchase orders</span></a>
+                <a href="<?= e(url('/proforma-invoices')) ?>" class="<?= is_active_path('/proforma-invoices') ? 'active' : '' ?>"><?= $navIcon('invoices') ?><span>Proforma invoices</span></a>
+                <a href="<?= e(url('/cash-vouchers')) ?>" class="<?= is_active_path('/cash-vouchers') ? 'active' : '' ?>"><?= $navIcon('reports') ?><span>Cash vouchers</span></a>
                 <details class="wf-nav-group" <?= is_active_path('/invoices') ? 'open' : '' ?>>
                     <?php
                     // Small red count next to "Invoices": refills due within 10 days.
@@ -220,6 +232,15 @@ $navIcon = static fn (string $n): string => \App\Core\Icon::svg('nav-' . $n, 20)
         </main>
     </div>
 </div>
+<?php
+// Support: WhatsApp button in the corner of every page (number set in Super Admin → Website).
+$supportWa = preg_replace('/\D/', '', \App\Models\SiteSettings::get('support_whatsapp', '+966554067962')) ?: '966554067962';
+$supportMsg = 'Hello Namaa support, I need help.' . (isset($organization['company_name_en']) ? ' Company: ' . $organization['company_name_en'] : '');
+?>
+<a class="wa-support" href="https://wa.me/<?= e($supportWa) ?>?text=<?= rawurlencode($supportMsg) ?>" target="_blank" rel="noopener" title="Support on WhatsApp" aria-label="Support on WhatsApp">
+    <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path fill="#fff" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.7c-2 0-3.9-.5-5.6-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.7 10.7 0 1 1 16 26.7zm5.9-8c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1a8.8 8.8 0 0 1-4.4-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8s1.2 3.2 1.4 3.5c.2.2 2.4 3.6 5.7 5 2.1.9 2.9 1 4 .8.6-.1 1.9-.8 2.2-1.5.3-.8.3-1.4.2-1.5l-.3-.3z"/></svg>
+    <span>Support</span>
+</a>
 <div class="toasts" data-toasts></div>
 <script>window.__TOASTS = <?= json_encode($toasts ?? [], JSON_UNESCAPED_UNICODE) ?>;</script>
 <script src="<?= e(asset('js/app.js')) ?>"></script>

@@ -30,7 +30,7 @@ $monthLabel = $month === 'all' ? 'All time' : date('F Y', strtotime($month . '-0
         <select name="salesman" onchange="this.form.submit()">
             <option value="">All salesmen (summary)</option>
             <?php foreach ($salesmen as $s): ?>
-                <option value="<?= (int) $s['id'] ?>" <?= $selected && (int) $selected['id'] === (int) $s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?> (<?= e($s['code']) ?>)</option>
+                <option value="<?= (int) $s['id'] ?>" <?= $selected && (int) $selected['id'] === (int) $s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?><?= (int) ($s['is_active'] ?? 1) === 0 ? ' [inactive]' : '' ?> (<?= e($s['code']) ?>)</option>
             <?php endforeach; ?>
         </select>
     </label>
@@ -64,7 +64,7 @@ $monthLabel = $month === 'all' ? 'All time' : date('F Y', strtotime($month . '-0
     <?php endif; ?>
 
     <section class="ct-card cr-section">
-        <header class="ct-card-head"><h2>Invoices of <span dir="auto"><?= e($selected['name']) ?></span></h2><span class="ct-badge"><?= count($rows) ?></span></header>
+        <header class="ct-card-head"><h2>Invoices of <span dir="auto"><?= e($selected['name']) ?></span><?php if ((int) ($selected['is_active'] ?? 1) === 0): ?> <span class="cr-pill is-amber">Inactive</span><?php endif; ?></h2><span class="ct-badge"><?= count($rows) ?></span></header>
         <?php if (!$rows): ?>
             <p class="ct-empty">No issued invoices for this salesman in <?= e($monthLabel) ?>.</p>
         <?php else: ?>
@@ -81,7 +81,8 @@ $monthLabel = $month === 'all' ? 'All time' : date('F Y', strtotime($month . '-0
                         ?>
                         <tr>
                             <td><a class="wf-row-link" href="<?= e(url('/invoices?' . http_build_query(array_filter(['doc' => $r['document_type'] === 'invoice' ? '' : $r['document_type'], 'open' => (int) $r['id']])))) ?>"><?= e(Invoice::label($r)) ?></a>
-                                <?php if ($r['document_type'] === 'credit_note'): ?><div class="wf-sub">Credit note</div><?php elseif ($r['document_type'] === 'debit_note'): ?><div class="wf-sub">Debit note</div><?php endif; ?></td>
+                                <?php if ($r['document_type'] === 'credit_note'): ?><div class="wf-sub">Credit note</div><?php elseif ($r['document_type'] === 'debit_note'): ?><div class="wf-sub">Debit note</div><?php endif; ?>
+                                <?php if (($r['status'] ?? '') === 'draft'): ?><div><span class="cr-pill is-amber" title="Not finalized yet; the company share uses the salesman's current rule">Draft</span></div><?php endif; ?></td>
                             <td class="wf-name" dir="auto"><?= e((string) ($r['customer_name'] ?? '')) ?></td>
                             <td><?= e((string) $r['invoice_date']) ?></td>
                             <td class="num"><?= e(fmt_money($sign * $taxable)) ?></td>
@@ -133,7 +134,7 @@ $monthLabel = $month === 'all' ? 'All time' : date('F Y', strtotime($month . '-0
                     <?php foreach ($summary as $s): ?>
                         <?php $t = $s['t']; $sum['n'] += $t['count']; $sum['s'] += $t['sales']; $sum['c'] += $t['company']; $sum['p'] += $t['paid']; $sum['d'] += $t['pending']; ?>
                         <tr>
-                            <td class="wf-name" dir="auto"><strong><?= e((string) $s['name']) ?></strong></td>
+                            <td class="wf-name" dir="auto"><strong><?= e((string) $s['name']) ?></strong><?php if ((int) ($s['is_active'] ?? 1) === 0): ?> <span class="cr-pill is-amber" title="Salesman deactivated; his records are kept">Inactive</span><?php endif; ?></td>
                             <td><span class="wf-pill"><?= e((string) $s['code']) ?></span></td>
                             <td><?= InvoiceLedger::hasRule($s) ? e(InvoiceLedger::ruleText((float) $s['inv_subtotal_pct'], (float) $s['inv_vat_pct'], (float) $s['inv_total_pct'])) : '<span class="cr-pill is-amber">No rule</span>' ?></td>
                             <td class="num"><strong><?= (int) $t['count'] ?></strong></td>

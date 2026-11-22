@@ -56,7 +56,15 @@ final class OrganizationController
         ];
 
         $result = OrganizationService::save((int) $org['id'], (int) $user['id'], $input, $request->file('logo'), $request->file('stamp'), $request->ip, $request->file('invoice_stamp'), $request->file('contract_stamp'));
+        if ($result['ok']) {
+            // District and city in Arabic (optional; the Arabic header falls back to the English ones).
+            $arText = static fn (string $v): ?string => ($v = trim(mb_substr($v, 0, 150))) !== '' ? $v : null;
+            \App\Core\Database::pdo()->prepare('UPDATE organizations SET district_ar = ?, city_ar = ? WHERE id = ?')
+                ->execute([$arText($request->string('district_ar')), $arText($request->string('city_ar')), (int) $org['id']]);
+        }
         if (!$result['ok']) {
+            $input['district_ar'] = $request->string('district_ar');
+            $input['city_ar'] = $request->string('city_ar');
             Session::flashErrors($result['errors'], $input);
             if (isset($result['errors']['logo'])) {
                 Session::toast('error', $result['errors']['logo']);
@@ -114,5 +122,32 @@ final class OrganizationController
         OrganizationService::removeContractStamp((int) $org['id'], (int) $user['id'], $request->ip);
         Session::toast('success', 'Contract stamp removed.');
         redirect('/settings/organization');
+    }
+
+    /**
+     * Logo changed from a quotation / invoice editor (the logo box): saved as the company logo
+     * without leaving the page. Answers JSON for the page script.
+     */
+    public function quickLogo(Request $request): void
+    {
+        $user = Auth::requireUser();
+        $org = Auth::requireOrganization();
+        header('Content-Type: application/json');
+        $file = $request->file('logo');
+        if (!$file || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            echo json_encode(['ok' => false, 'error' => 'Choose an image file.']);
+            exit;
+        }
+        $stored = \App\Core\Uploader::storeLogo($file, (int) $org['id']);
+        if (!$stored['ok']) {
+            echo json_encode(['ok' => false, 'error' => $stored['error']]);
+            exit;
+        }
+        \App\Core\Uploader::deleteLogo($org['logo_path'] ?? null);
+        \App\Core\Database::pdo()->prepare('UPDATE organizations SET logo_path = ?, logo_mime = ?, updated_at = NOW() WHERE id = ?')
+            ->execute([$stored['path'], $stored['mime'], (int) $org['id']]);
+        \App\Models\AuditLog::record((int) $org['id'], (int) $user['id'], 'organization.logo_changed', ['from' => 'editor'], $request->ip);
+        echo json_encode(['ok' => true, 'url' => url('/media/logo') . '?v=' . time()]);
+        exit;
     }
 }

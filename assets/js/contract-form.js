@@ -13,7 +13,7 @@
 
     const parse = (v) => { const [y, m, d] = (v || '').split('-').map(Number); return y ? new Date(Date.UTC(y, m - 1, d)) : null; };
     const iso = (d) => d.toISOString().slice(0, 10);
-    // Hijri (Umm al-Qura) as yyyy/mm/dd like the contract template, or spelled out for the hint.
+    // Hijri (Umm al-Qura) as dd-mm-yyyy (field and hint).
     function hijri(value, style) {
       const d = parse(value);
       if (!d) return '';
@@ -21,13 +21,15 @@
         if (style === 'numeric') {
           const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).formatToParts(d);
           const get = (t) => (parts.find((p) => p.type === t) || {}).value || '';
-          return `${get('year').replace(/\D/g, '')}/${get('month')}/${get('day')}`;
+          // Day-month-year in digits, like every other date in the app.
+          return `${get('day')}-${get('month')}-${get('year').replace(/\D/g, '')}`;
         }
-        if (document.documentElement.lang === 'ar') {
-          return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d);
-        }
-        return new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d)
-          + ' · ' + new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d);
+        // Hint under the field: the same date in digits, Western and Arabic numerals.
+        const p = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).formatToParts(d);
+        const g = (t) => (p.find((x) => x.type === t) || {}).value || '';
+        const latin = `${g('day')}-${g('month')}-${g('year').replace(/\D/g, '')}`;
+        const arabicDigits = latin.replace(/\d/g, (c) => '٠١٢٣٤٥٦٧٨٩'[c]);
+        return latin + ' AH · ' + arabicDigits + ' هـ';
       } catch (e) { return ''; }
     }
     // A Hijri field follows its Gregorian date until the user types in it.

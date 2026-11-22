@@ -30,7 +30,7 @@ $monthLabel = $month === 'all' ? 'All time' : date('F Y', strtotime($month . '-0
         <select name="salesman" onchange="this.form.submit()">
             <option value="">All salesmen (summary)</option>
             <?php foreach ($salesmen as $s): ?>
-                <option value="<?= (int) $s['id'] ?>" <?= $selected && (int) $selected['id'] === (int) $s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?> (<?= e($s['code']) ?>)</option>
+                <option value="<?= (int) $s['id'] ?>" <?= $selected && (int) $selected['id'] === (int) $s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?><?= (int) ($s['is_active'] ?? 1) === 0 ? ' [inactive]' : '' ?> (<?= e($s['code']) ?>)</option>
             <?php endforeach; ?>
         </select>
     </label>
@@ -65,7 +65,7 @@ $monthLabel = $month === 'all' ? 'All time' : date('F Y', strtotime($month . '-0
     <?php endif; ?>
 
     <section class="ct-card cr-section">
-        <header class="ct-card-head"><h2>Contracts of <span dir="auto"><?= e($selected['name']) ?></span></h2><span class="ct-badge"><?= count($rows) ?></span></header>
+        <header class="ct-card-head"><h2>Contracts of <span dir="auto"><?= e($selected['name']) ?></span><?php if ((int) ($selected['is_active'] ?? 1) === 0): ?> <span class="cr-pill is-amber">Inactive</span><?php endif; ?></h2><span class="ct-badge"><?= count($rows) ?></span></header>
         <?php if (!$rows): ?>
             <p class="ct-empty">No contracts for this salesman in <?= e($monthLabel) ?>.</p>
         <?php else: ?>
@@ -125,7 +125,7 @@ $monthLabel = $month === 'all' ? 'All time' : date('F Y', strtotime($month . '-0
                     <?php foreach ($summary as $s): ?>
                         <?php $sum['n'] += $s['month_count']; $sum['t'] += $s['total']; $sum['p'] += $s['paid']; $sum['d'] += $s['pending']; ?>
                         <tr>
-                            <td class="wf-name" dir="auto"><strong><?= e((string) $s['name']) ?></strong></td>
+                            <td class="wf-name" dir="auto"><strong><?= e((string) $s['name']) ?></strong><?php if ((int) ($s['is_active'] ?? 1) === 0): ?> <span class="cr-pill is-amber" title="Salesman deactivated; his records are kept">Inactive</span><?php endif; ?></td>
                             <td><span class="wf-pill"><?= e((string) $s['code']) ?></span></td>
                             <td class="num"><?= $s['contract_price'] !== null ? $money($s['contract_price']) : '<span class="cr-pill is-amber">No price</span>' ?></td>
                             <td class="num"><strong><?= (int) $s['month_count'] ?></strong></td>

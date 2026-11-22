@@ -51,6 +51,7 @@ final class ContractController
         $id = ContractContent::create((int) $org['id'], (int) $user['id'], $title, $content);
         AuditLog::record((int) $org['id'], (int) $user['id'], 'contract_content.created', ['id' => $id], $request->ip);
         Session::toast('success', 'Contract content “' . $title . '” saved.');
+        Session::put('content_saved', $title);   // shown as a centred "saved" box on the next page
         redirect('/contracts/content');
     }
 
@@ -67,6 +68,7 @@ final class ContractController
         ContractContent::update((int) $org['id'], $id, $title, $content);
         AuditLog::record((int) $org['id'], (int) $user['id'], 'contract_content.updated', ['id' => $id], $request->ip);
         Session::toast('success', 'Contract content “' . $title . '” updated.');
+        Session::put('content_saved', $title);   // shown as a centred "saved" box on the next page
         redirect('/contracts/content');
     }
 
@@ -326,7 +328,7 @@ final class ContractController
         $month = $request->string('month', date('Y-m'));
         $month = $month === 'all' || preg_match('/^\d{4}-\d{2}$/', $month) ? $month : date('Y-m');
         $status = $request->string('status', 'all');
-        $salesmen = ContractLedger::priceList((int) $org['id']);
+        $salesmen = ContractLedger::priceList((int) $org['id'], '', true);   // deleted salesmen keep their ledger
         $salesmanId = (int) $request->string('salesman');
         $selected = null;
         foreach ($salesmen as $s) {
@@ -466,7 +468,10 @@ final class ContractController
             // The salesman's full name is printed on the contract, so one must be chosen.
             $errors['salesman_id'] = 'Choose the salesman (or create one with “+ Create salesman”).';
         } elseif (ctype_digit($in['salesman_id']) && (int) $in['salesman_id'] > 0) {
-            if (Salesman::find($organizationId, (int) $in['salesman_id'])) {
+            // New contracts need an active salesman; an edited contract may keep its (now inactive) salesman.
+            $editing = (int) $request->string('id') > 0 ? Contract::find($organizationId, (int) $request->string('id')) : null;
+            $keeps = $editing && (int) ($editing['salesman_id'] ?? 0) === (int) $in['salesman_id'];
+            if (Salesman::findActive($organizationId, (int) $in['salesman_id']) || ($keeps && Salesman::find($organizationId, (int) $in['salesman_id']))) {
                 $salesmanId = (int) $in['salesman_id'];
             } else {
                 $errors['salesman_id'] = 'Choose a salesman from the list.';

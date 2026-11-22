@@ -40,7 +40,11 @@ final class Auth
         return $userId ? Organization::forUser($userId) : null;
     }
 
-    public static function login(array $user, int $organizationId, bool $remember = false): void
+    /**
+     * Signs the user in. The user stays signed in on this browser until he presses Sign out:
+     * a long-lived "remember" token brings the session back whenever the short PHP session ends.
+     */
+    public static function login(array $user, int $organizationId, bool $remember = true): void
     {
         Session::regenerate();
         Session::put('user_id', (int) $user['id']);
@@ -51,6 +55,9 @@ final class Auth
             self::queueRememberToken((int) $user['id']);
         }
     }
+
+    /** Days a sign-in is kept on a browser without any use; every visit starts the count again. */
+    private const REMEMBER_DAYS = 365;
 
     public static function logout(): void
     {
@@ -154,6 +161,22 @@ final class Auth
             return;
         }
         self::login($user, (int) $org['id'], false);
+        // Sliding sign-in: each visit keeps the user signed in for another year on this browser.
+        Database::pdo()->prepare('UPDATE remember_tokens SET expires_at = DATE_ADD(NOW(), INTERVAL ' . self::REMEMBER_DAYS . ' DAY) WHERE selector = ?')
+            ->execute([$selector]);
+        self::setRememberCookie($raw);
+    }
+
+    private static function setRememberCookie(string $value): void
+    {
+        $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+        setcookie('pos_remember', $value, [
+            'expires' => time() + 60 * 60 * 24 * self::REMEMBER_DAYS,
+            'path' => '/',
+            'secure' => $secure,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
     }
 
     public static function guestRedirectIfAuthenticated(): void
@@ -180,16 +203,9 @@ final class Auth
         $token = bin2hex(random_bytes(32));
         $stmt = Database::pdo()->prepare(
             'INSERT INTO remember_tokens (user_id, selector, token_hash, expires_at, created_at)
-             VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL 30 DAY), NOW())'
+             VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL ' . self::REMEMBER_DAYS . ' DAY), NOW())'
         );
         $stmt->execute([$userId, $selector, hash('sha256', $token)]);
-        $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
-        setcookie('pos_remember', $selector . ':' . $token, [
-            'expires' => time() + 60 * 60 * 24 * 30,
-            'path' => '/',
-            'secure' => $secure,
-            'httponly' => true,
-            'samesite' => 'Lax',
-        ]);
+        self::setRememberCookie($selector . ':' . $token);
     }
 }

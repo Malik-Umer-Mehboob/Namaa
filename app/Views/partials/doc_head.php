@@ -16,7 +16,7 @@ $addrEnH = implode(', ', array_filter([$hEn($org['building_number'] ?? ''), $hEn
     $hEn($org['city'] ?? ''), $hEn($org['postal_code'] ?? ''), $countryEnH], static fn ($v) => $v !== ''));
 // Arabic address: Arabic street when given, the rest as entered (numbers stay as they are).
 $addrArH = implode('، ', array_filter([$hEn($org['building_number'] ?? ''), $hEn($org['address_ar'] ?? '') ?: $hEn($org['street_address'] ?? ''),
-    $hEn($org['district'] ?? ''), $hEn($org['city'] ?? ''), $hEn($org['postal_code'] ?? ''), $countryArH], static fn ($v) => $v !== ''));
+    $hEn($org['district_ar'] ?? '') ?: $hEn($org['district'] ?? ''), $hEn($org['city_ar'] ?? '') ?: $hEn($org['city'] ?? ''), $hEn($org['postal_code'] ?? ''), $countryArH], static fn ($v) => $v !== ''));
 $emailH = $hEn($org['contact_email'] ?? '');
 $phoneH = $hEn($org['contact_phone'] ?? '');
 ?>
@@ -32,7 +32,7 @@ $phoneH = $hEn($org['contact_phone'] ?? '');
         </div>
     </div>
     <div class="head-logo">
-        <?php if (!empty($org['logo_path'])): ?><img class="doc-logo" src="<?= e(url('/media/logo')) ?>" alt=""><?php endif; ?>
+        <?php if (!empty($org['logo_path'])): ?><img class="doc-logo" src="<?= e(media_url('logo')) ?>" alt=""><?php endif; ?>
     </div>
     <div class="head-ar ar" dir="rtl">
         <?php if ($names['ar'] !== ''): ?><div class="co-name"><?= e($names['ar']) ?></div><?php endif; ?>

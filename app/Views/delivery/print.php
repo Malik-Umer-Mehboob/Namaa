@@ -21,7 +21,7 @@ if ($pdfMode) {
 $addrEn = trim(implode(', ', array_filter([(string) ($org['building_number'] ?? ''), (string) ($org['street_address'] ?? ''), (string) ($org['district'] ?? ''), (string) ($org['city'] ?? ''), (string) ($org['postal_code'] ?? '')])));
 $addrAr = trim(implode('، ', array_filter([(string) ($org['district'] ?? ''), (string) ($org['city'] ?? '')])));
 $custAddr = trim(implode(', ', array_filter([(string) ($n['building_number'] ?? ''), (string) ($n['street_address'] ?? ''), (string) ($n['district'] ?? ''), (string) ($n['city'] ?? ''), (string) ($n['postal_code'] ?? '')]))) ?: 'Kingdom of Saudi Arabia';
-$stampUrl = !empty($org['invoice_stamp_path']) ? url('/media/invoice-stamp') : null;
+$stampUrl = !empty($org['invoice_stamp_path']) ? media_url('invoice-stamp') : null;
 $m = static fn ($v): string => number_format((float) $v, 2);
 ?><!DOCTYPE html>
 <html lang="ar">
@@ -87,7 +87,7 @@ $m = static fn ($v): string => number_format((float) $v, 2);
             <?php if (!empty($org['vat_number'])): ?><small>VAT number <?= e((string) $org['vat_number']) ?></small><?php endif; ?>
             <?php if (!empty($org['crn'])): ?><small>CR Number <?= e((string) $org['crn']) ?></small><?php endif; ?>
         </div>
-        <div><?php if (!empty($org['logo_path'])): ?><img class="logo" src="<?= e(url('/media/logo')) ?>" alt=""><?php endif; ?></div>
+        <div><?php if (!empty($org['logo_path'])): ?><img class="logo" src="<?= e(media_url('logo')) ?>" alt=""><?php endif; ?></div>
         <div class="ar">
             <?php if ($names['ar'] !== ''): ?><strong><?= e($names['ar']) ?></strong><?php endif; ?>
             <?php if ($addrAr !== ''): ?><small><?= e($addrAr) ?></small><?php endif; ?>

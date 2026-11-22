@@ -19,10 +19,19 @@ final class DashboardStats
     public const EXPIRY_DAYS = 10;
     public const REFILL_DAYS = 7;
 
-    public static function collect(int $organizationId, ?int $salesmanId): array
+    /**
+     * @param array{from:string,to:string}|null $range  dates picked on the dashboard; null = the default windows
+     *        (today for invoices and contract value, 15 days for quotations, 10 days for contract papers).
+     */
+    public static function collect(int $organizationId, ?int $salesmanId, ?array $range = null): array
     {
         $pdo = Database::pdo();
         $today = date('Y-m-d');
+        $from = $range['from'] ?? $today;
+        $to = $range['to'] ?? $today;
+        // Every box follows the chosen period (default: today), quotations and contract papers too.
+        $qFrom = $from;
+        $cFrom = $from;
         $sm = $salesmanId ? ' AND salesman_id = ' . (int) $salesmanId : '';
         $smC = $salesmanId ? ' AND c.salesman_id = ' . (int) $salesmanId : '';
         $one = static function (string $sql, array $params) use ($pdo): array {
@@ -30,21 +39,22 @@ final class DashboardStats
             $st->execute($params);
             return $st->fetch() ?: [];
         };
-        $invWhere = "organization_id = ? AND deleted_at IS NULL AND status = 'issued' AND document_type = 'invoice'";
+        // Drafts count too: most companies keep invoices as drafts until they are paid.
+        $invWhere = "organization_id = ? AND deleted_at IS NULL AND status IN ('issued', 'draft') AND document_type = 'invoice'";
 
-        $invToday = $one("SELECT COUNT(*) n, COALESCE(SUM(total),0) t, COALESCE(SUM(vat_total),0) v FROM invoices WHERE $invWhere AND invoice_date = ? $sm", [$organizationId, $today]);
-        $quotes = $one("SELECT COUNT(*) n FROM quotations WHERE organization_id = ? AND deleted_at IS NULL AND quote_date >= ? $sm",
-            [$organizationId, date('Y-m-d', strtotime('-' . (self::QUOTE_DAYS - 1) . ' days'))]);
+        $invToday = $one("SELECT COUNT(*) n, COALESCE(SUM(total),0) t, COALESCE(SUM(vat_total),0) v FROM invoices WHERE $invWhere AND invoice_date BETWEEN ? AND ? $sm", [$organizationId, $from, $to]);
+        $quotes = $one("SELECT COUNT(*) n FROM quotations WHERE organization_id = ? AND deleted_at IS NULL AND quote_date BETWEEN ? AND ? $sm",
+            [$organizationId, $qFrom, $to]);
         $quotesAll = $one("SELECT COUNT(*) n FROM quotations WHERE organization_id = ? AND deleted_at IS NULL $sm", [$organizationId]);
         $contractValue = "COALESCE(c.amount, s.contract_price * GREATEST(c.duration_years, 1), 0)";
 
-        $contracts = $one("SELECT COUNT(*) n FROM contracts c WHERE c.organization_id = ? AND c.deleted_at IS NULL AND DATE(c.created_at) >= ? $smC",
-            [$organizationId, date('Y-m-d', strtotime('-' . (self::CONTRACT_DAYS - 1) . ' days'))]);
+        $contracts = $one("SELECT COUNT(*) n FROM contracts c WHERE c.organization_id = ? AND c.deleted_at IS NULL AND DATE(c.created_at) BETWEEN ? AND ? $smC",
+            [$organizationId, $cFrom, $to]);
         $contractsToday = $one("SELECT COUNT(*) n, COALESCE(SUM($contractValue),0) t FROM contracts c LEFT JOIN salesmen s ON s.id = c.salesman_id
-            WHERE c.organization_id = ? AND c.deleted_at IS NULL AND DATE(c.created_at) = ? $smC", [$organizationId, $today]);
+            WHERE c.organization_id = ? AND c.deleted_at IS NULL AND DATE(c.created_at) BETWEEN ? AND ? $smC", [$organizationId, $from, $to]);
         // Made by the user himself = no salesman on the document.
-        $ownInv = $one("SELECT COUNT(*) n FROM invoices WHERE $invWhere AND invoice_date = ? AND salesman_id IS NULL", [$organizationId, $today]);
-        $ownCon = $one("SELECT COUNT(*) n FROM contracts c WHERE c.organization_id = ? AND c.deleted_at IS NULL AND DATE(c.created_at) = ? AND c.salesman_id IS NULL", [$organizationId, $today]);
+        $ownInv = $one("SELECT COUNT(*) n FROM invoices WHERE $invWhere AND invoice_date BETWEEN ? AND ? AND salesman_id IS NULL", [$organizationId, $from, $to]);
+        $ownCon = $one("SELECT COUNT(*) n FROM contracts c WHERE c.organization_id = ? AND c.deleted_at IS NULL AND DATE(c.created_at) BETWEEN ? AND ? AND c.salesman_id IS NULL", [$organizationId, $from, $to]);
 
         // Paid / unpaid invoices this month.
         $pay = $one("SELECT COUNT(*) n, SUM(payment_status = 'paid') p, COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN total END),0) pt,
@@ -61,7 +71,7 @@ final class DashboardStats
         // Fire extinguisher refills due in the next 7 days (company wise).
         $st = $pdo->prepare("SELECT i.id, i.invoice_number, i.next_refill_date, i.customer_name, s.name AS salesman_name
             FROM invoices i LEFT JOIN salesmen s ON s.id = i.salesman_id
-            WHERE i.organization_id = ? AND i.deleted_at IS NULL AND i.status = 'issued' AND i.is_refill = 1
+            WHERE i.organization_id = ? AND i.deleted_at IS NULL AND i.status IN ('issued', 'draft') AND i.is_refill = 1
               AND i.next_refill_date BETWEEN ? AND ?" . ($salesmanId ? ' AND i.salesman_id = ' . (int) $salesmanId : '') . "
             ORDER BY i.next_refill_date LIMIT 20");
         $st->execute([$organizationId, $today, date('Y-m-d', strtotime('+' . self::REFILL_DAYS . ' days'))]);
@@ -70,7 +80,7 @@ final class DashboardStats
         // Salesmen this month (and the user's own invoices as "You").
         $st = $pdo->prepare("SELECT i.salesman_id, s.name, COUNT(*) n, COALESCE(SUM(i.total),0) t
             FROM invoices i LEFT JOIN salesmen s ON s.id = i.salesman_id
-            WHERE i.organization_id = ? AND i.deleted_at IS NULL AND i.status = 'issued' AND i.document_type = 'invoice' AND i.invoice_date >= ?
+            WHERE i.organization_id = ? AND i.deleted_at IS NULL AND i.status IN ('issued', 'draft') AND i.document_type = 'invoice' AND i.invoice_date >= ?
             GROUP BY i.salesman_id, s.name ORDER BY t DESC");
         $st->execute([$organizationId, date('Y-m-01')]);
         $people = $st->fetchAll();

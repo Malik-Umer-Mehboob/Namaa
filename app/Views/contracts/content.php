@@ -134,3 +134,30 @@ $pageClass = 'is-wide';
     });
   })();
 </script>
+<?php
+// Centred confirmation after saving contract content (green tick), closes by itself.
+$savedTitle = \App\Core\Session::get('content_saved');
+if ($savedTitle !== null) {
+    \App\Core\Session::forget('content_saved');
+}
+?>
+<?php if ($savedTitle !== null): ?>
+<div class="ok-modal" role="alertdialog" aria-live="assertive" aria-label="Saved" data-ok-modal>
+    <div class="ok-box">
+        <span class="ok-tick" aria-hidden="true"><svg viewBox="0 0 52 52" width="64" height="64"><circle cx="26" cy="26" r="24" fill="none" stroke="#12b76a" stroke-width="3"/><path d="M15 27l7 7 15-16" fill="none" stroke="#12b76a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <strong>Content saved</strong>
+        <p dir="auto"><?= e((string) $savedTitle) ?></p>
+        <button type="button" class="btn btn-primary" data-ok-close>OK</button>
+    </div>
+</div>
+<script>
+  (function () {
+    var m = document.querySelector('[data-ok-modal]');
+    if (!m) return;
+    var close = function () { m.classList.add('is-out'); setTimeout(function () { m.remove(); }, 220); };
+    m.querySelector('[data-ok-close]').addEventListener('click', close);
+    m.addEventListener('click', function (e) { if (e.target === m) close(); });
+    setTimeout(close, 2600);
+  })();
+</script>
+<?php endif; ?>

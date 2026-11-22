@@ -26,7 +26,8 @@ final class LoginController
         Auth::guestRedirectIfAuthenticated();
         $login = $request->string('login');
         $password = (string) $request->input('password', '');
-        $remember = $request->bool('remember');
+        // Always kept signed in on this browser until "Sign out" (client's request).
+        $remember = true;
 
         if ($login === '' || $password === '') {
             Session::flashErrors(['login' => 'Invalid credentials.'], ['login' => $login, 'remember' => $remember ? '1' : '']);

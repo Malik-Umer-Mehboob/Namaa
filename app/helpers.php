@@ -159,3 +159,26 @@ function doc_desc(?string $text): string
     }
     return $out;
 }
+
+/**
+ * Link to a company image (logo, stamps, bank logo, footer QR) with a version taken from the
+ * stored file name, so a newly uploaded image shows at once on every page instead of an old copy
+ * kept by the browser.
+ */
+function media_url(string $kind, ?array $org = null): string
+{
+    static $columns = [
+        'logo' => 'logo_path', 'stamp' => 'stamp_path', 'invoice-stamp' => 'invoice_stamp_path',
+        'contract-stamp' => 'contract_stamp_path', 'bank-logo' => 'bank_logo_path', 'footer-qr' => 'footer_qr_path',
+        'memo-stamp' => 'memo_stamp_path',
+    ];
+    if ($org === null) {
+        try {
+            $org = \App\Core\Auth::organization() ?: [];
+        } catch (\Throwable) {
+            $org = [];
+        }
+    }
+    $path = (string) ($org[$columns[$kind] ?? ''] ?? '');
+    return url('/media/' . $kind) . ($path !== '' ? '?v=' . substr(md5($path), 0, 10) : '');
+}

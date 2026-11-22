@@ -133,6 +133,7 @@ final class I18n
             '/^(\d+) days left$/u' => 'متبقٍ $1 يوم',
             '/^Last (\d+) days$/u' => 'آخر $1 يوماً',
             '/^Last (\d+) days · (\d+) total$/u' => 'آخر $1 يوماً · الإجمالي $2',
+            '/^(\d+) item\(s\) added\.$/u' => 'تمت إضافة $1 صنف.',
             '/^(\d+) credit \/ debit note\(s\) also listed$/u' => 'تظهر أيضاً $1 إشعارات دائنة / مدينة',
             '/^Next (\d+) days$/u' => 'الأيام الـ $1 القادمة',
             '/^Today · (\d+) papers$/u' => 'اليوم · $1 أوراق',

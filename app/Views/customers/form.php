@@ -121,23 +121,24 @@ $addressError = error('city') || error('district') || error('street_address') ||
                 </div>
             </div>
 
+            <?php // Same order as on the national address: building, district, additional number, postal code. ?>
+            <?php $row('Building number', false, 'building_number', static function () use ($field, $customer) {
+                $field(['name' => 'building_number', 'label' => 'Building number', 'value' => $customer['building_number'] ?? '',
+                    'inputmode' => 'numeric', 'maxlength' => 4, 'placeholder' => '4 digits']);
+            }); ?>
+
             <?php $row('District', false, 'district', static function () use ($field, $customer) {
                 $field(['name' => 'district', 'label' => 'District', 'value' => $customer['district'] ?? '', 'attrs' => 'dir="auto"', 'placeholder' => 'Optional']);
             }); ?>
 
-            <div class="wf-row">
-                <span class="wf-label">Building / additional number</span>
-                <div class="wf-split">
-                    <?php $field(['name' => 'building_number', 'label' => 'Building number', 'value' => $customer['building_number'] ?? '',
-                        'inputmode' => 'numeric', 'maxlength' => 10, 'placeholder' => 'Building number', 'attrs' => 'aria-label="Building number"']); ?>
-                    <?php $field(['name' => 'address_additional_number', 'label' => 'Address additional number', 'value' => $customer['address_additional_number'] ?? '',
-                        'inputmode' => 'numeric', 'maxlength' => 10, 'placeholder' => 'Additional number', 'attrs' => 'aria-label="Address additional number"']); ?>
-                </div>
-            </div>
+            <?php $row('Address additional number', false, 'address_additional_number', static function () use ($field, $customer) {
+                $field(['name' => 'address_additional_number', 'label' => 'Address additional number', 'value' => $customer['address_additional_number'] ?? '',
+                    'inputmode' => 'numeric', 'maxlength' => 4, 'placeholder' => 'Optional']);
+            }); ?>
 
             <?php $row('Postal code', false, 'postal_code', static function () use ($field, $customer) {
                 $field(['name' => 'postal_code', 'label' => 'Postal code', 'value' => $customer['postal_code'] ?? '',
-                    'inputmode' => 'numeric', 'maxlength' => 10, 'placeholder' => 'Optional']);
+                    'inputmode' => 'numeric', 'maxlength' => 5, 'placeholder' => 'Optional']);
             }); ?>
         </div>
     </details>

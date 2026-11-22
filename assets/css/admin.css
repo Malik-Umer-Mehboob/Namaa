@@ -130,3 +130,4 @@ body.wf.is-admin .toolbar input[type="search"], body.wf.is-admin .toolbar input[
 .ad-subtile em { white-space: normal; }
 .t-amber { background: #fff6e5; color: #d97706; } .t-grey { background: #f2f4f7; color: #667085; }
 @media (max-width: 1200px) { .ad-subtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+body:has(.db2-head) .content-wrap { background-color: #f3f4f8; }

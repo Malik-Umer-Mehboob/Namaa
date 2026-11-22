@@ -68,7 +68,7 @@ $dmy = static fn (?string $d): string => $d ? date('d/m/Y', strtotime($d)) : '';
                 <tbody>
                 <?php foreach ($rows as $r): ?>
                     <tr class="<?= $r['state'] === 'soon' ? 'rf-hot' : '' ?>">
-                        <td><a class="wf-row-link" href="<?= e(url('/invoices?open=' . (int) $r['id'])) ?>"><?= e(Invoice::label($r)) ?></a></td>
+                        <td><a class="wf-row-link" href="<?= e(url('/invoices?open=' . (int) $r['id'])) ?>"><?= e(Invoice::label($r)) ?></a><?php if (($r['status'] ?? '') === 'draft'): ?> <span class="cr-pill is-amber">Draft</span><?php endif; ?></td>
                         <td dir="auto" class="rf-items"><?= e((string) ($r['refill_items'] ?? '')) ?></td>
                         <td class="wf-name" dir="auto"><?= e((string) ($r['customer_name'] ?? '')) ?></td>
                         <td dir="auto"><?= e((string) ($r['salesman_name'] ?? '')) ?></td>

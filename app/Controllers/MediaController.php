@@ -55,6 +55,23 @@ final class MediaController
         $this->sendStamp('contract_stamp_path', 'contract_stamp_mime');
     }
 
+    /** Bank logo printed in the contract footer. */
+    public function memoStamp(Request $request): void
+    {
+        $this->sendStamp('memo_stamp_path', 'memo_stamp_mime');
+    }
+
+    public function bankLogo(Request $request): void
+    {
+        $this->sendStamp('bank_logo_path', 'bank_logo_mime');
+    }
+
+    /** QR code uploaded for the contract footer (location, website…). */
+    public function footerQr(Request $request): void
+    {
+        $this->sendStamp('footer_qr_path', 'footer_qr_mime');
+    }
+
     private function sendStamp(string $pathColumn, string $mimeColumn): void
     {
         $user = Auth::requireUser();

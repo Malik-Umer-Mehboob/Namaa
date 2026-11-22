@@ -110,7 +110,7 @@ final class AuthService
         if ($needsApproval) {
             return ['ok' => true, 'pending' => true, 'user' => $user, 'organization' => $org];
         }
-        Auth::login($user, $orgId, false);
+        Auth::login($user, $orgId, true);   // stays signed in until Sign out
 
         return ['ok' => true, 'pending' => false, 'user' => $user, 'organization' => $org];
     }

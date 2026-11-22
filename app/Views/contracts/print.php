@@ -20,13 +20,14 @@ $names = org_name_lines($org);
 $firstParty = $names['ar'] !== '' ? $names['ar'] : $names['en'];
 $hasLogo = !empty($org['logo_path']);
 // The contract's own stamp (Settings → Organization → Contract stamp).
-$stampUrl = !empty($org['contract_stamp_path']) ? url('/media/contract-stamp') : null;
+$stampUrl = !empty($org['contract_stamp_path']) ? media_url('contract-stamp') : null;
 $pdfMode = !empty($pdfMode);
 if ($pdfMode) {
     $embed = false;
 }
 $addrEn = trim(implode(', ', array_filter([(string) ($org['building_number'] ?? ''), (string) ($org['street_address'] ?? ''), (string) ($org['district'] ?? ''), (string) ($org['city'] ?? ''), (string) ($org['postal_code'] ?? '')])));
-$addrAr = trim(implode('، ', array_filter([(string) ($org['district'] ?? ''), (string) ($org['city'] ?? '')])));
+// Arabic names of the district and city when given (Settings → Organization), else the English ones.
+$addrAr = trim(implode('، ', array_filter([(string) (($org['district_ar'] ?? '') ?: ($org['district'] ?? '')), (string) (($org['city_ar'] ?? '') ?: ($org['city'] ?? ''))])));
 $slash = static fn (?string $d): string => $d ? str_replace('-', '/', $d) : '';
 $region = Contract::REGIONS[(string) ($c['region'] ?? '')] ?? null;
 $body = ContractHtml::sanitize((string) $c['content_html']);
@@ -135,9 +136,20 @@ $body = ContractHtml::sanitize((string) $c['content_html']);
             body { background: #fff; } .toolbar { display: none; }
             .page { margin: 0; width: 210mm; height: 297mm; min-height: 0; padding: 9mm 11mm 9mm; box-shadow: none; overflow: hidden; }
             .head strong, .ids, .title, .party-v.first, .parties .first .name, .ref span { color: var(--accent) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            .rule, .foot .bar { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .rule, .foot .bar, .cf-row2, .cf-note-box div { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
-    </style>
+            /* Footer (Settings → Contract footer) */
+        .cfoot { margin-top: auto; padding-top: 8px; }
+        .cf-row1 { display: grid; grid-template-columns: 1.4fr 0.8fr 1.3fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1.5px solid #c5d0dd; }
+        .cf-bank { font-size: 8.5px; line-height: 1.55; color: #1f2937; text-align: left; }
+        .cf-bank b { color: #4338ca; font-weight: 700; }
+        .cf-banklogo { text-align: center; }
+        .cf-banklogo img { max-height: 34px; max-width: 110px; object-fit: contain; }
+        .cf-note-box div { font-size: 8.5px; line-height: 1.5; color: #4338ca; border: 1px dashed #a5b4fc; border-radius: 6px; padding: 5px 8px; text-align: center; }
+        .cf-qr img, .cf-qr [data-cf-qr] img { width: 62px; height: 62px; display: block; image-rendering: pixelated; }
+        .cf-row2 { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 5px 10px; border-radius: 6px; background: #eef0ff; color: #312e81; font-size: 8.5px; }
+        .cf-row2 .cf-no { font-weight: 700; }
+</style>
 </head>
 <body>
 <?php if (!$embed && !$pdfMode): ?>
@@ -151,7 +163,7 @@ $body = ContractHtml::sanitize((string) $c['content_html']);
             <?php if ($addrEn !== ''): ?><small><?= e($addrEn) ?></small><?php endif; ?>
             <small class="ids"><?= !empty($org['crn']) ? 'C.R. ' . e((string) $org['crn']) : '' ?><?= !empty($org['vat_number']) ? '&nbsp; VAT NO. ' . e((string) $org['vat_number']) : '' ?></small>
         </div>
-        <div><?php if ($hasLogo): ?><img class="logo" src="<?= e(url('/media/logo')) ?>" alt=""><?php endif; ?></div>
+        <div><?php if ($hasLogo): ?><img class="logo" src="<?= e(media_url('logo')) ?>" alt=""><?php endif; ?></div>
         <div class="ar">
             <?php if ($names['ar'] !== ''): ?><strong><?= e($names['ar']) ?></strong><?php endif; ?>
             <?php if ($addrAr !== ''): ?><small><?= e($addrAr) ?></small><?php endif; ?>
@@ -166,7 +178,7 @@ $body = ContractHtml::sanitize((string) $c['content_html']);
     $joinAddr = static function (?string $city, ?string $street, ?string $district): string {
         return implode(' - ', array_filter([trim((string) $city), trim((string) $street), trim((string) $district) !== '' ? 'حي ' . trim((string) $district) : ''], static fn ($v) => $v !== ''));
     };
-    $aAddress = $joinAddr($org['city'] ?? '', $org['street_address'] ?? '', $org['district'] ?? '');
+    $aAddress = $joinAddr(($org['city_ar'] ?? '') ?: ($org['city'] ?? ''), ($org['address_ar'] ?? '') ?: ($org['street_address'] ?? ''), ($org['district_ar'] ?? '') ?: ($org['district'] ?? ''));
     $bAddress = $joinAddr($c['city'] ?? '', $c['street'] ?? '', $c['district'] ?? '');
     $type = trim((string) ($c['contract_type'] ?? ''));
     $en = (int) ($c['show_english'] ?? 1) === 1;
@@ -276,9 +288,55 @@ $body = ContractHtml::sanitize((string) $c['content_html']);
         </div>
     </div>
 
-    <footer class="foot">
-        <div class="bar ref-ar"><span><?= e($names['ar'] ?: $names['en']) ?><?= $addrAr !== '' ? ' · ' . e($addrAr) : '' ?></span><span><?= e($c['contract_number']) ?></span></div>
+    <?php
+    // Footer row 1: bank details · bank logo · note · QR (uploaded, or the Encoders Den website by default).
+    // Footer row 2: address, up to two phones, email and website.
+    $fBank = array_filter([
+        'Beneficiary Name' => trim((string) ($org['footer_beneficiary'] ?? '')),
+        'Bank' => trim((string) ($org['footer_bank_name'] ?? '')),
+        'Account Number' => trim((string) ($org['footer_account_no'] ?? '')),
+        'IBAN' => trim((string) ($org['footer_iban'] ?? '')),
+    ], static fn ($x) => $x !== '');
+    $fNote = trim((string) ($org['footer_note'] ?? ''));
+    $fQrDefault = (string) (\App\Core\Env::get('FOOTER_DEFAULT_QR_URL', 'https://encodersden.com') ?: 'https://encodersden.com');
+    $fPhones = array_values(array_filter([trim((string) ($org['contact_phone'] ?? '')), trim((string) ($org['footer_phone2'] ?? ''))]));
+    $fEmail = trim((string) ($org['contact_email'] ?? ''));
+    $fWeb = trim((string) ($org['footer_website'] ?? ''));
+    $fAddr = $addrAr !== '' ? $addrAr : trim((string) ($org['city'] ?? ''));
+    ?>
+    <footer class="foot cfoot">
+        <div class="cf-row1">
+            <div class="cf-bank" dir="ltr">
+                <?php foreach ($fBank as $k => $val): ?><div><b><?= e($k) ?>:</b> <span dir="auto"><?= e($val) ?></span></div><?php endforeach; ?>
+            </div>
+            <div class="cf-banklogo"><?php if (!empty($org['bank_logo_path'])): ?><img src="<?= e(media_url('bank-logo')) ?>" alt=""><?php endif; ?></div>
+            <div class="cf-note-box"><?php if ($fNote !== ''): ?><div dir="auto"><?= e($fNote) ?></div><?php endif; ?></div>
+            <div class="cf-qr">
+                <?php if (!empty($org['footer_qr_path'])): ?>
+                    <img src="<?= e(media_url('footer-qr')) ?>" alt="QR">
+                <?php else: ?>
+                    <div data-cf-qr="<?= e($fQrDefault) ?>"></div>
+                <?php endif; ?>
+            </div>
+        </div>
+        <div class="cf-row2 ref-ar">
+            <span><?= e($fAddr) ?><?php foreach ($fPhones as $i => $ph): ?> · <?= $i === 0 ? 'Mob' : 'Office' ?>: <span dir="ltr"><?= e($ph) ?></span><?php endforeach; ?></span>
+            <span dir="ltr"><?= $fEmail !== '' ? '✉ ' . e($fEmail) : '' ?><?= ($fEmail !== '' && $fWeb !== '') ? ' · ' : '' ?><?= $fWeb !== '' ? '🌐 ' . e(preg_replace('#^https?://#i', '', $fWeb)) : '' ?></span>
+            <span class="cf-no"><?= e($c['contract_number']) ?></span>
+        </div>
     </footer>
+    <?php if (empty($org['footer_qr_path'])): ?>
+    <script src="<?= e(asset('vendor/qrcode.js')) ?>"></script>
+    <script>
+      // Default footer QR: the Encoders Den website (until the company uploads its own QR).
+      (function () {
+        var box = document.querySelector('[data-cf-qr]');
+        if (!box || typeof qrcode !== 'function') return;
+        var q = qrcode(0, 'M'); q.addData(box.getAttribute('data-cf-qr')); q.make();
+        box.innerHTML = q.createImgTag(3, 6);
+      })();
+    </script>
+    <?php endif; ?>
 </div>
 </div>
 <script>

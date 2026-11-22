@@ -193,7 +193,7 @@ $customerJson = array_map(static fn (array $c): array => [
                     <?php $label('start_hijri', 'Starting date (Hijri)', 'تاريخ البداية الهجري'); ?>
                     <div class="ct-hijri">
                         <span class="ct-moon" aria-hidden="true">☾</span>
-                        <input id="start_hijri" name="start_hijri" type="text" dir="ltr" maxlength="60" value="<?= e($val('start_hijri')) ?>" data-ct-start-hijri placeholder="1448/05/20">
+                        <input id="start_hijri" name="start_hijri" type="text" dir="ltr" maxlength="60" value="<?= e($val('start_hijri')) ?>" data-ct-start-hijri placeholder="20-05-1448">
                     </div>
                     <p class="hint" data-ct-start-hint></p>
                     <?php $err('start_hijri'); ?>
@@ -225,10 +225,11 @@ $customerJson = array_map(static fn (array $c): array => [
                 </div>
                 <div class="field">
                     <?php $label('region', 'Region', 'المنطقة'); ?>
-                    <select id="region" name="region" aria-invalid="<?= error('region') ? 'true' : 'false' ?>">
-                        <option value="" data-no-i18n><?= $isArUi ? 'اختر المنطقة' : 'Select region' ?></option>
+                    <select id="region" name="region" dir="rtl" lang="ar" class="ct-ar-select" aria-invalid="<?= error('region') ? 'true' : 'false' ?>">
+                        <?php // Region names are always shown in Arabic (as on the contract paper), in both languages of the app. ?>
+                        <option value="" data-no-i18n>اختر المنطقة</option>
                         <?php foreach (Contract::REGIONS as $key => [$en, $ar]): ?>
-                            <option value="<?= e($key) ?>" <?= $val('region') === $key ? 'selected' : '' ?> data-no-i18n><?= e($isArUi ? $ar : $en) ?></option>
+                            <option value="<?= e($key) ?>" <?= $val('region') === $key ? 'selected' : '' ?> data-no-i18n dir="rtl"><?= e($ar) ?></option>
                         <?php endforeach; ?>
                     </select>
                     <?php $err('region'); ?>
@@ -246,7 +247,7 @@ $customerJson = array_map(static fn (array $c): array => [
                     <?php $label('end_hijri', 'Ending date (Hijri)', 'تاريخ النهاية الهجري'); ?>
                     <div class="ct-hijri">
                         <span class="ct-moon" aria-hidden="true">☾</span>
-                        <input id="end_hijri" name="end_hijri" type="text" dir="ltr" maxlength="60" value="<?= e($val('end_hijri')) ?>" data-ct-end-hijri placeholder="1449/05/20">
+                        <input id="end_hijri" name="end_hijri" type="text" dir="ltr" maxlength="60" value="<?= e($val('end_hijri')) ?>" data-ct-end-hijri placeholder="20-05-1449">
                     </div>
                     <p class="hint" data-ct-end-hint></p>
                     <?php $err('end_hijri'); ?>

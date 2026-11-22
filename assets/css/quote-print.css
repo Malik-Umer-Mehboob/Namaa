@@ -232,3 +232,6 @@ body { font-family: Inter, Almarai, Tajawal, system-ui, sans-serif; font-size: 1
 .doc-foot .foot-name { grid-column: 2; text-align: center; line-height: 1.5; }
 .doc-foot .foot-name .ar { display: block; }
 .doc-foot .foot-num { grid-column: 3; text-align: right; }
+
+/* Info box: a thin line between every row (customer, address, VAT, number/date, expiry/reference, project). */
+.info tr + tr th, .info tr + tr td { border-top: 1px solid #d5dbe4 !important; }

@@ -1,7 +1,7 @@
 (function () {
-  // Suggestions under an item description: items used before in this company's quotations and
-  // invoices, plus the lines already on this page. Picking one fills the description and, when
-  // they are still empty, the price and VAT rate.
+  // Suggestions under an item description: only the items saved on the Items page that contain
+  // the typed words (anywhere in the name). Picking one fills the description only; the quantity,
+  // price and VAT are always entered by the user.
   document.addEventListener('DOMContentLoaded', function () {
     const form = document.querySelector('form[data-preview-url]');
     if (!form) return;
@@ -54,7 +54,7 @@
       box.innerHTML = items.map((it, i) => {
         const d = esc(it.description);
         const k = q ? d.replace(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'i'), '<mark>$1</mark>') : d;
-        const price = it.unit_price ? `<small>SAR ${esc(it.unit_price)}</small>` : '';
+        const price = '';
         return `<li role="option" data-i="${i}" class="${i === active ? 'is-active' : ''}" dir="auto"><span>${k}</span>${price}</li>`;
       }).join('');
       place();
@@ -76,7 +76,7 @@
       }
       if (!field || field.value.trim() !== q) return;
       const seen = new Set();
-      items = [...pageLines(q), ...remote].filter((it) => {
+      items = remote.filter((it) => {
         const key = it.description.trim().toLowerCase();
         if (!key || key === q.toLowerCase() || seen.has(key)) return false;
         seen.add(key);
@@ -92,17 +92,9 @@
       const row = field.closest('[data-line]');
       field.value = it.description;
       field.dispatchEvent(new Event('input', { bubbles: true }));
-      const qty = row?.querySelector('[name$="[quantity]"]');
-      const price = row?.querySelector('[name$="[unit_price]"]');
-      const rate = row?.querySelector('select[name$="[vat_rate]"]');
-      if (qty && qty.value.trim() === '') { qty.value = '1'; qty.dispatchEvent(new Event('input', { bubbles: true })); }
-      if (price && price.value.trim() === '' && it.unit_price !== '') { price.value = it.unit_price; price.dispatchEvent(new Event('input', { bubbles: true })); }
-      if (rate && it.vat_rate !== '' && Array.from(rate.options).some((o) => o.value === it.vat_rate)) {
-        rate.value = it.vat_rate;
-        rate.dispatchEvent(new Event('change', { bubbles: true }));
-      }
       close();
-      (price && price.value === '' ? price : qty || field).focus();
+      // Next: the quantity of the same line (nothing else is filled in).
+      (row?.querySelector('[name$="[quantity]"]') || field).focus();
     }
 
     function close() { box.hidden = true; active = -1; }

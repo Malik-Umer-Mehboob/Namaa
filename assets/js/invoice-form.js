@@ -203,6 +203,25 @@
       });
     }
 
+    // Short summary under the customer (VAT number and address from the customer record) with an edit link.
+    const summary = form.querySelector('[data-cust-summary]');
+    function renderSummary() {
+      if (!summary) return;
+      const body = summary.querySelector('[data-cust-summary-body]');
+      const v = (id) => (document.getElementById(id)?.value || '').trim();
+      const addr = [v('customer_building_number'), v('customer_street_address'), v('customer_district'), v('customer_city'), v('customer_postal_code')].filter(Boolean).join(', ');
+      const vat = v('customer_vat_number');
+      const id = customerSelect?.value || '';
+      if (!id) { body.innerHTML = ''; return; }
+      const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      body.innerHTML =
+        '<span><b>VAT</b> ' + (vat ? esc(vat) : '<em>not added</em>') + '</span>' +
+        '<span><b>Address</b> ' + (addr ? esc(addr) : '<em>not added</em>') + '</span>' +
+        '<a href="' + summary.dataset.editUrl + '?id=' + encodeURIComponent(id) + '" target="_blank" rel="noopener">✎ Edit customer</a>';
+    }
+    // Back from editing the customer in another tab: load the saved details again.
+    window.addEventListener('focus', () => { if (customerSelect?.value) loadCustomer(customerSelect.value, true); });
+
     async function loadCustomer(id, fillFields) {
       if (!id || !form.dataset.customerUrl) return;
       try {
@@ -221,6 +240,7 @@
           input.setAttribute('aria-invalid', 'false');
           input.closest('.field')?.querySelector('.error')?.remove();
         });
+        renderSummary();
         // Tell the live preview that the customer details changed.
         form.dispatchEvent(new Event('input', { bubbles: true }));
         customerFields?.classList.remove('is-filled');
@@ -240,6 +260,7 @@
     syncMismatch();
     // After a failed save the typed details stay; only refresh the country.
     if (customerSelect?.value) loadCustomer(customerSelect.value, false);
+    renderSummary();
 
     document.querySelectorAll('[data-filter-for]').forEach((box) => {
       const select = document.getElementById(box.dataset.filterFor);

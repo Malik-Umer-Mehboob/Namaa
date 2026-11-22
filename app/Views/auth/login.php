@@ -16,7 +16,7 @@
             </div>
         </div>
         <div class="auth-links">
-            <label class="checkbox"><input type="checkbox" name="remember" value="1"> <span>Remember me</span></label>
+            <span class="hint login-keep">You stay signed in on this device until you press Sign out.</span>
             <a href="<?= e(url('/forgot-password')) ?>">Forgot password</a>
         </div>
         <button class="btn btn-primary" type="submit">Sign in</button>

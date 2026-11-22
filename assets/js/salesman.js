@@ -27,6 +27,8 @@
         document.getElementById('edit_salesman_id').value = btn.dataset.id || '';
         const name = document.getElementById('edit_salesman_name');
         name.value = btn.dataset.name || '';
+        const iq = document.getElementById('edit_salesman_iqama');
+        if (iq) iq.value = btn.dataset.iqama || '';
         editDialog?.showModal();
         name.focus();
         name.select();

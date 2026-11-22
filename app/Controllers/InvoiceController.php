@@ -380,6 +380,9 @@ final class InvoiceController
             redirect('/invoices?doc=' . Invoice::docType($source));
         }
         $copy = $source ? Invoice::duplicate((int) $org['id'], $id) : null;
+        if ($copy) {
+            \App\Models\InvoiceLedger::lockRule((int) $org['id'], (int) $copy['id']);
+        }
         if (!$copy) {
             Session::toast('error', 'Invoice not found.');
             redirect('/invoices');
@@ -706,19 +709,25 @@ final class InvoiceController
         $org = Auth::requireCompleteSetup();
         $id = (int) $request->string('id');
         $status = $request->string('status') === 'paid' ? 'paid' : 'unpaid';
+        // Payment received: the date it came in (not in the future) and how (cash / bank transfer).
+        $on = $request->string('paid_on');
+        $on = \DateTime::createFromFormat('!Y-m-d', $on) && $on <= date('Y-m-d') ? $on : date('Y-m-d');
+        $method = $request->string('method') === 'bank' ? 'bank' : 'cash';
         $stmt = \App\Core\Database::pdo()->prepare(
-            "UPDATE invoices SET payment_status = ?, paid_at = ? WHERE id = ? AND organization_id = ? AND status = 'issued' AND document_type = 'invoice' AND deleted_at IS NULL"
+            "UPDATE invoices SET payment_status = ?, paid_at = ?, payment_method = ? WHERE id = ? AND organization_id = ? AND status IN ('issued', 'draft') AND document_type = 'invoice' AND deleted_at IS NULL"
         );
-        $stmt->execute([$status, $status === 'paid' ? date('Y-m-d H:i:s') : null, $id, (int) $org['id']]);
+        $stmt->execute([$status, $status === 'paid' ? $on . ' 12:00:00' : null, $status === 'paid' ? $method : null, $id, (int) $org['id']]);
         if ($stmt->rowCount() > 0) {
-            AuditLog::record((int) $org['id'], (int) $user['id'], 'invoice.payment', ['invoice_id' => $id, 'status' => $status], $request->ip);
-            Session::toast('success', $status === 'paid' ? 'Invoice marked as paid.' : 'Invoice marked as unpaid.');
+            AuditLog::record((int) $org['id'], (int) $user['id'], 'invoice.payment', ['invoice_id' => $id, 'status' => $status, 'method' => $method], $request->ip);
+            Session::toast('success', $status === 'paid' ? 'Payment received (' . ($method === 'bank' ? 'bank transfer' : 'cash') . ') saved.' : 'Marked as payment not received.');
         }
         redirect('/invoices?open=' . $id);
     }
 
     private function finishSave(Request $request, int $organizationId, int $userId, int $id, string $draftMessage): never
     {
+        // Keep the salesman's rule of today on this invoice (a later rule change only affects newer invoices).
+        \App\Models\InvoiceLedger::lockRule($organizationId, $id);
         // Quantity column name and the customer's email / contact number (an invalid one is left out).
         $extras = \App\Services\DocExtras::fromRequest($request);
         if ($extras['error'] !== null) {

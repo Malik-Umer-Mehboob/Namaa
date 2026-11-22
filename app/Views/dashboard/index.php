@@ -10,6 +10,17 @@ use App\Services\DashboardStats as DS;
 
 $pageClass = 'is-wide';
 $s = $stats;
+// Period chosen above the boxes (default: today; quotations 15 days, contract papers 10 days).
+$rangeKey = $rangeKey ?? '';
+$hasRange = !empty($range);
+$fmtD = static fn (string $d): string => date('j M Y', strtotime($d));
+$periodLabel = match ($rangeKey) {
+    'week' => 'This week', 'month' => 'This month', 'year' => 'This year',
+    'custom' => $hasRange ? ($range['from'] === $range['to'] ? $fmtD($range['from']) : $fmtD($range['from']) . ' – ' . $fmtD($range['to'])) : 'Today',
+    default => 'Today',
+};
+$smKeep = $salesman ? ['salesman' => (int) $salesman['id']] : [];
+$rangeUrl = static fn (string $k): string => url('/dashboard') . '?' . http_build_query(array_filter($smKeep + ['range' => $k]));
 $money = static fn (float $v): string => fmt_money($v);
 $svg = static fn (string $body): string => '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $body . '</svg>';
 $ic = [
@@ -65,7 +76,7 @@ $peopleMax = max(1.0, ...array_map(static fn ($p) => (float) $p['t'], $people ?:
     <div>
         <h1><?= $salesman ? e((string) $salesman['name']) : 'Dashboard' ?></h1>
         <p class="db2-date">
-            <span data-date-en><?= e(date('l, F j, Y')) ?></span>
+            <span data-date-en><?= e(date('l d-m-Y')) ?></span>
             <span class="db2-dot">·</span>
             <span dir="rtl" class="db2-ar" data-date-ar></span>
             <span class="db2-dot" data-date-hijri-sep hidden>·</span>
@@ -73,6 +84,8 @@ $peopleMax = max(1.0, ...array_map(static fn ($p) => (float) $p['t'], $people ?:
         </p>
     </div>
     <form method="get" action="<?= e(url('/dashboard')) ?>" class="db2-sm">
+        <?php if ($rangeKey !== ''): ?><input type="hidden" name="range" value="<?= e($rangeKey) ?>"><?php endif; ?>
+        <?php if ($rangeKey === 'custom' && $hasRange): ?><input type="hidden" name="from" value="<?= e($range['from']) ?>"><input type="hidden" name="to" value="<?= e($range['to']) ?>"><?php endif; ?>
         <label for="db-salesman" class="sr-only">Salesman</label>
         <span class="db2-sm-ico"><?= $ic['me'] ?></span>
         <select id="db-salesman" name="salesman" onchange="this.form.submit()">
@@ -84,18 +97,34 @@ $peopleMax = max(1.0, ...array_map(static fn ($p) => (float) $p['t'], $people ?:
     </form>
 </div>
 
+<?php // Period of the boxes: quick choices and a date range. ?>
+<div class="db2-range">
+    <nav class="db2-range-quick" aria-label="Period">
+        <?php foreach (['' => 'Today', 'week' => 'This week', 'month' => 'This month', 'year' => 'This year'] as $k => $l): ?>
+            <a href="<?= e($rangeUrl($k)) ?>" class="<?= $rangeKey === $k ? 'is-on' : '' ?>"><?= e($l) ?></a>
+        <?php endforeach; ?>
+    </nav>
+    <form method="get" action="<?= e(url('/dashboard')) ?>" class="db2-range-form<?= $rangeKey === 'custom' ? ' is-on' : '' ?>">
+        <?php if ($salesman): ?><input type="hidden" name="salesman" value="<?= (int) $salesman['id'] ?>"><?php endif; ?>
+        <input type="hidden" name="range" value="custom">
+        <label><span>From</span><input type="date" name="from" value="<?= e($rangeKey === 'custom' && $hasRange ? $range['from'] : date('Y-m-01')) ?>" required></label>
+        <label><span>To</span><input type="date" name="to" value="<?= e($rangeKey === 'custom' && $hasRange ? $range['to'] : date('Y-m-d')) ?>" required></label>
+        <button class="btn btn-primary btn-sm" type="submit">Show</button>
+    </form>
+</div>
+
 <div class="db2-split">
     <div class="db2-tiles">
-        <article class="db2-tile"><span class="t-ico t-indigo"><?= $ic['invoice'] ?></span><small>Invoices</small><strong><?= (int) $s['invoicesToday'] ?></strong><em>Today</em></article>
-        <article class="db2-tile"><span class="t-ico t-indigo"><?= $ic['quote'] ?></span><small>Quotations</small><strong><?= (int) $s['quotes'] ?></strong><em>Last <?= DS::QUOTE_DAYS ?> days · <?= (int) $s['quotesTotal'] ?> total</em></article>
-        <article class="db2-tile"><span class="t-ico t-indigo"><?= $ic['contract'] ?></span><small>Contract papers</small><strong><?= (int) $s['contracts'] ?></strong><em>Last <?= DS::CONTRACT_DAYS ?> days</em></article>
-        <article class="db2-tile"><span class="t-ico t-green"><?= $ic['value'] ?></span><small>Invoice value</small><strong><?= riyal() ?> <?= e($money($s['invoiceValueToday'])) ?></strong><em>Today</em></article>
-        <article class="db2-tile"><span class="t-ico t-red"><?= $ic['vat'] ?></span><small>VAT on invoices</small><strong><?= riyal() ?> <?= e($money($s['invoiceVatToday'])) ?></strong><em>Today</em></article>
-        <article class="db2-tile"><span class="t-ico t-green"><?= $ic['cvalue'] ?></span><small>Contract value</small><strong><?= riyal() ?> <?= e($money($s['contractValueToday'])) ?></strong><em>Today · <?= (int) $s['contractsToday'] ?> papers</em></article>
+        <article class="db2-tile"><span class="t-ico t-indigo"><?= $ic['invoice'] ?></span><small>Invoices</small><strong><?= (int) $s['invoicesToday'] ?></strong><em><?= e($periodLabel) ?></em></article>
+        <article class="db2-tile"><span class="t-ico t-indigo"><?= $ic['quote'] ?></span><small>Quotations</small><strong><?= (int) $s['quotes'] ?></strong><em><?= e($periodLabel) ?></em></article>
+        <article class="db2-tile"><span class="t-ico t-indigo"><?= $ic['contract'] ?></span><small>Contract papers</small><strong><?= (int) $s['contracts'] ?></strong><em><?= e($periodLabel) ?></em></article>
+        <article class="db2-tile"><span class="t-ico t-green"><?= $ic['value'] ?></span><small>Invoice value</small><strong><?= riyal() ?> <?= e($money($s['invoiceValueToday'])) ?></strong><em><?= e($periodLabel) ?></em></article>
+        <article class="db2-tile"><span class="t-ico t-red"><?= $ic['vat'] ?></span><small>VAT on invoices</small><strong><?= riyal() ?> <?= e($money($s['invoiceVatToday'])) ?></strong><em><?= e($periodLabel) ?></em></article>
+        <article class="db2-tile"><span class="t-ico t-green"><?= $ic['cvalue'] ?></span><small>Contract value</small><strong><?= riyal() ?> <?= e($money($s['contractValueToday'])) ?></strong><em><?= e($periodLabel) ?></em></article>
     </div>
     <aside class="db2-card db2-me">
         <?php if (!$salesman): ?>
-            <header><h2>Made by you</h2><span class="db2-muted">Today · without salesman</span></header>
+            <header><h2>Made by you</h2><span class="db2-muted"><?= e($periodLabel) ?> · without salesman</span></header>
             <div class="db2-me-nums">
                 <div><strong><?= (int) $s['ownInvoicesToday'] ?></strong><span>Invoices</span></div>
                 <div><strong><?= (int) $s['ownContractsToday'] ?></strong><span>Contract papers</span></div>
@@ -241,13 +270,18 @@ $tones = ['#6366f1', '#0ea5a4', '#f59e0b', '#ef6f6c', '#8b5cf6', '#22a06b'];
 </div>
 
 <script>
-  // Today's date in Arabic (Gregorian) and Hijri (Umm al-Qura), drawn by the browser.
+  // Today's date in Arabic (Gregorian) and Hijri (Umm al-Qura), drawn by the browser: day-month-year in digits.
   (function () {
     try {
       var now = new Date();
-      document.querySelector('[data-date-ar]').textContent = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-arab', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
-      var h = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-arab', { day: 'numeric', month: 'long', year: 'numeric' }).format(now);
-      document.querySelector('[data-date-hijri]').textContent = h;
+      var dmy = function (locale) {
+        var p = {};
+        new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' }).formatToParts(now).forEach(function (x) { p[x.type] = x.value; });
+        return p.day + '-' + p.month + '-' + String(p.year).replace(/[^\d٠-٩]/g, '');
+      };
+      var wd = new Intl.DateTimeFormat('ar-SA', { weekday: 'long' }).format(now);
+      document.querySelector('[data-date-ar]').textContent = wd + '، ' + dmy('ar-SA-u-ca-gregory-nu-arab');
+      document.querySelector('[data-date-hijri]').textContent = dmy('ar-SA-u-ca-islamic-umalqura-nu-arab') + ' هـ';
       document.querySelector('[data-date-hijri-sep]').hidden = false;
     } catch (e) {}
   })();

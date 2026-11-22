@@ -5,7 +5,7 @@ use App\Models\SiteSettings;
 
 $groups = [
     'Top of the website' => ['hero_title_en', 'hero_title_ar', 'hero_lead_en', 'hero_lead_ar', 'trial_days'],
-    'Company details (website footer and payment receipts)' => ['company_name_en', 'company_name_ar', 'company_cr', 'company_vat', 'address_en', 'address_ar', 'email', 'phone', 'whatsapp'],
+    'Company details (website footer and payment receipts)' => ['company_name_en', 'company_name_ar', 'company_cr', 'company_vat', 'address_en', 'address_ar', 'email', 'phone', 'whatsapp', 'support_whatsapp'],
 ];
 ?>
 <div class="page-head">

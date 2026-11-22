@@ -12,38 +12,51 @@
 use App\Core\Icon;
 
 $open = $open ?? null;
-$query = static function (array $extra) use ($search, $salesmanId, $mode): string {
+// quotation, purchase_order or proforma (purchase orders / proforma invoices are made from Mode 1 quotations).
+$kind = $kind ?? 'quotation';
+$isQuote = $kind === 'quotation';
+$listUrl = url(\App\Controllers\QuotationController::kindPath($kind));
+$docTitle = \App\Models\Quotation::KINDS[$kind][0];
+$query = static function (array $extra) use ($search, $salesmanId, $mode, $listUrl): string {
     $params = array_filter(
-        array_merge(['mode' => $mode === 2 ? 2 : '', 'q' => $search, 'salesman' => $salesmanId ?: ''], $extra),
+        array_merge(['mode' => $mode > 1 ? $mode : '', 'q' => $search, 'salesman' => $salesmanId ?: ''], $extra),
         static fn ($v) => $v !== '' && $v !== null
     );
-    return url('/quotations') . ($params ? '?' . http_build_query($params) : '');
+    return $listUrl . ($params ? '?' . http_build_query($params) : '');
 };
 $filtered = $search !== '' || $salesmanId > 0;
-$createUrl = url($mode === 2 ? '/quotations/create?mode=2' : '/quotations/create');
+$createUrl = url($mode > 1 ? '/quotations/create?mode=' . $mode : '/quotations/create');
 $extraJs = 'js/quotations-list.js';
 $icon = static fn (string $name, int $size = 17): string => Icon::svg($name, $size);
 $money = static fn ($v): string => '<span class="wf-cur">SAR</span>' . e(fmt_money($v));
 
 // Full-width page; "Create" sits in the top bar.
 $pageClass = 'is-flush' . ($open ? ' is-split' : '');
-$topActions = $open ? '' : '<a class="btn btn-primary" href="' . e($createUrl) . '">Create</a>';
+$topActions = $open || !$isQuote ? '' : '<a class="btn btn-primary" href="' . e($createUrl) . '">Create</a>';
 
 // The ⋮ menu of one quotation (list rows and the side panel share it).
-$menu = static function (array $q) use ($icon, $mode): void {
+$menu = static function (array $q) use ($icon, $mode, $isQuote): void {
     ?>
     <div class="row-menu" data-row-menu>
         <button type="button" class="icon-action" data-row-menu-toggle aria-haspopup="menu" aria-expanded="false" title="More actions" aria-label="More actions for <?= e($q['quote_number']) ?>"><?= $icon('more') ?></button>
         <div class="kebab-menu row-menu-list" role="menu" data-row-menu-list hidden>
             <a role="menuitem" href="<?= e(url('/quotations/edit?id=' . (int) $q['id'])) ?>"><span class="mi"><?= $icon('edit') ?>Edit</span></a>
-            <?php if ($mode === 1): ?>
+            <?php if ($mode === 1 && $isQuote): ?>
                 <a role="menuitem" href="<?= e(url('/invoices/convert?quotation_id=' . (int) $q['id'])) ?>"><span class="mi"><?= $icon('invoice') ?>To invoice</span></a>
+                <?php foreach (['purchase_order' => 'To purchase order', 'proforma' => 'To proforma invoice'] as $toKind => $toLabel): ?>
+                <form method="post" action="<?= e(url('/quotations/convert')) ?>" data-confirm="<?= e($toLabel . ': make a copy of ' . $q['quote_number'] . '? The quotation stays as it is.') ?>" data-confirm-ok="Convert">
+                    <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $q['id'] ?>"><input type="hidden" name="kind" value="<?= e($toKind) ?>">
+                    <button type="submit" role="menuitem"><span class="mi"><?= $icon('paper') ?><?= e($toLabel) ?></span></button>
+                </form>
+                <?php endforeach; ?>
+            <?php elseif (!$isQuote): ?>
             <?php else: ?>
                 <button type="button" role="menuitem" disabled><span class="mi"><?= $icon('invoice') ?>To invoice</span><small>Mode 1 only</small></button>
             <?php endif; ?>
             <a role="menuitem" href="<?= e(url('/delivery-notes/create?from=quotation&id=' . (int) $q['id'])) ?>"><span class="mi"><?= $icon('paper') ?>To delivery note</span></a>
             <div class="menu-sep" role="separator"></div>
-            <button type="button" role="menuitem" data-download-pdf data-url="<?= e(url('/quotations/view?id=' . (int) $q['id'] . '&pdf=1')) ?>"><span class="mi"><?= $icon('print') ?>Print / Download</span><small data-pdf-state></small></button>
+            <button type="button" role="menuitem" data-print-url="<?= e(url('/quotations/view?id=' . (int) $q['id'] . '')) ?>"><span class="mi"><?= $icon('print') ?>Print</span></button>
+            <button type="button" role="menuitem" data-download-pdf data-url="<?= e(url('/quotations/view?id=' . (int) $q['id'] . '&pdf=1')) ?>"><span class="mi"><?= $icon('download') ?>Download PDF</span><small data-pdf-state></small></button>
             <form method="post" action="<?= e(url('/quotations/copy')) ?>">
                 <?= csrf_field() ?>
                 <input type="hidden" name="id" value="<?= (int) $q['id'] ?>">
@@ -72,11 +85,11 @@ $dateCell = static function (array $q): string {
 
 <div class="<?= $open ? 'wf-split' : 'wf-split-off' ?>">
 <div class="wf-split-list">
-    <div class="wf-split-head" <?= $open ? '' : 'hidden' ?>>
+    <div class="wf-split-head" <?= $open && $isQuote ? '' : 'hidden' ?>>
         <a class="btn btn-primary btn-sm" href="<?= e($createUrl) ?>">Create</a>
     </div>
-    <form class="wf-listbar" method="get" action="<?= e(url('/quotations')) ?>" role="search">
-        <?php if ($mode === 2): ?><input type="hidden" name="mode" value="2"><?php endif; ?>
+    <form class="wf-listbar" method="get" action="<?= e($listUrl) ?>" role="search">
+        <?php if ($mode > 1): ?><input type="hidden" name="mode" value="<?= (int) $mode ?>"><?php endif; ?>
         <label class="wf-search">
             <?= $icon('search', 20) ?>
             <input type="search" name="q" value="<?= e($search) ?>" placeholder="Search" aria-label="Search number, customer, project or salesman">
@@ -92,17 +105,21 @@ $dateCell = static function (array $q): string {
             </select>
             <?php if ($salesmanId > 0): ?><a class="wf-chip-clear" href="<?= e($query(['salesman' => ''])) ?>" aria-label="Clear salesman"><?= $icon('close', 14) ?></a><?php endif; ?>
         </label>
+        <?php if ($isQuote): ?>
         <nav class="wf-seg" aria-label="Quotation mode">
             <a href="<?= e(url('/quotations')) ?>" class="<?= $mode === 1 ? 'is-on' : '' ?>" title="Price on every line">Mode 1</a>
             <a href="<?= e(url('/quotations?mode=2')) ?>" class="<?= $mode === 2 ? 'is-on' : '' ?>" title="Free quantity, optional prices">Mode 2</a>
+            <a href="<?= e(url('/quotations?mode=3')) ?>" class="<?= $mode === 3 ? 'is-on' : '' ?>" title="Options with their own price, no total">Mode 3</a>
         </nav>
+        <?php endif; ?>
     </form>
 
     <?php if (!$quotations): ?>
         <div class="wf-empty">
             <strong><?= $filtered ? 'No quotations match your search' : 'No quotations yet' ?></strong>
             <p><?= $filtered ? 'Try another search or clear the filter.' : 'Create your first quotation for a customer.' ?></p>
-            <?php if (!$filtered): ?><a class="btn btn-primary" href="<?= e($createUrl) ?>">Create quotation</a><?php endif; ?>
+            <?php if (!$filtered && $isQuote): ?><a class="btn btn-primary" href="<?= e($createUrl) ?>">Create quotation</a><?php endif; ?>
+            <?php if (!$isQuote): ?><p class="hint">Open a Mode 1 quotation and choose ⋮ → <?= e($kind === 'proforma' ? 'To proforma invoice' : 'To purchase order') ?>.</p><?php endif; ?>
         </div>
     <?php elseif ($open): ?>
         <ul class="wf-cards">
@@ -111,7 +128,7 @@ $dateCell = static function (array $q): string {
                     <a class="wf-card<?= (int) $q['id'] === (int) $open['id'] ? ' is-active' : '' ?>" href="<?= e($query(['open' => (int) $q['id'], 'page' => $page > 1 ? $page : ''])) ?>">
                         <span class="wf-card-name" dir="auto"><?= e($q['customer_name']) ?></span>
                         <span class="wf-card-meta"><?= (int) ($q['date_pending'] ?? 0) === 1 ? 'No date yet' : e((string) $q['quote_date']) ?> <i>|</i> <?= e($q['quote_number']) ?></span>
-                        <span class="wf-card-foot"><span class="wf-status"><?= e(strtoupper($q['status'])) ?></span><span class="wf-amount"><?= $money($q['total']) ?></span></span>
+                        <span class="wf-card-foot"><span class="wf-status"><?= e(strtoupper($q['status'])) ?></span><span class="wf-amount"><?= $mode === 3 ? 'Options' : $money($q['total']) ?></span></span>
                     </a>
                 </li>
             <?php endforeach; ?>
@@ -138,7 +155,7 @@ $dateCell = static function (array $q): string {
                         <td><a class="wf-row-link" href="<?= e($query(['open' => (int) $q['id'], 'page' => $page > 1 ? $page : ''])) ?>"><?= e($q['quote_number']) ?></a></td>
                         <td class="wf-name" dir="auto"><?= e($q['customer_name']) ?></td>
                         <td><span class="wf-status"><?= e(strtoupper($q['status'])) ?></span></td>
-                        <td class="num wf-amount"><?= $money($q['total']) ?></td>
+                        <td class="num wf-amount"><?= $mode === 3 ? '<span class="wf-muted">Options</span>' : $money($q['total']) ?></td>
                         <td dir="auto"><?= !empty($q['project_name']) ? e($q['project_name']) : '<span class="wf-muted">—</span>' ?></td>
                         <td dir="auto"><?= !empty($q['salesman_name']) ? e($q['salesman_name']) : '<span class="wf-muted">—</span>' ?></td>
                         <td class="col-actions"><span class="wf-actions"><?php $menu($q); ?></span></td>
@@ -166,13 +183,13 @@ $dateCell = static function (array $q): string {
         <header class="wf-panel-head">
             <a class="wf-top-close" href="<?= e($query(['page' => $page > 1 ? $page : ''])) ?>" aria-label="Close"><?= $icon('close', 20) ?></a>
             <div class="wf-panel-title">
-                <h1>Quote <?= e($open['quote_number']) ?> <span class="wf-status"><?= e(strtoupper($open['status'])) ?></span></h1>
+                <h1><?= e($docTitle) ?> <?= e($open['quote_number']) ?> <span class="wf-status"><?= e(strtoupper($open['status'])) ?></span></h1>
                 <span dir="auto"><?= e((string) ($open['customer_name'] ?? '')) ?></span>
             </div>
         </header>
         <div class="wf-panel-actions">
             <a class="btn btn-secondary" href="<?= e(url('/quotations/edit?id=' . (int) $open['id'])) ?>">Edit</a>
-            <?php if ((int) $open['quote_mode'] === 1): ?>
+            <?php if ((int) $open['quote_mode'] === 1 && $isQuote): ?>
                 <a class="btn btn-primary" href="<?= e(url('/invoices/convert?quotation_id=' . (int) $open['id'])) ?>"><?= $icon('invoice') ?> To invoice</a>
             <?php endif; ?>
             <?php $menu($open); ?>

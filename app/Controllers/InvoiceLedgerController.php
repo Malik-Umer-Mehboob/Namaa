@@ -47,6 +47,11 @@ final class InvoiceLedgerController
             }
             $vals[$f] = (float) $raw;
         }
+        // VAT share: only none, 50%, 75% or 100% of the VAT amount.
+        if ($request->string('vat_pct') === '' || !in_array((int) $vals['vat_pct'], [0, 50, 75, 100], true) || (float) (int) $vals['vat_pct'] !== $vals['vat_pct']) {
+            Session::toast('error', 'For VAT choose None, 50%, 75% or 100% of the VAT amount.');
+            redirect('/invoices/rules');
+        }
         if (!InvoiceLedger::setRule((int) $org['id'], $id, $vals['subtotal_pct'], $vals['vat_pct'], $vals['total_pct'], (int) $user['id'])) {
             Session::toast('error', 'Salesman not found.');
             redirect('/invoices/rules');
@@ -63,7 +68,7 @@ final class InvoiceLedgerController
         $month = $request->string('month', date('Y-m'));
         $month = $month === 'all' || preg_match('/^\d{4}-\d{2}$/', $month) ? $month : date('Y-m');
         $status = $request->string('status', 'all');
-        $salesmen = InvoiceLedger::rules((int) $org['id']);
+        $salesmen = InvoiceLedger::rules((int) $org['id'], '', true);   // deleted salesmen keep their ledger
         $selected = null;
         foreach ($salesmen as $s) {
             if ((int) $s['id'] === (int) $request->string('salesman')) {

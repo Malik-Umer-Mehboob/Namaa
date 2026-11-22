@@ -17,8 +17,9 @@ $eyeIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="
 $previewTitle = 'Quote ' . (string) ($nextNumber ?? '');
 $previewDownload = $isEdit ? url('/quotations/view?id=' . (int) $quotation['id'] . '&pdf=1') : null;
 $topActions = ($previewDownload
-        ? '<a class="wf-tool" href="' . e($previewDownload) . '" target="_blank" rel="noopener">' . $printIcon . '<span>Print / Download</span></a>'
-        : '<span class="wf-tool is-disabled" title="Save the quote first">' . $printIcon . '<span>Print / Download</span></span>')
+        ? '<button type="button" class="wf-tool" data-print-url="' . e(str_replace('&pdf=1', '', $previewDownload)) . '">' . $printIcon . '<span>Print</span></button>'
+          . '<button type="button" class="wf-tool" data-pdf-url="' . e($previewDownload) . '">' . \App\Core\Icon::svg('download', 18) . '<span data-pdf-label>Download PDF</span></button>'
+        : '<span class="wf-tool is-disabled" title="Save the quote first">' . $printIcon . '<span>Print</span></span>')
     . '<button type="button" class="wf-tool" data-preview-toggle aria-expanded="true">' . $eyeIcon . '<span data-preview-toggle-label>Hide preview</span></button>'
     . '<button class="btn btn-primary" type="submit" form="quotation-form">' . ($isEdit ? 'Save changes' : 'Save') . '</button>';
 $val = static fn (string $key, string $default = ''): string => (string) old($key, $quotation[$key] ?? $default);
@@ -78,6 +79,7 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
     <?php
 };
 ?>
+<script src="<?= e(asset('js/pdf-download.js')) ?>" defer></script>
 <link rel="stylesheet" href="<?= e(asset('css/quotations.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('css/doc-editor.css')) ?>">
 <script src="<?= e(asset('js/rich-text.js')) ?>" defer></script>
@@ -94,7 +96,7 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
     <?php endif; ?>
 
     <div class="wf-doc-top">
-        <h2 class="wf-doc-kind">Quote</h2>
+        <h2 class="wf-doc-kind"><?= e(\App\Models\Quotation::KINDS[$quotation['doc_kind'] ?? 'quotation'][0] ?? 'Quote') ?></h2>
         <span class="wf-doc-no"># <?= e((string) ($nextNumber ?? '')) ?></span>
         <span class="wf-doc-mode">Mode 1</span>
     </div>
@@ -107,14 +109,14 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
     <section class="wf-doc-fields">
         <span class="wf-field-label">Issuer*</span>
         <div class="wf-issuer">
-            <a class="wf-issuer-logo" href="<?= e(url('/settings/organization')) ?>" title="Change the logo in Organization settings">
+            <label class="wf-issuer-logo" title="Change the logo" data-quick-logo-box><input type="file" accept="image/png,image/jpeg,image/webp" hidden data-quick-logo data-url="<?= e(url('/settings/logo')) ?>">
                 <?php if (!empty($organization['logo_path'])): ?>
-                    <img src="<?= e(url('/media/logo')) ?>" alt="Company logo">
+                    <img src="<?= e(media_url('logo')) ?>" alt="Company logo">
                 <?php else: ?>
                     <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 18a4.5 4.5 0 1 1 .6-8.96A6 6 0 0 1 19 9.5a3.5 3.5 0 0 1-.5 6.97"/><path d="M12 12v8M9 15l3-3 3 3"/></svg>
                     <span>Logo</span>
                 <?php endif; ?>
-            </a>
+            </label>
             <div class="wf-issuer-card">
                 <?php if ($names['en'] !== ''): ?><strong><?= e($names['en']) ?></strong><?php endif; ?>
                 <?php if ($names['ar'] !== ''): ?><strong class="name-ar" dir="rtl"><?= e($names['ar']) ?></strong><?php endif; ?>
