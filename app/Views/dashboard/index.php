@@ -83,6 +83,8 @@ $peopleMax = max(1.0, ...array_map(static fn ($p) => (float) $p['t'], $people ?:
             <span dir="rtl" class="db2-ar" data-date-hijri></span>
         </p>
     </div>
+    <?php $salesDash = \App\Services\Features::on($organization ?? null, 'salesman_dashboard'); ?>
+    <?php if ($salesDash): ?>
     <form method="get" action="<?= e(url('/dashboard')) ?>" class="db2-sm">
         <?php if ($rangeKey !== ''): ?><input type="hidden" name="range" value="<?= e($rangeKey) ?>"><?php endif; ?>
         <?php if ($rangeKey === 'custom' && $hasRange): ?><input type="hidden" name="from" value="<?= e($range['from']) ?>"><input type="hidden" name="to" value="<?= e($range['to']) ?>"><?php endif; ?>
@@ -95,6 +97,7 @@ $peopleMax = max(1.0, ...array_map(static fn ($p) => (float) $p['t'], $people ?:
             <?php endforeach; ?>
         </select>
     </form>
+    <?php endif; ?>
 </div>
 
 <?php // Period of the boxes: quick choices and a date range. ?>
@@ -163,14 +166,14 @@ $tones = ['#6366f1', '#0ea5a4', '#f59e0b', '#ef6f6c', '#8b5cf6', '#22a06b'];
 <section class="db2-card db2-sales">
     <header>
         <h2>Salesmen</h2><span class="db2-muted">Invoices this month</span>
-        <span class="db2-hint"><?= $ic['me'] ?> Click a salesman to open his own dashboard</span>
+        <?php if ($salesDash): ?><span class="db2-hint"><?= $ic['me'] ?> Click a salesman to open his own dashboard</span><?php endif; ?>
     </header>
     <?php if (!$cards && !$own): ?>
         <p class="db2-empty">No salesmen yet.</p>
     <?php else: ?>
         <div class="db2-scards">
             <?php foreach ($cards as $k => $c): ?>
-                <a class="db2-scard" href="<?= e(url('/dashboard?salesman=' . $c['id'])) ?>" title="Open the dashboard of <?= e($c['name']) ?>">
+ <a class="db2-scard<?= $salesDash ? '' : ' is-static' ?>" href="<?= e($salesDash ? url('/dashboard?salesman=' . $c['id']) : '#') ?>" title="Open the dashboard of <?= e($c['name']) ?>">
                     <span class="db2-av" style="--tone: <?= e($tones[$k % count($tones)]) ?>"><?= e($initials($c['name'])) ?></span>
                     <span class="db2-sinfo"><b><?= e($c['name']) ?></b><small><?= e($c['code']) ?></small></span>
                     <span class="db2-snums"><b><?= (int) $c['n'] ?></b><small>invoices</small></span>

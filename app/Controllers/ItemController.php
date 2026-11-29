@@ -19,12 +19,12 @@ final class ItemController
         $org = Auth::requireCompleteSetup();
         $search = mb_substr($request->string('q'), 0, 100);
         View::render('items/index', [
-            'title' => 'Items',
+            'title' => 'Products & Services',
             'user' => $user,
             'organization' => $org,
             'items' => Item::all((int) $org['id'], $search),
             'search' => $search,
-            'breadcrumbs' => [['label' => 'Items']],
+            'breadcrumbs' => [['label' => 'Products & Services']],
         ]);
     }
 

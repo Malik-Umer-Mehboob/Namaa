@@ -426,3 +426,317 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
+
+/*
+ * "WhatsApp" button on documents: choose the customer or the salesman, check / type the number,
+ * then WhatsApp opens with the document's number, total and a link to view or download it.
+ * A number typed here is saved to the customer / salesman for next time.
+ */
+(function () {
+  var ar = (document.documentElement.getAttribute('lang') || '').indexOf('ar') === 0;
+  var T = function (en, a) { return ar ? a : en; };
+  function token() { var m = document.querySelector('meta[name="csrf-token"]'); var i = document.querySelector('input[name="_token"]'); return (m && m.content) || (i && i.value) || ''; }
+  function openDialog(btn) {
+    // Documents go to the salesman's WhatsApp; he sends them on to his customer.
+    var d = btn.dataset;
+    var list = [];
+    try { list = JSON.parse(d.salesmen || '[]'); } catch (e) { list = []; }
+    var wrap = document.createElement('div');
+    wrap.className = 'ok-modal app-dialog wa-dialog';
+    wrap.innerHTML = '<div class="ok-box is-info"><span class="wa-head"><svg viewBox="0 0 32 32" width="34" height="34"><circle cx="16" cy="16" r="16" fill="#25d366"/><path fill="#fff" d="M16 7.5a8.5 8.5 0 0 0-7.3 12.8L7.6 24l3.8-1a8.5 8.5 0 1 0 4.6-15.5zm4 11.1c-.2.5-1 .9-1.4 1-.4 0-.9.1-2.6-.6-2.2-.9-3.6-3.1-3.7-3.3-.1-.1-.9-1.2-.9-2.3s.6-1.6.8-1.8c.2-.2.4-.3.6-.3h.4c.1 0 .3 0 .5.4l.6 1.6c0 .1.1.3 0 .4-.4.8-.8.8-.6 1.1a5.7 5.7 0 0 0 2.9 2.5c.2.1.3.1.5-.1l.7-.8c.1-.2.3-.2.5-.1l1.5.7c.2.1.3.1.3.2s0 .6-.2 1z"/></svg></span>' +
+      '<strong>' + T('Send to the salesman on WhatsApp', 'إرسال إلى المندوب عبر واتساب') + '</strong>' +
+      '<div class="wa-to"></div>' +
+      '<label class="wa-num"><span>' + T('Salesman\'s WhatsApp number', 'رقم واتساب المندوب') + '</span><input type="tel" dir="ltr" inputmode="tel" maxlength="20" placeholder="05X XXX XXXX"></label>' +
+      '<p class="wa-err" hidden></p>' +
+      '<div class="app-dialog-actions"><button type="button" class="btn btn-secondary" data-x>' + T('Cancel', 'إلغاء') + '</button><button type="button" class="btn btn-wa-send" data-go>' + T('Open WhatsApp', 'فتح واتساب') + '</button></div></div>';
+    var to = wrap.querySelector('.wa-to');
+    var input = wrap.querySelector('input');
+    var err = wrap.querySelector('.wa-err');
+    var chosen = { id: 0, phone: d.salesmanPhone || '' };
+    if (d.hasSalesman === '1') {
+      to.innerHTML = '<div class="wa-opt is-fixed"><span><b></b><small></small></span></div>';
+      to.querySelector('b').textContent = T('Salesman', 'المندوب') + ': ' + (d.salesman || '');
+      to.querySelector('small').textContent = d.salesmanPhone ? d.salesmanPhone : T('no number yet: type it below', 'لا يوجد رقم: اكتبه أدناه');
+    } else {
+      // Made without a salesman: choose who receives it.
+      var sel = document.createElement('select');
+      sel.className = 'wa-pick';
+      sel.innerHTML = '<option value="">' + T('Choose the salesman', 'اختر المندوب') + '</option>';
+      list.forEach(function (s) { var o = document.createElement('option'); o.value = s.id; o.textContent = s.name + (s.phone ? ' · ' + s.phone : ''); o.dataset.phone = s.phone || ''; sel.appendChild(o); });
+      sel.addEventListener('change', function () { var o = sel.selectedOptions[0]; chosen = { id: +sel.value || 0, phone: (o && o.dataset.phone) || '' }; input.value = chosen.phone; err.hidden = true; });
+      to.appendChild(sel);
+    }
+    input.value = chosen.phone;
+    function close() { wrap.classList.add('is-out'); setTimeout(function () { wrap.remove(); }, 200); }
+    wrap.querySelector('[data-x]').addEventListener('click', close);
+    wrap.addEventListener('click', function (e) { if (e.target === wrap) close(); });
+    wrap.querySelector('[data-go]').addEventListener('click', function () {
+      if (d.hasSalesman !== '1' && !chosen.id) { err.textContent = T('Choose the salesman.', 'اختر المندوب.'); err.hidden = false; return; }
+      var fd = new FormData();
+      fd.append('_token', token()); fd.append('type', d.type); fd.append('id', d.id); fd.append('to', 'salesman');
+      if (chosen.id) fd.append('salesman_id', chosen.id);
+      if (input.value.trim() !== chosen.phone) fd.append('phone', input.value.trim());
+      var win = window.open('', '_blank');
+      fetch(document.querySelector('meta[name="app-base"]').content + '/share/whatsapp', { method: 'POST', body: fd, credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          if (!res.ok) { if (win) win.close(); err.textContent = res.error || 'Error'; err.hidden = false; input.focus(); return; }
+          if (d.hasSalesman === '1') btn.dataset.salesmanPhone = input.value.trim() || chosen.phone;
+          if (win) win.location.href = res.url; else window.location.href = res.url;
+          close();
+        })
+        .catch(function () { if (win) win.close(); err.textContent = T('Could not reach the server. Try again.', 'تعذر الاتصال. حاول مرة أخرى.'); err.hidden = false; });
+    });
+    document.body.appendChild(wrap);
+    setTimeout(function () { (wrap.querySelector('.wa-pick') || input).focus(); }, 40);
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-wa-send]');
+    if (b && !b.closest('.wa-dialog')) { e.preventDefault(); openDialog(b); }
+  });
+})();
+
+/*
+ * Drag lines up and down in quotations, invoices and delivery notes (like Wafeq): hold the handle
+ * at the start of a line and move it; numbering, totals and the live preview follow the new order.
+ */
+(function () {
+  var ROW = '[data-line], [data-dn-line]';
+  var dragging = null;
+  function lineRows(body) { return Array.prototype.filter.call(body.children, function (r) { return r.matches && r.matches(ROW); }); }
+  function renumber(body) {
+    lineRows(body).forEach(function (row, i) {
+      var no = row.querySelector('[data-line-no]');
+      if (no) no.textContent = String(i + 1);
+    });
+  }
+  function addHandle(row) {
+    if (row.querySelector('.drag-handle')) return;
+    var cell = row.querySelector('td');
+    if (!cell) return;
+    var h = document.createElement('span');
+    h.className = 'drag-handle';
+    h.title = 'Drag to move this line';
+    h.setAttribute('aria-hidden', 'true');
+    h.innerHTML = '<svg viewBox="0 0 12 18" width="10" height="16"><g fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></g></svg>';
+    cell.insertBefore(h, cell.firstChild);
+    h.addEventListener('mousedown', function () { row.draggable = true; });
+    h.addEventListener('touchstart', function () { row.draggable = true; }, { passive: true });
+    // A click on the handle without dragging must not leave the line in "drag" mode (it blocks typing).
+    var release = function () { if (!dragging) row.draggable = false; };
+    document.addEventListener('mouseup', release);
+    document.addEventListener('touchend', release);
+    row.addEventListener('dragstart', function (e) {
+      if (!row.draggable) { e.preventDefault(); return; }
+      dragging = row;
+      row.classList.add('is-dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      try { e.dataTransfer.setData('text/plain', ''); } catch (x) {}
+    });
+    row.addEventListener('dragend', function () {
+      row.draggable = false;
+      row.classList.remove('is-dragging');
+      var body = row.parentNode;
+      dragging = null;
+      renumber(body);
+      // Totals, hidden positions and the live preview read the new order.
+      row.dispatchEvent(new Event('input', { bubbles: true }));
+      row.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+  function setup(body) {
+    if (body.dataset.dragReady) return;
+    body.dataset.dragReady = '1';
+    lineRows(body).forEach(addHandle);
+    body.addEventListener('dragover', function (e) {
+      if (!dragging || dragging.parentNode !== body) return;
+      e.preventDefault();
+      var after = null;
+      lineRows(body).forEach(function (r) {
+        if (r === dragging) return;
+        var box = r.getBoundingClientRect();
+        if (after === null && e.clientY < box.top + box.height / 2) after = r;
+      });
+      if (after) body.insertBefore(dragging, after); else body.appendChild(dragging);
+    });
+    new MutationObserver(function () { lineRows(body).forEach(addHandle); }).observe(body, { childList: true });
+  }
+  function start() {
+    document.querySelectorAll('tbody').forEach(function (b) { if (b.querySelector(ROW)) setup(b); });
+    // Bodies that start empty get their first line a moment later.
+    new MutationObserver(function () { document.querySelectorAll('tbody').forEach(function (b) { if (!b.dataset.dragReady && b.querySelector(ROW)) setup(b); }); })
+      .observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+
+/*
+ * "Amount after discount" in the totals of quotation / invoice forms: subtotal − discount, shown
+ * between the discount and the VAT (VAT is always worked out on this amount).
+ */
+(function () {
+  function num(t) { var x = parseFloat(String(t || '').replace(/[^\d.-]/g, '')); return isFinite(x) ? x : 0; }
+  function update() {
+    document.querySelectorAll('[data-after-disc-line]').forEach(function (line) {
+      var box = line.closest('dl, .totals-box, form') || document;
+      var discLine = box.querySelector('[data-discount-line]');
+      var sub = box.querySelector('[data-subtotal]'), manual = box.querySelector('[data-manual-subtotal]'), disc = box.querySelector('[data-discount-total]');
+      var s = manual && manual.value.trim() !== '' ? num(manual.value) : num(sub && sub.textContent);
+      var d = num(disc && disc.textContent);
+      line.hidden = !discLine || discLine.hidden || d <= 0;
+      var out = line.querySelector('[data-after-disc]');
+      if (out) out.textContent = Math.max(0, s - d).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    });
+  }
+  ['input', 'change', 'click'].forEach(function (ev) { document.addEventListener(ev, function () { setTimeout(update, 30); }); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', update); else update();
+})();
+
+/*
+ * Translate a line description English ↔ Arabic (like Wafeq): a small button next to each
+ * description in quotations, invoices, purchase invoices and delivery notes. The translation is
+ * added on a new line, so the description shows both languages. Free: the browser's own
+ * translator (new Chrome, on this computer) or the free MyMemory service.
+ */
+(function () {
+  var ar = (document.documentElement.getAttribute('lang') || '').indexOf('ar') === 0;
+  var T = function (en, a) { return ar ? a : en; };
+  var FIELD = '[data-line] textarea[name$="[description]"], [data-dn-line] textarea[name$="[description]"]';
+  var cache = {};
+
+  function within(ms, p) { return Promise.race([p, new Promise(function (ok) { setTimeout(function () { ok(null); }, ms); })]); }
+  async function viaBrowser(text, from, to) {
+    if (!('Translator' in self)) return null;
+    try {
+      var av = await within(1500, self.Translator.availability({ sourceLanguage: from, targetLanguage: to }));
+      // Use the browser's translator only when its language pack is already on this computer;
+      // otherwise start the download for next time and use the free online service now.
+      if (av !== 'available') {
+        if (av === 'downloadable') { try { self.Translator.create({ sourceLanguage: from, targetLanguage: to }).catch(function () {}); } catch (e) {} }
+        return null;
+      }
+      var key = from + to;
+      cache[key] = cache[key] || await within(4000, self.Translator.create({ sourceLanguage: from, targetLanguage: to }));
+      if (!cache[key]) { delete cache[key]; return null; }
+      return await within(6000, cache[key].translate(text));
+    } catch (e) { return null; }
+  }
+  async function viaMyMemory(text, from, to) {
+    var url = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(text.slice(0, 480)) + '&langpair=' + from + '|' + to;
+    var r = await fetch(url);
+    var j = await r.json();
+    var out = j && j.responseData && j.responseData.translatedText;
+    if (!out || /MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(out)) throw new Error(j && j.responseDetails || 'limit');
+    return out;
+  }
+  // Words of one language in a line; codes and numbers (DN 6, 4+6, 1/1/2) are left as they are.
+  function partOf(line, lang) {
+    var re = lang === 'ar' ? /[\u0600-\u06FF][\u0600-\u06FF\u064B-\u065F\s]*[\u0600-\u06FF]|[\u0600-\u06FF]/g : /[A-Za-z][A-Za-z'\-\s]*[A-Za-z]|[A-Za-z]/g;
+    return (line.match(re) || []).map(function (w) { return w.trim(); }).filter(function (w) { return w.length > 1 || lang === 'ar'; }).join(' ').replace(/\s{2,}/g, ' ').trim();
+  }
+  async function translate(text) {
+    var lines = text.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+    var hasAr = /[\u0600-\u06FF]/.test(text), hasEn = /[A-Za-z]{2}/.test(text);
+    // Already in both languages on separate lines: nothing to do.
+    if (lines.length > 1 && hasAr && hasEn && lines.some(function (l) { return !/[\u0600-\u06FF]/.test(l); }) && lines.some(function (l) { return /[\u0600-\u06FF]/.test(l) && !/[A-Za-z]{2}/.test(l); })) return { skip: true };
+    // The language with more letters is the one to translate from.
+    var arCount = (text.match(/[\u0600-\u06FF]/g) || []).length, enCount = (text.match(/[A-Za-z]/g) || []).length;
+    // Arabic with only a code or one stray Latin word (e.g. "DN 6 pled فلنشه") is translated from Arabic.
+    var enWords = (text.match(/[A-Za-z]{3,}/g) || []).length;
+    var from = arCount > 0 && (arCount >= enCount || enWords <= 1) ? 'ar' : 'en', to = from === 'ar' ? 'en' : 'ar';
+    var src = partOf(lines[0], from) || partOf(text, from);
+    if (!src) return { skip: true };
+    var out = await viaBrowser(src, from, to);
+    if (!out) out = await viaMyMemory(src, from, to);
+    out = String(out).replace(/\s{2,}/g, ' ').trim();
+    if (!out || out.toLowerCase() === src.toLowerCase()) throw new Error('no translation');
+    return { text: out };
+  }
+  // Grow a description box so every line of it shows (the translation is added on a new line).
+  function grow(ta) { ta.style.height = 'auto'; ta.style.height = Math.max(ta.scrollHeight + 2, 38) + 'px'; }
+  function addButton(ta) {
+    if (ta.dataset.tr) return;
+    ta.dataset.tr = '1';
+    var cell = ta.parentNode;
+    cell.classList.add('tr-cell');
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tr-btn';
+    b.title = T('Translate English ↔ Arabic', 'ترجمة إنجليزي ↔ عربي');
+    b.setAttribute('aria-label', b.title);
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h8M8 3v2M6 5c0 4 2 7 6 9M10 5c0 3-2 7-6 9"/><path d="M13 21l4-9 4 9M14.5 18h5"/></svg><span>' + T('Translate', 'ترجمة') + '</span>';
+    cell.appendChild(b);
+    b.addEventListener('click', async function () {
+      var text = ta.value.trim();
+      if (!text) { ta.focus(); return; }
+      b.classList.add('is-busy');
+      try {
+        var r = await translate(text);
+        if (r.skip) { window.appNotice && window.appNotice('info', T('This line already has both languages (or has no words to translate).', 'هذا السطر يحتوي على اللغتين بالفعل (أو لا توجد كلمات للترجمة).')); return; }
+        ta.value = text + '\n' + r.text;
+        grow(ta);
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+        ta.dispatchEvent(new Event('change', { bubbles: true }));
+      } catch (e) {
+        window.appNotice && window.appNotice('error', T('Translation is not available right now (no internet or the free daily limit is used). You can type it yourself.', 'الترجمة غير متاحة الآن (لا يوجد إنترنت أو انتهى الحد اليومي المجاني). يمكنك كتابتها بنفسك.'));
+      } finally { b.classList.remove('is-busy'); }
+    });
+  }
+  function scan() {
+    document.querySelectorAll(FIELD).forEach(function (ta) {
+      addButton(ta);
+      if (!ta.dataset.grow) { ta.dataset.grow = '1'; if (ta.value.indexOf('\n') >= 0) grow(ta); ta.addEventListener('input', function () { if (ta.value.indexOf('\n') >= 0 || ta.scrollHeight > ta.clientHeight + 2) grow(ta); }); }
+    });
+  }
+  function start() {
+    scan();
+    new MutationObserver(function () { scan(); }).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+
+/*
+ * Phones: every table can turn into cards. Each cell gets the name of its column (data-th) from the
+ * table head; tables of document lines get "m-lines", the others "m-cards" (styles in mobile.css).
+ */
+(function () {
+  function label(table) {
+    var head = table.tHead && table.tHead.rows[0];
+    if (!head) return;
+    var names = [];
+    Array.prototype.forEach.call(head.cells, function (th) {
+      var sel = th.querySelector('select');
+      var text = sel ? (sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : '') : th.textContent;
+      text = text.replace(/\s+/g, ' ').replace(/\*/g, '').trim();
+      for (var k = 0; k < (th.colSpan || 1); k++) names.push(k === 0 ? text : '');
+    });
+    Array.prototype.forEach.call(table.tBodies, function (tb) {
+      Array.prototype.forEach.call(tb.rows, function (tr) {
+        var i = 0;
+        Array.prototype.forEach.call(tr.cells, function (td) {
+          if (!td.hasAttribute('data-th')) td.setAttribute('data-th', names[i] === '#' ? '' : (names[i] || ''));
+          i += td.colSpan || 1;
+        });
+      });
+    });
+    if (table.tFoot) Array.prototype.forEach.call(table.tFoot.rows, function (tr) {
+      Array.prototype.forEach.call(tr.cells, function (c, k) { if (!c.hasAttribute('data-th')) c.setAttribute('data-th', k === 0 ? '' : (names[k] || '')); });
+    });
+  }
+  function mark() {
+    document.querySelectorAll('table').forEach(function (t) {
+      if (t.closest('.sheet, .doc-sheet, template, [data-preview], .no-cards')) return;
+      var isLines = !!t.querySelector('tbody[data-lines], tr[data-line], tr[data-dn-line]');
+      if (isLines) { t.classList.add('m-lines'); label(t); return; }
+      if (t.matches('.wf-table, .data-table, .vr-table, .wf-list, table.list, .ad-table, .table')) { t.classList.add('m-cards'); label(t); }
+    });
+  }
+  function start() {
+    mark();
+    var pending = false;
+    new MutationObserver(function () { if (pending) return; pending = true; setTimeout(function () { pending = false; mark(); }, 120); })
+      .observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('change', function (e) { if (e.target.closest && e.target.closest('thead')) { var t = e.target.closest('table'); t.querySelectorAll('[data-th]').forEach(function (c) { c.removeAttribute('data-th'); }); label(t); } });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();

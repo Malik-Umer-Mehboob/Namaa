@@ -7,7 +7,7 @@ use App\Core\Icon;
 $pageClass = 'is-wide';
 ?>
 <div class="cr-head">
-    <h1>All Salesmen Price List</h1>
+    <h1>Salesman Contract Rates</h1>
     <p>Price of a one-year contract paper for each salesman. A 2-year contract counts twice, a 3-year contract three times.</p>
 </div>
 

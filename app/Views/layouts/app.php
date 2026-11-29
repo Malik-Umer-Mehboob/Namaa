@@ -25,6 +25,8 @@ $navIcon = static fn (string $n): string => \App\Core\Icon::svg('nav-' . $n, 20)
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="<?= e(\App\Core\Csrf::token()) ?>">
+    <meta name="app-base" content="<?= e(rtrim(url(''), '/')) ?>">
     <title><?= e($title ?? 'Dashboard') ?> · Namaa</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -32,6 +34,7 @@ $navIcon = static fn (string $n): string => \App\Core\Icon::svg('nav-' . $n, 20)
     <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/zatca.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/theme.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('css/mobile.css')) ?>" media="(max-width: 900px)">
     <script>
         // Collapsed sidebar (icons only), remembered in this browser; set before the page paints.
         try { if (localStorage.getItem('sidebar-collapsed') === '1') document.documentElement.classList.add('sb-collapsed'); } catch (e) {}
@@ -68,37 +71,66 @@ $navIcon = static fn (string $n): string => \App\Core\Icon::svg('nav-' . $n, 20)
 
         <nav aria-label="Primary" class="wf-nav">
             <?php if ($setupComplete): ?>
-                <a href="<?= e(url('/dashboard')) ?>" class="<?= is_active_path('/dashboard') ? 'active' : '' ?>"><?= $navIcon('dashboard') ?><span>Dashboard</span></a>
-                <a href="<?= e(url('/customers')) ?>" class="<?= is_active_path('/customers') ? 'active' : '' ?>"><?= $navIcon('customers') ?><span>Customers</span></a>
-                <a href="<?= e(url('/salesmen')) ?>" class="<?= is_active_path('/salesmen') ? 'active' : '' ?>"><?= $navIcon('salesmen') ?><span>Salesmen</span></a>
-                <a href="<?= e(url('/items')) ?>" class="<?= is_active_path('/items') && !is_active_path('/items/suggest') ? 'active' : '' ?>"><?= $navIcon('quotations') ?><span>Items</span></a>
-                <a href="<?= e(url('/memo-books')) ?>" class="<?= is_active_path('/memo-books') ? 'active' : '' ?>"><?= $navIcon('contract') ?><span>Memo books</span></a>
-                <a href="<?= e(url('/quotations')) ?>" class="<?= is_active_path('/quotations') ? 'active' : '' ?>"><?= $navIcon('quotations') ?><span>Quotations</span></a>
-                <a href="<?= e(url('/purchase-orders')) ?>" class="<?= is_active_path('/purchase-orders') ? 'active' : '' ?>"><?= $navIcon('quotations') ?><span>Purchase orders</span></a>
-                <a href="<?= e(url('/proforma-invoices')) ?>" class="<?= is_active_path('/proforma-invoices') ? 'active' : '' ?>"><?= $navIcon('invoices') ?><span>Proforma invoices</span></a>
-                <a href="<?= e(url('/cash-vouchers')) ?>" class="<?= is_active_path('/cash-vouchers') ? 'active' : '' ?>"><?= $navIcon('reports') ?><span>Cash vouchers</span></a>
+                <a href="<?= e(url('/dashboard')) ?>" class="<?= is_active_path('/dashboard') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('dashboard', 19) ?><span>Dashboard</span></a>
+                <a href="<?= e(url('/customers')) ?>" class="<?= is_active_path('/customers') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('customers', 19) ?><span>Customers</span></a>
+                <a href="<?= e(url('/salesmen')) ?>" class="<?= is_active_path('/salesmen') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('salesmen', 19) ?><span>Salesmen</span></a>
+                <a href="<?= e(url('/items')) ?>" class="<?= is_active_path('/items') && !is_active_path('/items/suggest') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('items', 19) ?><span>Products &amp; Services</span></a>
+                <?php
+                // Only the features of the company's package are shown (Basic / Premium / Advanced + extras).
+                $feat = static fn (string $k): bool => \App\Services\Features::on($organization ?? null, $k);
+                ?>
+                <?php if ($feat('memo_books')): ?><a href="<?= e(url('/memo-books')) ?>" class="<?= is_active_path('/memo-books') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('memo-books', 19) ?><span>Memo books</span></a><?php endif; ?>
+                <a href="<?= e(url('/quotations')) ?>" class="<?= is_active_path('/quotations') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('quotations', 19) ?><span>Quotations</span></a>
+                <?php if ($feat('po_proforma')): ?>
+                <a href="<?= e(url('/purchase-orders')) ?>" class="<?= is_active_path('/purchase-orders') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('purchase-orders', 19) ?><span>Purchase orders</span></a>
+                <a href="<?= e(url('/proforma-invoices')) ?>" class="<?= is_active_path('/proforma-invoices') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('proforma-invoices', 19) ?><span>Proforma invoices</span></a>
+                <?php endif; ?>
+                <a href="<?= e(url('/purchases')) ?>" class="<?= is_active_path('/purchases') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('invoice-ledger', 19) ?><span>Purchase invoices</span></a>
+                <?php if ($feat('cash_vouchers')): ?><a href="<?= e(url('/cash-vouchers')) ?>" class="<?= is_active_path('/cash-vouchers') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('cash-vouchers', 19) ?><span>Cash vouchers</span></a><?php endif; ?>
+                <?php $invSubs = $feat('refills') || $feat('salesman_ledger') || $feat('imported_invoices'); ?>
+                <?php if (!$invSubs): ?>
+                <a href="<?= e(url('/invoices')) ?>" class="<?= is_active_path('/invoices') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('invoices', 19) ?><span>Invoices</span></a>
+                <?php else: ?>
                 <details class="wf-nav-group" <?= is_active_path('/invoices') ? 'open' : '' ?>>
                     <?php
                     // Small red count next to "Invoices": refills due within 10 days.
                     $refillCount = 0;
-                    try {
-                        $refillCount = count(\App\Models\RefillTracker::dueSoon((int) $organization['id']));
-                    } catch (\Throwable $e) {
-                        $refillCount = 0;
+                    if ($feat('refills')) {
+                        try {
+                            $refillCount = count(\App\Models\RefillTracker::dueSoon((int) $organization['id']));
+                        } catch (\Throwable $e) {
+                            $refillCount = 0;
+                        }
                     }
                     ?>
-                    <summary class="<?= is_active_path('/invoices') ? 'is-current' : '' ?>"><?= $navIcon('invoices') ?><span>Invoices</span><?php if ($refillCount > 0): ?><span class="wf-nav-badge" title="<?= (int) $refillCount ?> refills due within 10 days"><?= (int) $refillCount ?></span><?php endif; ?><span class="wf-nav-chev"><?= \App\Core\Icon::svg('chevron-down', 16) ?></span></summary>
+                    <summary class="<?= is_active_path('/invoices') ? 'is-current' : '' ?>"><?= \App\Core\MenuIcon::svg('invoices', 19) ?><span>Invoices</span><?php if ($refillCount > 0): ?><span class="wf-nav-badge" title="<?= (int) $refillCount ?> refills due within 10 days"><?= (int) $refillCount ?></span><?php endif; ?><span class="wf-nav-chev"><?= \App\Core\Icon::svg('chevron-down', 16) ?></span></summary>
                     <div class="wf-nav-sub">
                         <?php $invPath = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: ''; $invSub = str_contains($invPath, '/invoices/rules') || str_contains($invPath, '/invoices/ledger') || str_contains($invPath, '/invoices/refills') || str_contains($invPath, '/invoices/import'); ?>
-                        <a href="<?= e(url('/invoices')) ?>" class="<?= is_active_path('/invoices') && !$invSub ? 'active' : '' ?>"><?= \App\Core\Icon::svg('paper', 17) ?><span>All invoices</span></a>
-                        <a href="<?= e(url('/invoices/refills')) ?>" class="<?= is_active_path('/invoices/refills') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('nav-dashboard', 17) ?><span>Refill tracking</span></a>
-                        <a href="<?= e(url('/invoices/rules')) ?>" class="<?= is_active_path('/invoices/rules') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('nav-salesmen', 17) ?><span>Salesman invoice rules</span></a>
-                        <a href="<?= e(url('/invoices/ledger')) ?>" class="<?= is_active_path('/invoices/ledger') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('nav-reports', 17) ?><span>Invoice ledger</span></a>
-                        <a href="<?= e(url('/invoices/imported')) ?>" class="<?= is_active_path('/invoices/import') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('upload', 17) ?><span>Imported invoices</span></a>
+                        <a href="<?= e(url('/invoices')) ?>" class="<?= is_active_path('/invoices') && !$invSub ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('invoices', 19) ?><span>All invoices</span></a>
+                        <?php if ($feat('refills')): ?><a href="<?= e(url('/invoices/refills')) ?>" class="<?= is_active_path('/invoices/refills') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('refill-tracking', 17) ?><span>Refill Tracker</span></a><?php endif; ?>
+                        <?php if ($feat('salesman_ledger')): ?>
+                        <a href="<?= e(url('/invoices/rules')) ?>" class="<?= is_active_path('/invoices/rules') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('salesman-invoice-rules', 17) ?><span>Salesman Percentage</span></a>
+                        <a href="<?= e(url('/invoices/ledger')) ?>" class="<?= is_active_path('/invoices/ledger') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('invoice-ledger', 17) ?><span>Invoice Statement</span></a>
+                        <?php endif; ?>
+                        <?php if ($feat('imported_invoices')): ?><a href="<?= e(url('/invoices/imported')) ?>" class="<?= is_active_path('/invoices/import') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('imported-invoices', 17) ?><span>Import Invoices</span></a><?php endif; ?>
                     </div>
                 </details>
-                <a href="<?= e(url('/delivery-notes')) ?>" class="<?= is_active_path('/delivery-notes') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('paper', 19) ?><span>Delivery notes</span></a>
-                <a href="<?= e(url('/reports')) ?>" class="<?= is_active_path('/reports') ? 'active' : '' ?>"><?= $navIcon('reports') ?><span>Reporting</span></a>
+                <?php endif; ?>
+                <?php if ($feat('delivery_notes')): ?><a href="<?= e(url('/delivery-notes')) ?>" class="<?= is_active_path('/delivery-notes') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('delivery-notes', 19) ?><span>Delivery notes</span></a><?php endif; ?>
+                <?php if ($feat('open_letters')): ?><a href="<?= e(url('/letters')) ?>" class="<?= is_active_path('/letters') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('open-letters', 19) ?><span>Open letters</span></a><?php endif; ?>
+                <?php if ($feat('reporting')): ?>
+                <details class="wf-nav-group" <?= is_active_path('/reports') ? 'open' : '' ?>>
+                    <summary class="<?= is_active_path('/reports') ? 'is-current' : '' ?>"><?= \App\Core\MenuIcon::svg('reporting', 19) ?><span>Reporting</span><span class="wf-nav-chev"><?= \App\Core\Icon::svg('chevron-down', 16) ?></span></summary>
+                    <div class="wf-nav-sub">
+                        <?php $repPath = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: ''; ?>
+                        <a href="<?= e(url('/reports')) ?>" class="<?= is_active_path('/reports') && !str_contains($repPath, '/reports/vat') && !str_contains($repPath, '/reports/statement') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('salesman-reporting', 17) ?><span>Salesman reporting</span></a>
+                        <a href="<?= e(url('/reports/vat')) ?>" class="<?= str_contains($repPath, '/reports/vat') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('vat-reporting', 17) ?><span>VAT reporting</span></a>
+                        <a href="<?= e(url('/reports/statement/contracts')) ?>" class="<?= str_contains($repPath, '/reports/statement/contracts') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('statement', 17) ?><span>Contract statement of account</span></a>
+                        <a href="<?= e(url('/reports/statement/invoices')) ?>" class="<?= str_contains($repPath, '/reports/statement/invoices') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('statement', 17) ?><span>Invoice statement of account</span></a>
+                    </div>
+                </details>
+                <?php endif; ?>
+                <?php if ($feat('contracts')): ?>
                 <details class="wf-nav-group" <?= is_active_path('/contracts') ? 'open' : '' ?>>
                     <?php
                     // Small red count next to "Contract": contracts ending within 10 days, not renewed.
@@ -109,24 +141,27 @@ $navIcon = static fn (string $n): string => \App\Core\Icon::svg('nav-' . $n, 20)
                         $endingCount = 0;
                     }
                     ?>
-                    <summary class="<?= is_active_path('/contracts') ? 'is-current' : '' ?>"><?= $navIcon('contract') ?><span>Contract</span><?php if ($endingCount > 0): ?><span class="wf-nav-badge" title="<?= (int) $endingCount ?> ending within 10 days"><?= (int) $endingCount ?></span><?php endif; ?><span class="wf-nav-chev"><?= \App\Core\Icon::svg('chevron-down', 16) ?></span></summary>
+                    <summary class="<?= is_active_path('/contracts') ? 'is-current' : '' ?>"><?= \App\Core\MenuIcon::svg('contract', 19) ?><span>Contract</span><?php if ($endingCount > 0): ?><span class="wf-nav-badge" title="<?= (int) $endingCount ?> ending within 10 days"><?= (int) $endingCount ?></span><?php endif; ?><span class="wf-nav-chev"><?= \App\Core\Icon::svg('chevron-down', 16) ?></span></summary>
                     <div class="wf-nav-sub">
-                        <a href="<?= e(url('/contracts/content')) ?>" class="<?= is_active_path('/contracts/content') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('plus', 17) ?><span>Add content</span></a>
-                        <a href="<?= e(url('/contracts/papers')) ?>" class="<?= is_active_path('/contracts/papers') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('paper', 17) ?><span>Contract paper</span></a>
-                        <a href="<?= e(url('/contracts/report')) ?>" class="<?= is_active_path('/contracts/report') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('nav-reports', 17) ?><span>Contract report</span></a>
-                        <a href="<?= e(url('/contracts/prices')) ?>" class="<?= is_active_path('/contracts/prices') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('nav-salesmen', 17) ?><span>Salesman price list</span></a>
-                        <a href="<?= e(url('/contracts/ledger')) ?>" class="<?= is_active_path('/contracts/ledger') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('nav-invoices', 17) ?><span>Contract paper ledger</span></a>
+                        <a href="<?= e(url('/contracts/content')) ?>" class="<?= is_active_path('/contracts/content') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('add-content', 17) ?><span>Add content</span></a>
+                        <a href="<?= e(url('/contracts/papers')) ?>" class="<?= is_active_path('/contracts/papers') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('contract-paper', 17) ?><span>Create new contract</span></a>
+                        <a href="<?= e(url('/contracts/report')) ?>" class="<?= is_active_path('/contracts/report') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('contract-report', 17) ?><span>Contract report</span></a>
+                        <?php if ($feat('contract_ledger')): ?>
+                        <a href="<?= e(url('/contracts/prices')) ?>" class="<?= is_active_path('/contracts/prices') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('salesman-price-list', 17) ?><span>Salesman Contract Rates</span></a>
+                        <a href="<?= e(url('/contracts/ledger')) ?>" class="<?= is_active_path('/contracts/ledger') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('contract-paper-ledger', 17) ?><span>Contract Statement</span></a>
+                        <?php endif; ?>
                     </div>
                 </details>
+                <?php endif; ?>
             <?php endif; ?>
         </nav>
         <div class="spacer"></div>
         <nav aria-label="Account" class="wf-nav wf-nav-bottom">
-            <a href="<?= e(url('/billing')) ?>" class="<?= is_active_path('/billing') ? 'active' : '' ?>"><?= \App\Core\Icon::svg('shield', 19) ?><span>Subscription</span></a>
-            <a href="<?= e(url('/settings')) ?>" class="<?= is_active_path('/settings') ? 'active' : '' ?>"><?= $navIcon('settings') ?><span>Settings</span></a>
+            <a href="<?= e(url('/billing')) ?>" class="<?= is_active_path('/billing') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('subscription', 19) ?><span>Subscription</span></a>
+            <a href="<?= e(url('/settings')) ?>" class="<?= is_active_path('/settings') ? 'active' : '' ?>"><?= \App\Core\MenuIcon::svg('settings', 19) ?><span>Settings</span></a>
             <form method="post" action="<?= e(url('/logout')) ?>">
                 <?= csrf_field() ?>
-                <button type="submit"><?= $navIcon('signout') ?><span>Sign out</span></button>
+                <button type="submit"><?= \App\Core\MenuIcon::svg('sign-out', 19) ?><span>Sign out</span></button>
             </form>
         </nav>
     </aside>

@@ -89,7 +89,7 @@ $menu = static function (array $inv) use ($icon, $isNoteTab, $docWord): void {
                 <div class="menu-sep" role="separator"></div>
             <?php endif; ?>
             <?php if (!$isNoteTab): ?>
-                <a role="menuitem" href="<?= e(url('/delivery-notes/create?from=invoice&id=' . (int) $inv['id'])) ?>"><span class="mi"><?= $icon('paper') ?>To delivery note</span></a>
+                <?php if (\App\Services\Features::on(\App\Core\Auth::organization(), 'delivery_notes')): ?><a role="menuitem" href="<?= e(url('/delivery-notes/create?from=invoice&id=' . (int) $inv['id'])) ?>"><span class="mi"><?= $icon('paper') ?>To delivery note</span></a><?php endif; ?>
             <?php endif; ?>
             <button type="button" role="menuitem" data-print-url="<?= e(url('/invoices/view?id=' . (int) $inv['id'] . '')) ?>"><span class="mi"><?= $icon('print') ?>Print</span></button>
             <button type="button" role="menuitem" data-download-pdf data-url="<?= e(url('/invoices/view?id=' . (int) $inv['id'] . '&pdf=1')) ?>"><span class="mi"><?= $icon('download') ?>Download PDF</span><small data-pdf-state></small></button>
@@ -125,6 +125,16 @@ $dateCell = static function (array $inv): string {
     <div class="wf-split-head" <?= $open && !$isNoteTab ? '' : 'hidden' ?>>
         <a class="btn btn-primary btn-sm" href="<?= e(url('/invoices/create')) ?>">Create</a>
     </div>
+    <?php
+    // Basic package: invoices used this month out of the monthly limit.
+    $usage = \App\Services\Features::invoiceUsage(\App\Core\Auth::organization() ?? ['id' => 0]);
+    ?>
+    <?php if ($usage['limit'] !== null): ?>
+        <div class="inv-usage<?= $usage['left'] === 0 ? ' is-full' : ($usage['left'] <= 10 ? ' is-low' : '') ?>">
+            <span>This month <b><?= (int) $usage['used'] ?> / <?= (int) $usage['limit'] ?></b> invoices (your package)</span>
+            <span class="inv-usage-bar"><i style="width: <?= min(100, (int) round($usage['used'] * 100 / max(1, $usage['limit']))) ?>%"></i></span>
+        </div>
+    <?php endif; ?>
     <form class="wf-listbar" method="get" action="<?= e(url('/invoices')) ?>" role="search">
         <?php if ($isNoteTab): ?><input type="hidden" name="doc" value="<?= e($docType) ?>"><?php endif; ?>
         <label class="wf-search">
@@ -239,6 +249,7 @@ $dateCell = static function (array $inv): string {
             </div>
         </header>
         <div class="wf-panel-actions">
+            <?php $waType = 'invoice'; $waId = (int) $open['id']; include VIEW_PATH . '/partials/wa_button.php'; ?>
             <?php if (!$oIssued): ?>
                 <a class="btn btn-secondary" href="<?= e(url('/invoices/edit?id=' . (int) $open['id'])) ?>">Edit</a>
                 <form method="post" action="<?= e(url('/invoices/issue')) ?>" onsubmit="return confirm('Finalize <?= e(Invoice::label($open)) ?> now? It is locked and, for companies connected to ZATCA, sent to ZATCA. It can no longer be edited.');">

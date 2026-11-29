@@ -157,4 +157,12 @@ final class Salesman
             ->execute([$iqama !== '' ? $iqama : null, $id, $organizationId]);
         return null;
     }
+
+    /** WhatsApp number of a salesman (optional). */
+    public static function setWhatsapp(int $organizationId, int $id, string $phone): void
+    {
+        $phone = mb_substr(trim(preg_replace('/[^\d+ ]/', '', $phone) ?? ''), 0, 25);
+        Database::pdo()->prepare('UPDATE salesmen SET whatsapp = ?, updated_at = NOW() WHERE id = ? AND organization_id = ?')
+            ->execute([$phone !== '' ? $phone : null, $id, $organizationId]);
+    }
 }

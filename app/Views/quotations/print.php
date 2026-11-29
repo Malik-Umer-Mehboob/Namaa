@@ -50,6 +50,7 @@ $mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
         .sheet { margin: 0 auto; box-shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 12px 32px -8px rgba(16, 24, 40, .22); border-radius: 2px; }
         <?php endif; ?>
             .options-note { margin: 10px 0 0; font-size: 10px; color: #5c6b80; text-align: end; }
+        tr.after-disc th, tr.after-disc td { border-top: 1px dashed #c4c9d4; font-weight: 600; }
 </style>
     <style>
         /* Mode 2 items: free-text quantity, amount may be empty. */
@@ -185,6 +186,7 @@ $mode2VatRate = \App\Services\QuotationService::MODE2_VAT_RATE;
         <tr><th>Subtotal <span class="ar">المجموع الفرعي</span></th><td class="cur"><?= riyal() ?></td><td class="num"><?= e(fmt_money($q['subtotal'])) ?></td></tr>
         <?php if ((float) ($q['discount_amount'] ?? 0) > 0): ?>
         <tr><th>Discount <span class="ar">الخصم</span></th><td class="cur"><?= riyal() ?></td><td class="num">&minus;<?= e(fmt_money($q['discount_amount'])) ?></td></tr>
+        <tr class="after-disc"><th>Amount after discount <span class="ar">المبلغ بعد الخصم</span></th><td class="cur"><?= riyal() ?></td><td class="num"><?= e(fmt_money(round((float) $q['subtotal'] - (float) $q['discount_amount'], 2))) ?></td></tr>
         <?php endif; ?>
         <?php if ($showVat): ?>
         <tr><th>Total VAT <span class="ar">إجمالي ضريبة القيمة المضافة</span></th><td class="cur"><?= riyal() ?></td><td class="num"><?= e(fmt_money($q['vat_total'])) ?></td></tr>

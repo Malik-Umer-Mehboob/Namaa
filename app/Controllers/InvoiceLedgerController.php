@@ -20,14 +20,14 @@ final class InvoiceLedgerController
         $org = Auth::requireCompleteSetup();
         $search = mb_substr($request->string('q'), 0, 100);
         View::render('invoices/rules', [
-            'title' => 'Salesman invoice rules',
+            'title' => 'Salesman Percentage',
             'user' => $user,
             'organization' => $org,
             'salesmen' => InvoiceLedger::rules((int) $org['id'], $search),
             'search' => $search,
             'breadcrumbs' => [
                 ['label' => 'Invoices', 'href' => url('/invoices')],
-                ['label' => 'Salesman invoice rules'],
+                ['label' => 'Salesman Percentage'],
             ],
         ]);
     }
@@ -77,7 +77,7 @@ final class InvoiceLedgerController
         }
         $rows = $selected ? InvoiceLedger::invoices((int) $org['id'], (int) $selected['id'], $month === 'all' ? '' : $month, $status) : [];
         View::render('invoices/ledger', [
-            'title' => 'Invoice ledger',
+            'title' => 'Invoice Statement',
             'user' => $user,
             'organization' => $org,
             'salesmen' => $salesmen,
@@ -89,7 +89,7 @@ final class InvoiceLedgerController
             'status' => $status,
             'breadcrumbs' => [
                 ['label' => 'Invoices', 'href' => url('/invoices')],
-                ['label' => 'Invoice ledger'],
+                ['label' => 'Invoice Statement'],
             ],
         ]);
     }
@@ -131,7 +131,7 @@ final class InvoiceLedgerController
         $rows = array_values(array_filter($all, static fn (array $r): bool => $show === 'all'
             || ($show === 'open' ? $r['state'] !== 'refilled' : $r['state'] === $show)));
         View::render('invoices/refills', [
-            'title' => 'Refill tracking',
+            'title' => 'Refill Tracker',
             'user' => $user,
             'organization' => $org,
             'rows' => $rows,
@@ -142,7 +142,7 @@ final class InvoiceLedgerController
             'show' => $show,
             'breadcrumbs' => [
                 ['label' => 'Invoices', 'href' => url('/invoices')],
-                ['label' => 'Refill tracking'],
+                ['label' => 'Refill Tracker'],
             ],
         ]);
     }

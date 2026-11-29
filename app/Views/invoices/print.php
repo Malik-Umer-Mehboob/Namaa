@@ -116,7 +116,8 @@ $customerAddress = implode(', ', array_filter(
         body { background: #eceef2; padding: 18px 12px 24px; }
         .sheet { margin: 0 auto; box-shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 12px 32px -8px rgba(16, 24, 40, .22); border-radius: 2px; }
         <?php endif; ?>
-    </style>
+            tr.after-disc th, tr.after-disc td { border-top: 1px dashed #c4c9d4; font-weight: 600; }
+</style>
 </head>
 <body>
 
@@ -322,6 +323,7 @@ $customerAddress = implode(', ', array_filter(
         <tr><th>Subtotal <span class="ar">المجموع الفرعي</span></th><td class="cur"><?= riyal() ?></td><td class="num"><?= e(fmt_money($inv['subtotal'])) ?></td></tr>
         <?php if ((float) ($inv['discount_amount'] ?? 0) > 0): ?>
         <tr><th>Discount <span class="ar">الخصم</span></th><td class="cur"><?= riyal() ?></td><td class="num">&minus;<?= e(fmt_money($inv['discount_amount'])) ?></td></tr>
+        <tr class="after-disc"><th>Amount after discount <span class="ar">المبلغ بعد الخصم</span></th><td class="cur"><?= riyal() ?></td><td class="num"><?= e(fmt_money(round((float) $inv['subtotal'] - (float) $inv['discount_amount'], 2))) ?></td></tr>
         <?php endif; ?>
         <tr><th>Total VAT <span class="ar">إجمالي ضريبة القيمة المضافة</span></th><td class="cur"><?= riyal() ?></td><td class="num"><?= e(fmt_money($inv['vat_total'])) ?></td></tr>
         <tr class="grand"><th>Total <span class="ar">المجموع شامل القيمة المضافة</span></th><td class="cur"><?= riyal() ?></td><td class="num"><?= e(fmt_money($inv['total'])) ?></td></tr>

@@ -6,7 +6,7 @@ use App\Core\Icon;
 $pageClass = 'is-wide';
 ?>
 <div class="cr-head">
-    <h1>Items</h1>
+    <h1>Products &amp; Services</h1>
     <p>Products and services you sell. While you type a line description in a quotation, invoice or delivery note, matching items are suggested; only the name is filled in, you enter the quantity and price yourself.</p>
 </div>
 

@@ -25,7 +25,7 @@ final class InvoiceImportController
         $page = max(1, (int) $request->string('page', '1'));
         $list = InvoiceImport::list((int) $org['id'], $search, $page);
         View::render('invoices/imported', [
-            'title' => 'Imported invoices',
+            'title' => 'Import Invoices',
             'user' => $user,
             'organization' => $org,
             'list' => $list,
@@ -33,7 +33,7 @@ final class InvoiceImportController
             'search' => $search,
             'page' => $page,
             'pages' => max(1, (int) ceil($list['count'] / 25)),
-            'breadcrumbs' => [['label' => 'Invoices', 'href' => url('/invoices')], ['label' => 'Imported invoices']],
+            'breadcrumbs' => [['label' => 'Invoices', 'href' => url('/invoices')], ['label' => 'Import Invoices']],
         ]);
     }
 
@@ -95,7 +95,7 @@ final class InvoiceImportController
             'map' => $map,
             'missing' => array_keys(array_filter(InvoiceImport::FIELDS, static fn ($f, $k) => $f['required'] && $map[$k] === null, ARRAY_FILTER_USE_BOTH)),
             'prepared' => $prepared,
-            'breadcrumbs' => [['label' => 'Imported invoices', 'href' => url('/invoices/imported')], ['label' => 'Import']],
+            'breadcrumbs' => [['label' => 'Import Invoices', 'href' => url('/invoices/imported')], ['label' => 'Import']],
         ]);
     }
 

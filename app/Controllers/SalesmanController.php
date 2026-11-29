@@ -50,6 +50,9 @@ final class SalesmanController
         }
 
         $created = Salesman::create((int) $org['id'], $input['name']);
+        if ($created) {
+            Salesman::setWhatsapp((int) $org['id'], (int) $created['id'], $request->string('whatsapp'));
+        }
         if ($created && ($iqErr = Salesman::setIqama((int) $org['id'], (int) $created['id'], $request->string('iqama_number')))) {
             Session::toast('error', 'Salesman added, but the iqama number was not saved: ' . $iqErr);
             redirect('/salesmen');
@@ -83,6 +86,7 @@ final class SalesmanController
         }
 
         Salesman::updateName((int) $org['id'], $id, $input['name']);
+        Salesman::setWhatsapp((int) $org['id'], $id, $request->string('whatsapp'));
         if ($iqErr = Salesman::setIqama((int) $org['id'], $id, $request->string('iqama_number'))) {
             Session::toast('error', $iqErr);
             redirect('/salesmen');

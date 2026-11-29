@@ -23,6 +23,7 @@ $err = static function (string $k): void { if ($m = error($k)) { echo '<p class=
 <?php if ($saved > 0): ?>
     <div class="mb-issued">
         <span>✓ Voucher saved.</span>
+        <?php $waType = 'cash'; $waId = $saved; $waClass = 'btn-sm'; include VIEW_PATH . '/partials/wa_button.php'; $waClass = ''; ?>
         <button type="button" class="btn btn-secondary btn-sm" data-print-url="<?= e(url('/cash-vouchers/voucher?id=' . $saved)) ?>"><?= Icon::svg('print', 16) ?> Print</button>
         <button type="button" class="btn btn-primary btn-sm" data-pdf-url="<?= e(url('/cash-vouchers/voucher?id=' . $saved . '&pdf=1')) ?>"><?= Icon::svg('download', 16) ?> <span data-pdf-label>Download PDF</span></button>
     </div>
@@ -83,6 +84,7 @@ $err = static function (string $k): void { if ($m = error($k)) { echo '<p class=
                     <td dir="auto"><?= e((string) ($v['salesman_name'] ?? '—')) ?></td>
                     <td><?= e((string) ($v['invoice_number'] ?? '—')) ?></td>
                     <td class="col-actions mb-acts">
+                        <?php $waType = 'cash'; $waId = (int) $v['id']; $waClass = 'mb-ico is-wa'; include VIEW_PATH . '/partials/wa_button.php'; $waClass = ''; ?>
                         <a class="mb-ico" href="<?= e(url('/cash-vouchers?edit=' . (int) $v['id'])) ?>" title="Edit" aria-label="Edit"><?= Icon::svg('edit', 17) ?></a>
                         <a class="mb-ico" href="<?= e(url('/cash-vouchers/voucher?id=' . (int) $v['id'])) ?>" target="_blank" rel="noopener" title="View" aria-label="View"><?= Icon::svg('eye', 17) ?></a>
                         <button type="button" class="mb-ico" data-print-url="<?= e(url('/cash-vouchers/voucher?id=' . (int) $v['id'])) ?>" title="Print" aria-label="Print"><?= Icon::svg('print', 17) ?></button>

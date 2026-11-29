@@ -33,7 +33,8 @@ final class Router
     public function dispatch(Request $request): void
     {
         // The payment webhook is called by Moyasar's server (no browser session); it is checked by its own secret.
-        if (in_array($request->method, ['POST', 'PUT', 'PATCH', 'DELETE'], true) && $request->path !== '/billing/webhook') {
+        // The phone photo upload (/scan) has no session either; its secret 40-character link is the check.
+        if (in_array($request->method, ['POST', 'PUT', 'PATCH', 'DELETE'], true) && !in_array($request->path, ['/billing/webhook', '/scan'], true)) {
             Csrf::assert();
         }
 

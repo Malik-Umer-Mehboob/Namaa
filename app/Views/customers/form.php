@@ -93,6 +93,14 @@ $addressError = error('city') || error('district') || error('street_address') ||
                     <?php if (error('vat_number')): ?><p class="error"><?= e(error('vat_number')) ?></p><?php endif; ?>
                 </div>
             </div>
+
+            <div class="wf-row">
+                <label class="wf-label" for="phone">Mobile / WhatsApp</label>
+                <div class="field">
+                    <input id="phone" name="phone" type="tel" inputmode="tel" dir="ltr" maxlength="20" value="<?= e((string) $val('phone', '')) ?>" placeholder="05X XXX XXXX (optional)">
+                    <p class="hint">Quotations, invoices and other documents can be sent to this number on WhatsApp.</p>
+                </div>
+            </div>
         </div>
     </section>
     <script>

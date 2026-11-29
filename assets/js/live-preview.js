@@ -20,6 +20,15 @@
     let timer = null;
     let controller = null;
     let pageHeight = 1123;
+    // Only the newest answer is shown; the form as last drawn is remembered so a missed change is caught.
+    let seq = 0;
+    let rendered = '';
+    let busy = false;
+    const snapshot = () => {
+      const parts = [];
+      new FormData(form).forEach((v, k) => { if (k !== '_token' && typeof v === 'string') parts.push(k + '=' + v); });
+      return parts.join('&');
+    };
 
     const setStatus = (text, state) => {
       if (!status) return;
@@ -39,14 +48,17 @@
       holder.style.height = `${Math.ceil(pageHeight * scale)}px`;
     }
 
-    async function refresh() {
+    async function refresh(attempt = 0) {
       if (split?.classList.contains('preview-hidden')) return;
       controller?.abort();
       controller = new AbortController();
       setStatus('Updating…', 'busy');
+      const mine = ++seq;
+      busy = true;
 
       // The notes editor writes into its hidden field on every change.
       const data = new FormData(form);
+      const state = snapshot();
       try {
         const res = await fetch(form.dataset.previewUrl, {
           method: 'POST',
@@ -57,6 +69,7 @@
         });
         const html = await res.text();
         if (!res.ok || !html.includes('class="sheet"')) throw new Error('bad response');
+        if (mine !== seq) return;   // a newer request is on its way
 
         // Load into the hidden frame, then swap, so the page never flashes empty.
         const next = frames.find((f) => f !== visible);
@@ -71,22 +84,36 @@
           visible.classList.remove('is-active');
           visible = next;
           fit();
+          rendered = state;
           setStatus('Up to date', 'ok');
         };
         next.srcdoc = html;
+        busy = false;
       } catch (err) {
         if (err.name === 'AbortError') return;
+        busy = false;
+        // A slow or busy server: try again a moment later before giving up.
+        if (attempt < 2 && mine === seq) { setTimeout(() => refresh(attempt + 1), 900 * (attempt + 1)); return; }
         setStatus('Preview unavailable. Reload the page if this continues.', 'error');
       }
     }
 
     const schedule = () => {
       clearTimeout(timer);
-      timer = setTimeout(refresh, DELAY);
+      lastSchedule = Date.now();
+      timer = setTimeout(() => refresh(), DELAY);
     };
 
     form.addEventListener('input', schedule);
     form.addEventListener('change', schedule);
+    form.addEventListener('keyup', schedule);
+    // Safety net: if the form differs from what the preview shows (a change no event reported,
+    // a translation, a dragged line), draw it again.
+    setInterval(() => {
+      if (!busy && !timer_pending() && snapshot() !== rendered) refresh();
+    }, 1500);
+    function timer_pending() { return timer !== null && Date.now() - lastSchedule < DELAY + 50; }
+    let lastSchedule = 0;
 
     // Lines added, removed or cleared.
     const lines = form.querySelector('[data-lines]');

@@ -10,6 +10,14 @@ use App\Services\OrganizationService;
 
 final class Auth
 {
+    /** A shared document link: this request reads one company's document without a sign-in (nothing is stored). */
+    private static ?array $shareAs = null;
+
+    public static function shareAs(int $userId, int $organizationId): void
+    {
+        self::$shareAs = ['user' => $userId, 'org' => $organizationId];
+    }
+
     public static function check(): bool
     {
         return self::id() !== null;
@@ -17,6 +25,9 @@ final class Auth
 
     public static function id(): ?int
     {
+        if (self::$shareAs !== null) {
+            return self::$shareAs['user'];
+        }
         $id = Session::get('user_id');
         return is_int($id) || (is_string($id) && ctype_digit($id)) ? (int) $id : null;
     }
@@ -29,6 +40,9 @@ final class Auth
 
     public static function organization(): ?array
     {
+        if (self::$shareAs !== null) {
+            return Organization::find(self::$shareAs['org']);
+        }
         $orgId = Session::get('organization_id');
         if (is_int($orgId) || (is_string($orgId) && ctype_digit($orgId))) {
             $org = Organization::find((int) $orgId);

@@ -10,7 +10,7 @@ $pct = static fn ($v): string => $v === null ? '' : rtrim(rtrim(number_format((f
 $cell = static fn ($v): string => $v !== null && (float) $v > 0 ? '<strong>' . e(rtrim(rtrim(number_format((float) $v, 3, '.', ''), '0'), '.')) . '%</strong>' : '<span class="wf-muted">0%</span>';
 ?>
 <div class="cr-head">
-    <h1>Salesman Invoice Rules</h1>
+    <h1>Salesman Percentage</h1>
     <p>How much of each invoice belongs to the company, for every salesman. The salesman keeps the rest.</p>
 </div>
 

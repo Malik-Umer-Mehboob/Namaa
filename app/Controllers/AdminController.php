@@ -357,6 +357,12 @@ final class AdminController
                 is_featured = ?, is_active = ?, sort_order = ?, updated_at = NOW() WHERE id = ?'
         )->execute([$nameEn, $nameAr, $monthly, $yearly, mb_substr((string) $request->input('features_en', ''), 0, 2000), mb_substr((string) $request->input('features_ar', ''), 0, 2000),
             $request->string('is_featured') === '1' ? 1 : 0, $request->string('is_active') === '1' ? 1 : 0, (int) $request->string('sort_order'), $id]);
+        // Feature toggles and the monthly invoice limit (empty = unlimited).
+        $keys = array_values(array_intersect(array_keys(\App\Services\Features::ALL), (array) ($_POST['features'] ?? [])));
+        $limitRaw = trim($request->string('invoice_limit'));
+        $limit = $limitRaw !== '' && ctype_digit($limitRaw) ? (int) $limitRaw : null;
+        \App\Core\Database::pdo()->prepare('UPDATE subscription_plans SET feature_keys = ?, invoice_limit = ? WHERE id = ?')
+            ->execute([json_encode($keys), $limit, $id]);
         SuperAdmin::log((int) $admin['id'], null, 'plan.updated', $nameEn . ' ' . $monthly . '/' . $yearly, $request->ip);
         Session::toast('success', 'Plan saved. The website shows the new prices.');
         redirect(admin_path('/plans'));
@@ -444,6 +450,21 @@ final class AdminController
     }
 
     /** Active / blocked, subscription end date and private notes. */
+    /** Client's package and the extra features switched on for him only. */
+    public function features(Request $request): void
+    {
+        $admin = AdminAuth::require();
+        $org = $this->client((int) $request->string('id'));
+        $planId = (int) $request->string('plan_id');
+        $allowed = array_merge(array_keys(\App\Services\Features::ALL), ['unlimited_invoices']);
+        $extra = array_values(array_intersect($allowed, (array) ($_POST['extra'] ?? [])));
+        \App\Core\Database::pdo()->prepare('UPDATE organizations SET plan_id = ?, extra_features = ? WHERE id = ?')
+            ->execute([$planId > 0 ? $planId : null, json_encode($extra), (int) $org['id']]);
+        SuperAdmin::log((int) $admin['id'], (int) $org['id'], 'client.features', 'plan ' . $planId . ' extra ' . implode(',', $extra), $request->ip);
+        Session::toast('success', 'Package and features saved.');
+        redirect(admin_path('/clients/view?id=') . (int) $org['id'] . '&tab=account');
+    }
+
     public function account(Request $request): void
     {
         $admin = AdminAuth::require();

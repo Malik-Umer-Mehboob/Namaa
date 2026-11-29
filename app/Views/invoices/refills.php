@@ -19,7 +19,7 @@ $pill = ['active' => 'is-active', 'soon' => 'is-amber', 'expired' => 'is-red', '
 $dmy = static fn (?string $d): string => $d ? date('d/m/Y', strtotime($d)) : '';
 ?>
 <div class="cr-head">
-    <h1>Refill Invoices Tracking <span class="rf-ar" dir="rtl" lang="ar">سجل فواتير إعادة التعبئة</span></h1>
+    <h1>Refill Tracker <span class="rf-ar" dir="rtl" lang="ar">سجل فواتير إعادة التعبئة</span></h1>
     <p>Invoices with a refill line come back every 6 months. Refills due within 10 days also show on the dashboard.</p>
 </div>
 

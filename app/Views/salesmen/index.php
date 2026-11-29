@@ -53,7 +53,7 @@ $extraJs = 'js/salesman.js';
                         $total = (int) $s['quotation_count'] + (int) $s['invoice_count'] + (int) $s['contract_count'] + (int) $s['memo_count'];
                         ?>
                         <td class="sm-records">
-                            <?php if (!empty($s['iqama_number'])): ?><div class="sm-iqama">Iqama <?= e((string) $s['iqama_number']) ?></div><?php endif; ?>
+                            <?php if (!empty($s['iqama_number']) || !empty($s['whatsapp'])): ?><div class="sm-iqama"><?= !empty($s['iqama_number']) ? 'Iqama ' . e((string) $s['iqama_number']) : '' ?><?= !empty($s['whatsapp']) ? ' · WhatsApp ' . e((string) $s['whatsapp']) : '' ?></div><?php endif; ?>
                             <span title="Quotations"><?= (int) $s['quotation_count'] ?> quotations</span> ·
                             <span title="Invoices"><?= (int) $s['invoice_count'] ?> invoices</span> ·
                             <span title="Contract papers"><?= (int) $s['contract_count'] ?> contracts</span><?php if ((int) $s['memo_count'] > 0): ?> · <span><?= (int) $s['memo_count'] ?> memo books</span><?php endif; ?>
@@ -61,7 +61,7 @@ $extraJs = 'js/salesman.js';
                         <td><span class="cr-pill <?= $active ? 'is-active' : 'is-red' ?>"><?= $active ? 'Active' : 'Inactive' ?></span></td>
                         <td class="col-actions">
                             <button class="icon-action" type="button" title="Edit" aria-label="Edit <?= e($s['name']) ?>"
-                                    data-edit-salesman data-id="<?= (int) $s['id'] ?>" data-name="<?= e($s['name']) ?>" data-iqama="<?= e((string) ($s['iqama_number'] ?? '')) ?>"><?= \App\Core\Icon::svg('edit') ?></button>
+                                    data-edit-salesman data-id="<?= (int) $s['id'] ?>" data-name="<?= e($s['name']) ?>" data-iqama="<?= e((string) ($s['iqama_number'] ?? '')) ?>" data-wa="<?= e((string) ($s['whatsapp'] ?? '')) ?>"><?= \App\Core\Icon::svg('edit') ?></button>
                             <form method="post" action="<?= e(url('/salesmen/status')) ?>" class="inline-form"
                                   data-confirm="<?= $active ? e('Deactivate ' . $s['name'] . '? No new quotation, invoice, contract paper or memo book can be made in his name. All his records stay.') : e('Activate ' . $s['name'] . ' again?') ?>"
                                   data-confirm-ok="<?= $active ? 'Deactivate' : 'Activate' ?>" data-confirm-danger="<?= $active ? '1' : '0' ?>">
@@ -104,6 +104,10 @@ $extraJs = 'js/salesman.js';
             <label for="salesman_iqama">Iqama number</label>
             <input id="salesman_iqama" name="iqama_number" type="text" inputmode="numeric" maxlength="10" dir="ltr" placeholder="10 digits (optional)" value="<?= e((string) old('iqama_number', '')) ?>">
         </div>
+        <div class="field">
+            <label for="salesman_wa">WhatsApp number</label>
+            <input id="salesman_wa" name="whatsapp" type="tel" inputmode="tel" maxlength="20" dir="ltr" placeholder="05X XXX XXXX (optional)" value="<?= e((string) old('whatsapp', '')) ?>">
+        </div>
         <div class="modal-actions">
             <button class="btn btn-secondary btn-sm" type="button" data-close-dialog>Cancel</button>
             <button class="btn btn-primary btn-sm" type="submit">Add salesman</button>
@@ -124,6 +128,10 @@ $extraJs = 'js/salesman.js';
         <div class="field">
             <label for="edit_salesman_iqama">Iqama number</label>
             <input id="edit_salesman_iqama" name="iqama_number" type="text" inputmode="numeric" maxlength="10" dir="ltr" placeholder="10 digits (optional)">
+        </div>
+        <div class="field">
+            <label for="edit_salesman_wa">WhatsApp number</label>
+            <input id="edit_salesman_wa" name="whatsapp" type="tel" inputmode="tel" maxlength="20" dir="ltr" placeholder="05X XXX XXXX (optional)">
         </div>
         <div class="modal-actions">
             <button class="btn btn-secondary btn-sm" type="button" data-close-dialog>Cancel</button>

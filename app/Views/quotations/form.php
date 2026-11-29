@@ -228,6 +228,7 @@ $renderRow = static function (string $i, array $row) use ($vatRates): void {
             <dl class="totals-box">
                 <div><dt>Subtotal</dt><dd><span class="cur">SAR</span> <span data-subtotal>0.00</span></dd></div>
                 <div class="discount-line" data-discount-line <?= $discountOn ? '' : 'hidden' ?>><dt>Discount</dt><dd><span class="cur">SAR</span> &minus;<span data-discount-total>0.00</span></dd></div>
+                <div class="discount-line after-disc-line" data-after-disc-line <?= $discountOn ? '' : 'hidden' ?>><dt>Amount after discount</dt><dd><span class="cur">SAR</span> <span data-after-disc>0.00</span></dd></div>
                 <div><dt>Total VAT</dt><dd><span class="cur">SAR</span> <span data-vat-total>0.00</span></dd></div>
                 <div class="grand"><dt>Total</dt><dd><span class="cur">SAR</span> <span data-grand-total>0.00</span></dd></div>
             </dl>

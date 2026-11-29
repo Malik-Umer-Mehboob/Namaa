@@ -182,3 +182,20 @@ function media_url(string $kind, ?array $org = null): string
     $path = (string) ($org[$columns[$kind] ?? ''] ?? '');
     return url('/media/' . $kind) . ($path !== '' ? '?v=' . substr(md5($path), 0, 10) : '');
 }
+
+/** A phone number for WhatsApp: digits only, Saudi 05… numbers get the 966 country code. Empty if not usable. */
+function wa_number(?string $raw): string
+{
+    $d = preg_replace('/\D/', '', (string) $raw) ?? '';
+    if (str_starts_with($d, '00')) {
+        $d = substr($d, 2);
+    }
+    if (preg_match('/^05\d{8}$/', $d)) {
+        $d = '966' . substr($d, 1);
+    } elseif (preg_match('/^5\d{8}$/', $d)) {
+        $d = '966' . $d;
+    } elseif (preg_match('/^9660(5\d{8})$/', $d, $m)) {
+        $d = '966' . $m[1];
+    }
+    return strlen($d) >= 8 && strlen($d) <= 15 ? $d : '';
+}

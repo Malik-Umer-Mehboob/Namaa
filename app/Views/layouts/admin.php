@@ -21,6 +21,7 @@ $admin = $admin ?? \App\Core\AdminAuth::admin();
     <link rel="stylesheet" href="<?= e(asset('css/theme.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/zatca.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/admin.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('css/mobile.css')) ?>" media="(max-width: 900px)">
 </head>
 <body class="wf is-admin">
 <a class="skip-link" href="#main">Skip to content</a>

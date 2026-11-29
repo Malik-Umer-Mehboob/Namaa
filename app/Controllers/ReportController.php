@@ -191,6 +191,7 @@ final class ReportController
             'organization' => $org,
             'rows' => $rows,
             'totals' => \App\Services\VatReport::totals($rows),
+            'purchases' => \App\Models\PurchaseInvoice::totals((int) $org['id'], $from, $to),
             'from' => $from, 'to' => $to, 'year' => $year, 'q' => $q, 'who' => $who, 'drafts' => $drafts,
             'salesmen' => \App\Models\Salesman::everyone((int) $org['id']),
             'printView' => $request->string('print') === '1',
@@ -230,6 +231,9 @@ final class ReportController
         fputcsv($out, ['Total taxable amount', number_format($t['taxable'], 2, '.', '')]);
         fputcsv($out, ['Total VAT', number_format($t['vat'], 2, '.', '')]);
         fputcsv($out, ['Total with VAT', number_format($t['total'], 2, '.', '')]);
+        $pu = \App\Models\PurchaseInvoice::totals((int) $org['id'], $from, $to);
+        fputcsv($out, ['Purchases (input VAT)', $pu['count'], 'Before VAT', number_format($pu['taxable'], 2, '.', ''), 'VAT', number_format($pu['vat'], 2, '.', '')]);
+        fputcsv($out, ['Net VAT to pay (sales VAT - purchases VAT)', number_format($t['vat'] - $pu['vat'], 2, '.', '')]);
         fputcsv($out, ['Payments received', $t['received'], number_format($t['received_total'], 2, '.', '')]);
         fputcsv($out, ['  Cash', $t['cash'], number_format($t['cash_total'], 2, '.', '')]);
         fputcsv($out, ['  Bank transfer', $t['bank'], number_format($t['bank_total'], 2, '.', '')]);

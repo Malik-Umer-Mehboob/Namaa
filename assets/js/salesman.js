@@ -29,6 +29,8 @@
         name.value = btn.dataset.name || '';
         const iq = document.getElementById('edit_salesman_iqama');
         if (iq) iq.value = btn.dataset.iqama || '';
+        const wa = document.getElementById('edit_salesman_wa');
+        if (wa) wa.value = btn.dataset.wa || '';
         editDialog?.showModal();
         name.focus();
         name.select();

@@ -30,10 +30,24 @@ final class Billing
         return (float) ($period === 'yearly' ? $plan['price_yearly'] : $plan['price_monthly']);
     }
 
+    /**
+     * Lines on a package card: the core, the monthly invoice limit, the package's features
+     * (from the super admin's toggles), then any extra lines typed for the website.
+     */
     public static function features(array $plan, bool $arabic): array
     {
+        $lines = [];
+        if (array_key_exists('feature_keys', $plan) && $plan['feature_keys'] !== null) {
+            $limit = $plan['invoice_limit'] ?? null;
+            $lines[] = $arabic ? 'العملاء والمندوبون والأصناف (بدون حد)' : 'Customers, salesmen and items (unlimited)';
+            $lines[] = $arabic ? 'عروض الأسعار بدون حد' : 'Unlimited quotations';
+            $lines[] = $limit !== null
+                ? ($arabic ? $limit . ' فاتورة شهرياً مع زاتكا' : $limit . ' ZATCA invoices a month')
+                : ($arabic ? 'فواتير زاتكا بدون حد' : 'Unlimited ZATCA invoices');
+            $lines = array_merge($lines, \App\Services\Features::labels((array) json_decode((string) $plan['feature_keys'], true), $arabic));
+        }
         $text = (string) ($arabic && !empty($plan['features_ar']) ? $plan['features_ar'] : $plan['features_en']);
-        return array_values(array_filter(array_map('trim', explode("\n", $text))));
+        return array_values(array_unique(array_merge($lines, array_filter(array_map('trim', explode("\n", $text))))));
     }
 
     /** Free trial days for new sign-ups (TRIAL_DAYS in .env, default 14; 0 = no trial). */

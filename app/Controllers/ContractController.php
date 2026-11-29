@@ -95,7 +95,7 @@ final class ContractController
         $page = max(1, (int) $request->string('page', '1'));
         $result = Contract::paginate((int) $org['id'], $search, $page);
         View::render('contracts/papers', [
-            'title' => 'Contract paper',
+            'title' => 'Create new contract',
             'user' => $user,
             'organization' => $org,
             'contracts' => $result['rows'],
@@ -107,7 +107,7 @@ final class ContractController
             'contentCount' => count(ContractContent::all((int) $org['id'])),
             'breadcrumbs' => [
                 ['label' => 'Contract', 'href' => url('/contracts/papers')],
-                ['label' => 'Contract paper'],
+                ['label' => 'Create new contract'],
             ],
         ]);
     }
@@ -289,14 +289,14 @@ final class ContractController
         $org = Auth::requireCompleteSetup();
         $search = mb_substr($request->string('q'), 0, 100);
         View::render('contracts/prices', [
-            'title' => 'Salesman price list',
+            'title' => 'Salesman Contract Rates',
             'user' => $user,
             'organization' => $org,
             'salesmen' => ContractLedger::priceList((int) $org['id'], $search),
             'search' => $search,
             'breadcrumbs' => [
                 ['label' => 'Contract', 'href' => url('/contracts/papers')],
-                ['label' => 'Salesman price list'],
+                ['label' => 'Salesman Contract Rates'],
             ],
         ]);
     }
@@ -338,7 +338,7 @@ final class ContractController
         }
         $rows = $selected ? ContractLedger::contracts((int) $org['id'], (int) $selected['id'], $month === 'all' ? '' : $month, $status) : [];
         View::render('contracts/ledger', [
-            'title' => 'Contract paper ledger',
+            'title' => 'Contract Statement',
             'user' => $user,
             'organization' => $org,
             'salesmen' => $salesmen,
@@ -350,7 +350,7 @@ final class ContractController
             'status' => $status,
             'breadcrumbs' => [
                 ['label' => 'Contract', 'href' => url('/contracts/papers')],
-                ['label' => 'Contract paper ledger'],
+                ['label' => 'Contract Statement'],
             ],
         ]);
     }
@@ -361,7 +361,7 @@ final class ContractController
         $org = Auth::requireCompleteSetup();
         $id = (int) $request->string('id');
         $status = $request->string('status') === 'paid' ? 'paid' : 'pending';
-        if (ContractLedger::setPayment((int) $org['id'], $id, $status)) {
+        if (ContractLedger::setPayment((int) $org['id'], $id, $status, $request->string('method'), $request->string('paid_on'))) {
             AuditLog::record((int) $org['id'], (int) $user['id'], 'contract.payment', ['id' => $id, 'status' => $status], $request->ip);
             Session::toast('success', $status === 'paid' ? 'Marked as paid.' : 'Marked as pending.');
         } else {

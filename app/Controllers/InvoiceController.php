@@ -75,6 +75,7 @@ final class InvoiceController
     {
         $user = Auth::requireUser();
         $org = Auth::requireCompleteSetup();
+        $this->guardInvoiceLimit($org, $request);
 
         $invoice = [
             'invoice_type' => Invoice::TYPE_STANDARD,
@@ -108,6 +109,7 @@ final class InvoiceController
     {
         $user = Auth::requireUser();
         $org = Auth::requireCompleteSetup();
+        $this->guardInvoiceLimit($org, $request);
 
         $quotation = $this->convertibleQuotation((int) $org['id'], (int) $request->string('quotation_id'));
         $customer = Customer::find((int) $org['id'], (int) $quotation['customer_id']);
@@ -264,6 +266,9 @@ final class InvoiceController
     {
         $user = Auth::requireUser();
         $org = Auth::requireCompleteSetup();
+        if (!in_array($request->string('document_type'), ['credit_note', 'debit_note'], true)) {
+            $this->guardInvoiceLimit($org, $request);
+        }
 
         $input = $this->input($request);
 
@@ -878,5 +883,16 @@ final class InvoiceController
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode($data, JSON_UNESCAPED_UNICODE);
         exit;
+    }
+
+    /** Basic package: at most N invoices a month (drafts included). Credit / debit notes are not counted. */
+    private function guardInvoiceLimit(array $org, Request $request): void
+    {
+        if (\App\Services\Features::canCreateInvoice($org)) {
+            return;
+        }
+        $u = \App\Services\Features::invoiceUsage($org);
+        Session::toast('error', 'Your package allows ' . $u['limit'] . ' invoices a month and this month\'s ' . $u['limit'] . ' are used. Contact us to upgrade for unlimited invoices.');
+        redirect('/invoices');
     }
 }

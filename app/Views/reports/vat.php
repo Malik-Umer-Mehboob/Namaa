@@ -78,6 +78,9 @@ $period = $q > 0 ? 'Q' . $q . ' ' . $year : $from . ' to ' . $to;
     <div class="vr-box"><small>Taxable amount</small><b>SAR <?= e($money($t['taxable'])) ?></b><span>after credit notes</span></div>
     <div class="vr-box is-vat"><small>Total VAT</small><b>SAR <?= e($money($t['vat'])) ?></b><span>for the VAT return</span></div>
     <div class="vr-box"><small>Total with VAT</small><b>SAR <?= e($money($t['total'])) ?></b><span><?= e($period) ?></span></div>
+    <?php $pu = $purchases ?? ['count' => 0, 'vat' => 0.0, 'taxable' => 0.0]; ?>
+    <div class="vr-box"><small>Purchases VAT (input)</small><b>SAR <?= e($money((float) $pu['vat'])) ?></b><span><?= (int) $pu['count'] ?> purchase invoices · SAR <?= e($money((float) $pu['taxable'])) ?> before VAT</span></div>
+    <div class="vr-box is-net"><small>Net VAT to pay</small><b>SAR <?= e($money($t['vat'] - (float) $pu['vat'])) ?></b><span>sales VAT − purchases VAT</span></div>
     <div class="vr-box is-ok"><small>Payment received</small><b>SAR <?= e($money($t['received_total'])) ?></b><span>Cash <?= (int) $t['cash'] ?> · SAR <?= e($money($t['cash_total'])) ?> · Bank <?= (int) $t['bank'] ?> · SAR <?= e($money($t['bank_total'])) ?></span></div>
     <div class="vr-box is-due"><small>Not received</small><b>SAR <?= e($money($t['not_received_total'])) ?></b><span><?= (int) $t['not_received'] ?> invoices</span></div>
 </div>

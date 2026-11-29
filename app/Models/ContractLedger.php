@@ -111,7 +111,7 @@ final class ContractLedger
         }
         $stmt = Database::pdo()->prepare(
             "SELECT c.id, c.contract_number, c.customer_name, c.content_title, c.contract_type, c.start_date, c.end_date,
-                    c.duration_years, c.salesman_price, c.amount, c.payment_status, c.paid_at, c.created_at,
+                    c.duration_years, c.salesman_price, c.amount, c.payment_status, c.paid_at, c.payment_method, c.created_at,
                     s.contract_price AS current_price
              FROM contracts c JOIN salesmen s ON s.id = c.salesman_id
              WHERE $where ORDER BY c.created_at DESC, c.id DESC"
@@ -149,8 +149,10 @@ final class ContractLedger
     }
 
     /** Marks a contract paid (locking its price and amount) or back to pending. */
-    public static function setPayment(int $organizationId, int $contractId, string $status): bool
+    public static function setPayment(int $organizationId, int $contractId, string $status, string $method = 'cash', ?string $paidOn = null): bool
     {
+        $method = $method === 'bank' ? 'bank' : 'cash';
+        $paidAt = $paidOn && \DateTime::createFromFormat('!Y-m-d', $paidOn) && $paidOn <= date('Y-m-d') ? $paidOn . ' 12:00:00' : date('Y-m-d H:i:s');
         $stmt = Database::pdo()->prepare(
             'SELECT c.*, s.contract_price AS current_price FROM contracts c LEFT JOIN salesmen s ON s.id = c.salesman_id
              WHERE c.id = ? AND c.organization_id = ? AND c.deleted_at IS NULL'
@@ -164,8 +166,8 @@ final class ContractLedger
             $amount = self::amount($c);
             $price = $c['salesman_price'] ?? $c['current_price'];
             Database::pdo()->prepare(
-                "UPDATE contracts SET payment_status = 'paid', paid_at = NOW(), salesman_price = ?, amount = ? WHERE id = ? AND organization_id = ?"
-            )->execute([$price, $amount, $contractId, $organizationId]);
+                "UPDATE contracts SET payment_status = 'paid', paid_at = ?, payment_method = ?, salesman_price = ?, amount = ? WHERE id = ? AND organization_id = ?"
+            )->execute([$paidAt, $method, $price, $amount, $contractId, $organizationId]);
         } else {
             Database::pdo()->prepare("UPDATE contracts SET payment_status = 'pending', paid_at = NULL WHERE id = ? AND organization_id = ?")
                 ->execute([$contractId, $organizationId]);

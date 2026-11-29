@@ -105,6 +105,7 @@ $menu = static function (array $d) use ($icon): void {
             </div>
         </header>
         <div class="wf-panel-actions">
+            <?php $waType = 'delivery'; $waId = (int) $open['id']; include VIEW_PATH . '/partials/wa_button.php'; ?>
             <a class="btn btn-secondary" href="<?= e(url('/delivery-notes/edit?id=' . (int) $open['id'])) ?>">Edit</a>
             <button type="button" class="btn btn-secondary" data-print-url="<?= e(url('/delivery-notes/view?id=' . (int) $open['id'] . '')) ?>"><?= $icon('print') ?> Print</button>
             <button type="button" class="btn btn-primary" data-pdf-url="<?= e(url('/delivery-notes/view?id=' . (int) $open['id'] . '&pdf=1')) ?>"><span data-pdf-label>Download PDF</span></button>

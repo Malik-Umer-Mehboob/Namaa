@@ -15,6 +15,8 @@ $open = $open ?? null;
 // quotation, purchase_order or proforma (purchase orders / proforma invoices are made from Mode 1 quotations).
 $kind = $kind ?? 'quotation';
 $isQuote = $kind === 'quotation';
+$fOrg = \App\Core\Auth::organization();
+$fOn = static fn (string $k): bool => \App\Services\Features::on($fOrg, $k);
 $listUrl = url(\App\Controllers\QuotationController::kindPath($kind));
 $docTitle = \App\Models\Quotation::KINDS[$kind][0];
 $query = static function (array $extra) use ($search, $salesmanId, $mode, $listUrl): string {
@@ -35,7 +37,7 @@ $pageClass = 'is-flush' . ($open ? ' is-split' : '');
 $topActions = $open || !$isQuote ? '' : '<a class="btn btn-primary" href="' . e($createUrl) . '">Create</a>';
 
 // The ⋮ menu of one quotation (list rows and the side panel share it).
-$menu = static function (array $q) use ($icon, $mode, $isQuote): void {
+$menu = static function (array $q) use ($icon, $mode, $isQuote, $fOn): void {
     ?>
     <div class="row-menu" data-row-menu>
         <button type="button" class="icon-action" data-row-menu-toggle aria-haspopup="menu" aria-expanded="false" title="More actions" aria-label="More actions for <?= e($q['quote_number']) ?>"><?= $icon('more') ?></button>
@@ -43,7 +45,7 @@ $menu = static function (array $q) use ($icon, $mode, $isQuote): void {
             <a role="menuitem" href="<?= e(url('/quotations/edit?id=' . (int) $q['id'])) ?>"><span class="mi"><?= $icon('edit') ?>Edit</span></a>
             <?php if ($mode === 1 && $isQuote): ?>
                 <a role="menuitem" href="<?= e(url('/invoices/convert?quotation_id=' . (int) $q['id'])) ?>"><span class="mi"><?= $icon('invoice') ?>To invoice</span></a>
-                <?php foreach (['purchase_order' => 'To purchase order', 'proforma' => 'To proforma invoice'] as $toKind => $toLabel): ?>
+                <?php foreach ($fOn('po_proforma') ? ['purchase_order' => 'To purchase order', 'proforma' => 'To proforma invoice'] : [] as $toKind => $toLabel): ?>
                 <form method="post" action="<?= e(url('/quotations/convert')) ?>" data-confirm="<?= e($toLabel . ': make a copy of ' . $q['quote_number'] . '? The quotation stays as it is.') ?>" data-confirm-ok="Convert">
                     <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $q['id'] ?>"><input type="hidden" name="kind" value="<?= e($toKind) ?>">
                     <button type="submit" role="menuitem"><span class="mi"><?= $icon('paper') ?><?= e($toLabel) ?></span></button>
@@ -53,7 +55,7 @@ $menu = static function (array $q) use ($icon, $mode, $isQuote): void {
             <?php else: ?>
                 <button type="button" role="menuitem" disabled><span class="mi"><?= $icon('invoice') ?>To invoice</span><small>Mode 1 only</small></button>
             <?php endif; ?>
-            <a role="menuitem" href="<?= e(url('/delivery-notes/create?from=quotation&id=' . (int) $q['id'])) ?>"><span class="mi"><?= $icon('paper') ?>To delivery note</span></a>
+            <?php if ($fOn('delivery_notes')): ?><a role="menuitem" href="<?= e(url('/delivery-notes/create?from=quotation&id=' . (int) $q['id'])) ?>"><span class="mi"><?= $icon('paper') ?>To delivery note</span></a><?php endif; ?>
             <div class="menu-sep" role="separator"></div>
             <button type="button" role="menuitem" data-print-url="<?= e(url('/quotations/view?id=' . (int) $q['id'] . '')) ?>"><span class="mi"><?= $icon('print') ?>Print</span></button>
             <button type="button" role="menuitem" data-download-pdf data-url="<?= e(url('/quotations/view?id=' . (int) $q['id'] . '&pdf=1')) ?>"><span class="mi"><?= $icon('download') ?>Download PDF</span><small data-pdf-state></small></button>
@@ -105,7 +107,7 @@ $dateCell = static function (array $q): string {
             </select>
             <?php if ($salesmanId > 0): ?><a class="wf-chip-clear" href="<?= e($query(['salesman' => ''])) ?>" aria-label="Clear salesman"><?= $icon('close', 14) ?></a><?php endif; ?>
         </label>
-        <?php if ($isQuote): ?>
+        <?php if ($isQuote && $fOn('quote_modes')): ?>
         <nav class="wf-seg" aria-label="Quotation mode">
             <a href="<?= e(url('/quotations')) ?>" class="<?= $mode === 1 ? 'is-on' : '' ?>" title="Price on every line">Mode 1</a>
             <a href="<?= e(url('/quotations?mode=2')) ?>" class="<?= $mode === 2 ? 'is-on' : '' ?>" title="Free quantity, optional prices">Mode 2</a>
@@ -188,6 +190,7 @@ $dateCell = static function (array $q): string {
             </div>
         </header>
         <div class="wf-panel-actions">
+            <?php $waType = 'quotation'; $waId = (int) $open['id']; include VIEW_PATH . '/partials/wa_button.php'; ?>
             <a class="btn btn-secondary" href="<?= e(url('/quotations/edit?id=' . (int) $open['id'])) ?>">Edit</a>
             <?php if ((int) $open['quote_mode'] === 1 && $isQuote): ?>
                 <a class="btn btn-primary" href="<?= e(url('/invoices/convert?quotation_id=' . (int) $open['id'])) ?>"><?= $icon('invoice') ?> To invoice</a>

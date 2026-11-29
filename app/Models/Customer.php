@@ -111,4 +111,12 @@ final class Customer
         }
         return $out;
     }
+
+    /** Mobile / WhatsApp number of a customer (optional). */
+    public static function setPhone(int $organizationId, int $id, string $phone): void
+    {
+        $phone = mb_substr(trim(preg_replace('/[^\d+ ]/', '', $phone) ?? ''), 0, 25);
+        Database::pdo()->prepare('UPDATE customers SET phone = ? WHERE id = ? AND organization_id = ?')
+            ->execute([$phone !== '' ? $phone : null, $id, $organizationId]);
+    }
 }

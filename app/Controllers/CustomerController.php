@@ -89,6 +89,7 @@ final class CustomerController
         }
 
         $id = Customer::create((int) $org['id'], $result['data']);
+        \App\Models\Customer::setPhone((int) $org['id'], (int) $id, $request->string('phone'));
         AuditLog::record((int) $org['id'], (int) $user['id'], 'customer.created', ['customer_id' => $id], $request->ip);
 
         Session::toast('success', 'Customer added.');
@@ -143,6 +144,7 @@ final class CustomerController
         }
 
         Customer::update((int) $org['id'], $id, $result['data']);
+        \App\Models\Customer::setPhone((int) $org['id'], $id, $request->string('phone'));
         AuditLog::record((int) $org['id'], (int) $user['id'], 'customer.updated', ['customer_id' => $id], $request->ip);
 
         Session::toast('success', 'Customer updated.');

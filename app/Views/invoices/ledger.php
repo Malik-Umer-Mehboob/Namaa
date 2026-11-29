@@ -20,7 +20,7 @@ $back = '/invoices/ledger?' . http_build_query(array_filter(['salesman' => $sele
 $monthLabel = $month === 'all' ? 'All time' : date('F Y', strtotime($month . '-01'));
 ?>
 <div class="cr-head">
-    <h1>Salesman Invoice Ledger</h1>
+    <h1>Invoice Statement</h1>
     <p>Issued invoices of each salesman: the company's share and the salesman's share, paid or pending.</p>
 </div>
 

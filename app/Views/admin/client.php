@@ -164,6 +164,37 @@ $docUrl = static fn (int $docId) => url(admin_path('/clients/document')) . '?' .
 <?php endif; ?>
 
 <?php if ($tab === 'account'): ?>
+<?php
+// Package of this client and extra features switched on for him (paid separately).
+$plansAll = \App\Models\Billing::plans(false);
+$extra = (array) json_decode((string) ($org['extra_features'] ?? '[]'), true);
+$pkg = \App\Services\Features::forOrganization($org);
+$usage = \App\Services\Features::invoiceUsage($org);
+?>
+<section class="card ad-pkg">
+    <h2>Package &amp; features</h2>
+    <form method="post" action="<?= e(url(admin_path('/clients/features'))) ?>" data-busy>
+        <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
+        <div class="ad-pkg-top">
+            <label>Package
+                <select name="plan_id">
+                    <option value="">No package (everything)</option>
+                    <?php foreach ($plansAll as $pl): ?><option value="<?= (int) $pl['id'] ?>" <?= (int) ($org['plan_id'] ?? 0) === (int) $pl['id'] ? 'selected' : '' ?>><?= e((string) $pl['name_en']) ?></option><?php endforeach; ?>
+                </select>
+            </label>
+            <span class="ad-pkg-usage">Invoices this month: <b><?= (int) $usage['used'] ?><?= $usage['limit'] !== null ? ' / ' . (int) $usage['limit'] : ' (unlimited)' ?></b></span>
+        </div>
+        <p class="muted">Features from the package are marked <span class="ad-badge ad-active">In package</span>. Switch on <b>extra features</b> for this client only (charged separately).</p>
+        <div class="ad-feat-grid">
+            <?php foreach (\App\Services\Features::ALL as $fk => [$fl]): ?>
+                <?php $inPkg = in_array($fk, $pkg['features'], true) && !in_array($fk, $extra, true); ?>
+                <label class="ad-toggle"><input type="checkbox" name="extra[]" value="<?= e($fk) ?>" <?= in_array($fk, $extra, true) ? 'checked' : '' ?>><span class="ad-sw"></span><?= e($fl) ?><?php if ($inPkg): ?> <span class="ad-badge ad-active">In package</span><?php endif; ?></label>
+            <?php endforeach; ?>
+            <label class="ad-toggle"><input type="checkbox" name="extra[]" value="unlimited_invoices" <?= in_array('unlimited_invoices', $extra, true) ? 'checked' : '' ?>><span class="ad-sw"></span>Unlimited invoices (no monthly limit)</label>
+        </div>
+        <div class="ad-plan-foot"><button class="btn btn-primary btn-sm" type="submit">Save package &amp; features</button></div>
+    </form>
+</section>
 <div class="ad-grid ad-grid-2">
     <section class="card">
         <h2>Account</h2>

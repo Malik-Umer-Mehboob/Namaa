@@ -20,10 +20,27 @@
                 <label>Yearly (SAR)<input name="price_yearly" value="<?= e((string) $p['price_yearly']) ?>" inputmode="decimal" required></label>
                 <label>Order<input name="sort_order" value="<?= (int) $p['sort_order'] ?>" inputmode="numeric"></label>
             </div>
-            <div class="ad-plan-row">
-                <label class="ad-wide">Features (English, one per line)<textarea name="features_en" rows="4"><?= e((string) $p['features_en']) ?></textarea></label>
-                <label class="ad-wide">Features (Arabic, one per line)<textarea name="features_ar" rows="4" dir="rtl"><?= e((string) $p['features_ar']) ?></textarea></label>
+            <?php
+            // Package features: switched on = in this package. Basic always has the core
+            // (dashboard, customers, salesmen, items, Mode 1 quotations, invoices with ZATCA).
+            $keys = $p['feature_keys'] !== null ? (array) json_decode((string) $p['feature_keys'], true) : array_keys(\App\Services\Features::ALL);
+            ?>
+            <div class="ad-feat">
+                <div class="ad-feat-head"><strong>Features in this package</strong>
+                    <label class="ad-limit">Invoices per month <input name="invoice_limit" value="<?= $p['invoice_limit'] !== null ? (int) $p['invoice_limit'] : '' ?>" inputmode="numeric" placeholder="Unlimited"></label></div>
+                <div class="ad-feat-grid">
+                    <?php foreach (\App\Services\Features::ALL as $fk => [$fl]): ?>
+                        <label class="ad-toggle"><input type="checkbox" name="features[]" value="<?= e($fk) ?>" <?= in_array($fk, $keys, true) ? 'checked' : '' ?>><span class="ad-sw"></span><?= e($fl) ?></label>
+                    <?php endforeach; ?>
+                </div>
             </div>
+            <details class="ad-more-text">
+                <summary>Extra lines for the website card (optional)</summary>
+                <div class="ad-plan-row">
+                    <label class="ad-wide">Features (English, one per line)<textarea name="features_en" rows="3"><?= e((string) $p['features_en']) ?></textarea></label>
+                    <label class="ad-wide">Features (Arabic, one per line)<textarea name="features_ar" rows="3" dir="rtl"><?= e((string) $p['features_ar']) ?></textarea></label>
+                </div>
+            </details>
             <div class="ad-plan-foot">
                 <label class="ad-check"><input type="checkbox" name="is_featured" value="1" <?= (int) $p['is_featured'] === 1 ? 'checked' : '' ?>> Most popular</label>
                 <label class="ad-check"><input type="checkbox" name="is_active" value="1" <?= (int) $p['is_active'] === 1 ? 'checked' : '' ?>> Shown on the website</label>

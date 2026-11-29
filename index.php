@@ -34,6 +34,10 @@ use App\Controllers\ItemController;
 use App\Controllers\MemoBookController;
 use App\Controllers\LandingController;
 use App\Controllers\CashVoucherController;
+use App\Controllers\LetterController;
+use App\Controllers\ShareController;
+use App\Controllers\StatementController;
+use App\Controllers\PurchaseController;
 use App\Controllers\SiteApiController;
 
 $router = new Router();
@@ -130,6 +134,22 @@ $router->get('/items/suggest', [QuotationController::class, 'itemSuggest']);
 $router->get('/items', [ItemController::class, 'index']);
 $router->get('/memo-books', [MemoBookController::class, 'index']);
 $router->get('/cash-vouchers', [CashVoucherController::class, 'index']);
+$router->get('/purchases', [PurchaseController::class, 'index']);
+$router->get('/purchases/edit', [PurchaseController::class, 'form']);
+$router->post('/purchases', [PurchaseController::class, 'store']);
+$router->post('/purchases/delete', [PurchaseController::class, 'delete']);
+$router->get('/purchases/file', [PurchaseController::class, 'file']);
+$router->post('/purchases/scan-link', [PurchaseController::class, 'scanLink']);
+$router->get('/purchases/scan-status', [PurchaseController::class, 'scanStatus']);
+$router->get('/purchases/scan-file', [PurchaseController::class, 'scanFileGet']);
+$router->get('/scan', [PurchaseController::class, 'phonePage']);
+$router->post('/scan', [PurchaseController::class, 'phoneUpload']);
+$router->get('/share', [ShareController::class, 'show']);
+$router->post('/share/whatsapp', [ShareController::class, 'whatsapp']);
+$router->get('/letters', [LetterController::class, 'index']);
+$router->get('/letters/edit', [LetterController::class, 'form']);
+$router->post('/letters', [LetterController::class, 'store']);
+$router->get('/letters/view', [LetterController::class, 'view']);
 $router->post('/cash-vouchers', [CashVoucherController::class, 'store']);
 $router->get('/cash-vouchers/voucher', [CashVoucherController::class, 'voucher']);
 $router->post('/memo-books', [MemoBookController::class, 'store']);
@@ -161,6 +181,8 @@ $router->get('/reports', [ReportController::class, 'index']);
 $router->get('/reports/invoice', [ReportController::class, 'invoice']);
 $router->get('/reports/export', [ReportController::class, 'export']);
 $router->get('/reports/vat', [ReportController::class, 'vat']);
+$router->get('/reports/statement/contracts', [StatementController::class, 'contracts']);
+$router->get('/reports/statement/invoices', [StatementController::class, 'invoices']);
 $router->get('/reports/vat/export', [ReportController::class, 'vatExport']);
 $router->get('/settings', [SettingsController::class, 'index']);
 $router->get('/settings/profile', [ProfileController::class, 'edit']);
@@ -181,6 +203,7 @@ if (admin_enabled()) {
     $router->get(admin_path('/clients/view'), [AdminController::class, 'view']);
     $router->post(admin_path('/clients/account'), [AdminController::class, 'account']);
     $router->post(admin_path('/clients/toggle'), [AdminController::class, 'toggle']);
+    $router->post(admin_path('/clients/features'), [AdminController::class, 'features']);
     $router->post(admin_path('/clients/user-password'), [AdminController::class, 'userPassword']);
     $router->post(admin_path('/clients/impersonate'), [AdminController::class, 'impersonate']);
     $router->post(admin_path('/impersonate/stop'), [AdminController::class, 'stopImpersonate']);
@@ -220,5 +243,23 @@ $router->post('/memo-books/update', [MemoBookController::class, 'update']);
 $router->get('/media/footer-qr', [MediaController::class, 'footerQr']);
 $router->get('/settings/contract-footer', [ContractFooterController::class, 'edit']);
 $router->post('/settings/contract-footer', [ContractFooterController::class, 'update']);
+
+// Package gate: pages of features that are not in the company's package (Basic / Premium / Advanced).
+(static function (): void {
+    $path = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
+    $base = rtrim((string) parse_url(url(''), PHP_URL_PATH), '/');
+    if ($base !== '' && str_starts_with($path, $base)) {
+        $path = substr($path, strlen($base)) ?: '/';
+    }
+    if (!\App\Core\Auth::check()) {
+        return;
+    }
+    $key = \App\Services\Features::forPath($path, $_GET);
+    $org = $key !== null ? \App\Core\Auth::organization() : null;
+    if ($key !== null && $org && !\App\Services\Features::on($org, $key)) {
+        \App\Core\Session::toast('error', '"' . \App\Services\Features::ALL[$key][0] . '" is not in your package. Contact us to upgrade or to add this feature.');
+        redirect('/dashboard');
+    }
+})();
 
 $router->dispatch(Request::capture());

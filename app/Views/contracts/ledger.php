@@ -20,7 +20,7 @@ $back = '/contracts/ledger?' . http_build_query(array_filter(['salesman' => $sel
 $monthLabel = $month === 'all' ? 'All time' : date('F Y', strtotime($month . '-01'));
 ?>
 <div class="cr-head">
-    <h1>Salesman Contract Paper Ledger</h1>
+    <h1>Contract Statement</h1>
     <p>Contracts each salesman brought, and the amount due for them: paid or pending.</p>
 </div>
 
@@ -82,7 +82,7 @@ $monthLabel = $month === 'all' ? 'All time' : date('F Y', strtotime($month . '-0
                             <td dir="rtl"><?= e(Contract::durationArabic(ContractLedger::years($r))) ?></td>
                             <td dir="auto"><?= $r['contract_type'] ? e((string) $r['contract_type']) : '<span class="wf-muted">—</span>' ?></td>
                             <td class="num wf-amount"><?= $amount !== null ? $money($amount) : '<span class="wf-muted">No price</span>' ?></td>
-                            <td><span class="cr-pill <?= $paid ? 'is-active' : 'is-amber' ?>"><?= $paid ? 'Paid' : 'Pending' ?></span><?php if ($paid && $r['paid_at']): ?><div class="wf-sub"><?= e(date('M j, Y', strtotime((string) $r['paid_at']))) ?></div><?php endif; ?></td>
+                            <td><span class="cr-pill <?= $paid ? 'is-active' : 'is-amber' ?>"><?= $paid ? 'Paid' : 'Pending' ?></span><?php if ($paid && $r['paid_at']): ?><div class="wf-sub"><?= e(date('M j, Y', strtotime((string) $r['paid_at']))) ?><?= !empty($r['payment_method']) ? ' · ' . ($r['payment_method'] === 'bank' ? 'Bank' : 'Cash') : '' ?></div><?php endif; ?></td>
                             <td class="col-actions">
                                 <form method="post" action="<?= e(url('/contracts/ledger/payment')) ?>">
                                     <?= csrf_field() ?>
@@ -96,7 +96,11 @@ $monthLabel = $month === 'all' ? 'All time' : date('F Y', strtotime($month . '-0
                                             <a class="cr-btn" href="<?= e(url('/contracts/prices')) ?>" title="This salesman has no contract price yet">Set price first</a>
                                         <?php else: ?>
                                             <input type="hidden" name="status" value="paid">
-                                            <button class="cr-btn is-green" type="submit">Mark paid</button>
+                                            <span class="cl-pay">
+                                                <input type="date" name="paid_on" value="<?= e(date('Y-m-d')) ?>" max="<?= e(date('Y-m-d')) ?>" aria-label="Date paid">
+                                                <select name="method" aria-label="Paid by"><option value="cash">Cash</option><option value="bank">Bank</option></select>
+                                                <button class="cr-btn is-green" type="submit">Mark paid</button>
+                                            </span>
                                         <?php endif; ?>
                                     <?php endif; ?>
                                 </form>
