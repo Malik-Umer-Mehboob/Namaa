@@ -32,6 +32,12 @@ final class Database
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES => false,
             ]);
+            // Same clock as PHP (Saudi time): NOW() / CURDATE() in SQL then agree with "today" on the pages,
+            // also when the database server runs in UTC (e.g. Hostinger).
+            try {
+                self::$pdo->exec("SET time_zone = '" . date('P') . "'");
+            } catch (PDOException) {
+            }
         } catch (PDOException $e) {
             throw new RuntimeException('Unable to connect to the database.');
         }

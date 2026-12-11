@@ -17,7 +17,7 @@
         </div>
         <div class="auth-links">
             <span class="hint login-keep">You stay signed in on this device until you press Sign out.</span>
-            <a href="<?= e(url('/forgot-password')) ?>">Forgot password</a>
+            <a class="login-forgot" href="<?= e(url('/forgot-password')) ?>">Forgot password</a>
         </div>
         <button class="btn btn-primary" type="submit">Sign in</button>
         <p class="hint" style="text-align:center">Need an account? <a href="<?= e(url('/register')) ?>">Create account</a></p>

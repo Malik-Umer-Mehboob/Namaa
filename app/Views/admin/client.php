@@ -20,6 +20,7 @@ $docUrl = static fn (int $docId) => url(admin_path('/clients/document')) . '?' .
 <div class="page-head page-head-row">
     <div>
         <h1 dir="auto"><?= e(AdminClients::name($org)) ?> <span class="ad-badge ad-<?= e($state) ?>"><?= e(ucfirst($state)) ?></span></h1>
+        <?php if (\App\Services\Tenancy::enabled()): ?><p class="muted" dir="ltr">🌐 Address: <b><?= e(\App\Services\Tenancy::slugFor($org)) ?>.<?= e(\App\Services\Tenancy::mainHost()) ?></b></p><?php endif; ?>
         <p>Client #<?= $id ?> · created <?= e((string) $org['created_at']) ?><?= !empty($org['company_name_ar']) ? ' · ' . e((string) $org['company_name_ar']) : '' ?></p>
     </div>
     <div class="ad-head-actions">
@@ -171,6 +172,54 @@ $extra = (array) json_decode((string) ($org['extra_features'] ?? '[]'), true);
 $pkg = \App\Services\Features::forOrganization($org);
 $usage = \App\Services\Features::invoiceUsage($org);
 ?>
+<?php
+// Owner (sign-in) of this client: the super admin can change name, username, e-mail, mobile and password.
+$ownSt = \App\Core\Database::pdo()->prepare('SELECT u.* FROM users u JOIN organization_users ou ON ou.user_id = u.id WHERE ou.organization_id = ? ORDER BY ou.id LIMIT 1');
+$ownSt->execute([(int) $org['id']]);
+$owner = $ownSt->fetch() ?: null;
+$coName = (string) ($org['company_name_en'] ?: $org['company_name_ar']);
+?>
+<?php if ($owner): ?>
+<section class="card ad-owner">
+    <h2>Sign-in details</h2>
+    <p class="muted">The client cannot change the e-mail or username from his own profile; change them here. He signs in with the e-mail <b>or</b> the username.</p>
+    <form method="post" action="<?= e(url(admin_path('/clients/owner'))) ?>" class="ad-owner-form" data-busy autocomplete="off">
+        <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="user_id" value="<?= (int) $owner['id'] ?>">
+        <label>Contact person name<input name="contact_person_name" value="<?= e((string) $owner['contact_person_name']) ?>" required maxlength="150"></label>
+        <label>Username<input name="username" value="<?= e((string) $owner['username']) ?>" required maxlength="40" dir="ltr"></label>
+        <label>E-mail<input type="email" name="email" value="<?= e((string) $owner['email']) ?>" required dir="ltr"></label>
+        <label>Mobile<input name="mobile_number" value="<?= e((string) $owner['mobile_number']) ?>" dir="ltr" placeholder="+9665XXXXXXXX"></label>
+        <label class="ad-wide">New password <small>(leave empty to keep the current one)</small><input type="password" name="new_password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></label>
+        <div class="ad-plan-foot"><button class="btn btn-primary btn-sm" type="submit">Save sign-in details</button></div>
+    </form>
+</section>
+<?php endif; ?>
+
+<section class="card ad-danger">
+    <h2>Data &amp; delete</h2>
+    <div class="ad-danger-row">
+        <div><strong>Backup</strong><p class="muted">Download every record of this company (customers, documents, contracts…) as a file. Do this before clearing or deleting.</p></div>
+        <a class="btn btn-secondary btn-sm" href="<?= e(url(admin_path('/clients/backup?id=' . $id))) ?>">Download backup</a>
+    </div>
+    <div class="ad-danger-row">
+        <div><strong>Clear all data (fresh start)</strong><p class="muted">Removes customers, salesmen, products, quotations, purchase orders, proforma and tax invoices, delivery notes, contracts, memo books, cash vouchers, purchases and letters. <b>Kept:</b> company settings (name, CR, VAT, address, logo, stamps), users, subscription and the ZATCA connection; invoice numbers and the ZATCA chain continue.</p></div>
+        <form method="post" action="<?= e(url(admin_path('/clients/clear-data'))) ?>" class="ad-confirm-form" data-confirm="Remove ALL data of <?= e($coName) ?>? This cannot be undone." data-confirm-ok="Clear all data" data-confirm-danger="1">
+            <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
+            <input name="confirm_name" placeholder="Type the company name to confirm" required>
+            <button class="btn btn-danger btn-sm" type="submit">Clear all data</button>
+        </form>
+    </div>
+    <div class="ad-danger-row is-red">
+        <div><strong>Delete this client permanently</strong><p class="muted">Removes the company completely: all data, settings, ZATCA connection, users and files. It cannot be undone.</p></div>
+        <form method="post" action="<?= e(url(admin_path('/clients/delete'))) ?>" class="ad-confirm-form" data-confirm="Delete <?= e($coName) ?> and everything in it permanently?" data-confirm-ok="Delete permanently" data-confirm-danger="1">
+            <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
+            <input name="confirm_name" placeholder="Type the company name to confirm" required>
+            <button class="btn btn-danger btn-sm" type="submit">Delete client</button>
+        </form>
+    </div>
+    <p class="muted ad-name-hint">Company name: <b dir="auto"><?= e($coName) ?></b></p>
+</section>
+
 <section class="card ad-pkg">
     <h2>Package &amp; features</h2>
     <form method="post" action="<?= e(url(admin_path('/clients/features'))) ?>" data-busy>

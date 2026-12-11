@@ -135,6 +135,7 @@ final class AdminController
             'retryLastRun' => ZatcaHealth::lastRetryRun(),
             'revenue' => \App\Models\Billing::revenue(),
             'subCounts' => array_count_values(array_column(\App\Models\Billing::subscriptions(), 'status')),
+            'cash' => (static function () { try { \App\Models\ClientBilling::runAuto(); return \App\Models\ClientBilling::totals(); } catch (\Throwable) { return null; } })(),
         ], 'layouts/admin');
     }
 
@@ -152,6 +153,7 @@ final class AdminController
             'company_name' => $request->string('company_name'),
             'contact_person_name' => $request->string('contact_person_name'),
             'email' => $request->string('email'),
+            'username' => strtolower(trim($request->string('username'))),
             'mobile_country' => '+966',
             'mobile_number' => $request->string('mobile_number'),
             'password' => (string) $request->input('password', ''),
@@ -175,7 +177,7 @@ final class AdminController
         try {
             $userId = User::create([
                 'contact_person_name' => trim($input['contact_person_name']),
-                'username' => User::uniqueUsername(explode('@', $email)[0] ?: 'user'),
+                'username' => $input['username'],
                 'email' => $email,
                 'mobile_number' => PhoneNormalizer::normalize($input['mobile_number']),
                 'password_hash' => password_hash($input['password'], PASSWORD_DEFAULT),
@@ -186,6 +188,11 @@ final class AdminController
                 'country_code' => 'SA',
             ]);
             Organization::attachUser($orgId, $userId, 'owner');
+            // The company's own web address comes from the username and never changes.
+            try {
+                $pdo->prepare('UPDATE organizations SET subdomain = ? WHERE id = ?')->execute([$input['username'], $orgId]);
+            } catch (\PDOException) {
+            }
             AdminClients::updateAccount($orgId, true, $endsAt, '');
             $pdo->commit();
         } catch (\Throwable $e) {
@@ -435,6 +442,24 @@ final class AdminController
         redirect(admin_path('/settings'));
     }
 
+    /** Client addresses (subdomains) on / off. */
+    public function subdomains(Request $request): void
+    {
+        $admin = AdminAuth::require();
+        $on = $request->string('on') === '1';
+        \App\Core\Database::pdo()->prepare('INSERT INTO site_settings (setting_key, setting_value, updated_at) VALUES (?, ?, NOW())
+            ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()')->execute(['tenant_subdomains', $on ? '1' : '0']);
+        if ($on) {
+            // Every company gets its address now (from its username), so the list can show it.
+            foreach (\App\Core\Database::pdo()->query('SELECT * FROM organizations WHERE subdomain IS NULL')->fetchAll() as $o) {
+                \App\Services\Tenancy::slugFor($o);
+            }
+        }
+        SuperAdmin::log((int) $admin['id'], null, 'settings.subdomains', $on ? 'on' : 'off', $request->ip);
+        Session::toast('success', $on ? 'Client addresses are ON. Clients are moved to their own address when they sign in.' : 'Client addresses are OFF. Everyone uses the main address.');
+        redirect(admin_path('/settings'));
+    }
+
     /** Approve or reject a company that signed up. */
     public function approval(Request $request): void
     {
@@ -480,6 +505,116 @@ final class AdminController
         SuperAdmin::log((int) $admin['id'], (int) $org['id'], 'client.account_saved', ($active ? 'active' : 'blocked') . ', ends ' . ($endsAt ?? 'never'), $request->ip);
         Session::toast('success', 'Account saved.');
         redirect(admin_path('/clients/view?tab=account&id=') . (int) $org['id']);
+    }
+
+    /** Owner of a client: name, username, e-mail, mobile and (optionally) a new password. */
+    public function owner(Request $request): void
+    {
+        $admin = AdminAuth::require();
+        $org = $this->client((int) $request->string('id'));
+        $back = admin_path('/clients/view?tab=account&id=') . (int) $org['id'];
+        $pdo = \App\Core\Database::pdo();
+        $uid = (int) $request->string('user_id');
+        $chk = $pdo->prepare('SELECT u.* FROM users u JOIN organization_users ou ON ou.user_id = u.id WHERE u.id = ? AND ou.organization_id = ?');
+        $chk->execute([$uid, (int) $org['id']]);
+        $user = $chk->fetch();
+        if (!$user) {
+            Session::toast('error', 'User not found for this client.');
+            redirect($back);
+        }
+        $name = trim(mb_substr($request->string('contact_person_name'), 0, 150));
+        $username = mb_strtolower(trim($request->string('username')));
+        $email = mb_strtolower(trim($request->string('email')));
+        $mobileRaw = trim($request->string('mobile_number'));
+        $mobile = $mobileRaw === '' ? null : \App\Services\PhoneNormalizer::normalize($mobileRaw);
+        $password = $request->string('new_password');
+        $errors = [];
+        if ($name === '') { $errors[] = 'Enter the contact person name.'; }
+        if (!preg_match('/^[a-z0-9._-]{3,40}$/', $username)) { $errors[] = 'Username: 3 to 40 letters, digits, dot, dash or underscore.'; }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { $errors[] = 'Enter a valid e-mail.'; }
+        if ($mobileRaw !== '' && $mobile === null) { $errors[] = 'Enter a valid Saudi mobile number (+9665XXXXXXXX).'; }
+        if ($password !== '' && strlen($password) < 8) { $errors[] = 'The new password needs at least 8 characters.'; }
+        $dup = $pdo->prepare('SELECT username, email FROM users WHERE (username = ? OR email = ?) AND id <> ? LIMIT 1');
+        $dup->execute([$username, $email, $uid]);
+        if ($d = $dup->fetch()) {
+            $errors[] = ($d['username'] === $username ? 'This username' : 'This e-mail') . ' is already used by another account.';
+        }
+        if ($errors) {
+            Session::toast('error', implode(' ', $errors));
+            redirect($back);
+        }
+        $pdo->prepare('UPDATE users SET contact_person_name = ?, username = ?, email = ?, mobile_number = ?, updated_at = NOW() WHERE id = ?')
+            ->execute([$name, $username, $email, $mobile ?? $user['mobile_number'], $uid]);
+        $changed = [];
+        foreach (['contact_person_name' => $name, 'username' => $username, 'email' => $email] as $k => $v) {
+            if ((string) $user[$k] !== $v) { $changed[] = $k; }
+        }
+        if ($password !== '') {
+            $pdo->prepare('UPDATE users SET password_hash = ? WHERE id = ?')->execute([password_hash($password, PASSWORD_DEFAULT), $uid]);
+            // Signed-in browsers of this user must sign in again with the new password.
+            $pdo->prepare('DELETE FROM remember_tokens WHERE user_id = ?')->execute([$uid]);
+            $changed[] = 'password';
+        }
+        SuperAdmin::log((int) $admin['id'], (int) $org['id'], 'client.owner_updated', implode(', ', $changed), $request->ip);
+        Session::toast('success', 'Account details saved' . ($changed ? ' (' . implode(', ', $changed) . ')' : '') . '.');
+        redirect($back);
+    }
+
+    /** All the company's data as a JSON file (before clearing or deleting). */
+    public function backup(Request $request): void
+    {
+        $admin = AdminAuth::require();
+        $org = $this->client((int) $request->string('id'));
+        SuperAdmin::log((int) $admin['id'], (int) $org['id'], 'client.backup', '', $request->ip);
+        $name = preg_replace('/[^A-Za-z0-9]+/', '-', (string) ($org['company_name_en'] ?? 'client')) ?: 'client';
+        header('Content-Type: application/json; charset=utf-8');
+        header('Content-Disposition: attachment; filename="backup-' . trim($name, '-') . '-' . date('Y-m-d') . '.json"');
+        echo \App\Services\ClientTools::backup((int) $org['id']);
+        exit;
+    }
+
+    /** Fresh start: removes the company's work, keeps its settings, users, subscription and ZATCA chain. */
+    public function clearData(Request $request): void
+    {
+        $admin = AdminAuth::require();
+        $org = $this->client((int) $request->string('id'));
+        $back = admin_path('/clients/view?tab=account&id=') . (int) $org['id'];
+        if (!$this->namesMatch($org, $request->string('confirm_name'))) {
+            Session::toast('error', 'Type the company name exactly to confirm. Nothing was removed.');
+            redirect($back);
+        }
+        $counts = \App\Services\ClientTools::clearData((int) $org['id']);
+        SuperAdmin::log((int) $admin['id'], (int) $org['id'], 'client.data_cleared', (string) array_sum($counts) . ' rows', $request->ip);
+        Session::toast('success', 'All data of this company was removed (' . array_sum($counts) . ' records). Company settings, users and the ZATCA connection are kept.');
+        redirect($back);
+    }
+
+    /** Removes a client completely. */
+    public function deleteClient(Request $request): void
+    {
+        $admin = AdminAuth::require();
+        $org = $this->client((int) $request->string('id'));
+        if (!$this->namesMatch($org, $request->string('confirm_name'))) {
+            Session::toast('error', 'Type the company name exactly to confirm. The client was not deleted.');
+            redirect(admin_path('/clients/view?tab=account&id=') . (int) $org['id']);
+        }
+        $label = (string) ($org['company_name_en'] ?: $org['company_name_ar']);
+        \App\Services\ClientTools::deleteClient((int) $org['id']);
+        SuperAdmin::log((int) $admin['id'], null, 'client.deleted', $label, $request->ip);
+        Session::toast('success', 'Client "' . $label . '" was deleted completely.');
+        redirect(admin_path(''));
+    }
+
+    private function namesMatch(array $org, string $typed): bool
+    {
+        $typed = mb_strtolower(trim(preg_replace('/\s+/u', ' ', $typed) ?? ''));
+        foreach (['company_name_en', 'company_name_ar'] as $k) {
+            $n = mb_strtolower(trim(preg_replace('/\s+/u', ' ', (string) ($org[$k] ?? '')) ?? ''));
+            if ($n !== '' && $typed === $n) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Quick block / unblock from the client page. */

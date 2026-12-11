@@ -43,7 +43,8 @@ final class DashboardStats
         $invWhere = "organization_id = ? AND deleted_at IS NULL AND status IN ('issued', 'draft') AND document_type = 'invoice'";
 
         $invToday = $one("SELECT COUNT(*) n, COALESCE(SUM(total),0) t, COALESCE(SUM(vat_total),0) v FROM invoices WHERE $invWhere AND invoice_date BETWEEN ? AND ? $sm", [$organizationId, $from, $to]);
-        $quotes = $one("SELECT COUNT(*) n FROM quotations WHERE organization_id = ? AND deleted_at IS NULL AND quote_date BETWEEN ? AND ? $sm",
+        // Quotations count on the day they were made (a copy can carry an older date of issue).
+        $quotes = $one("SELECT COUNT(*) n FROM quotations WHERE organization_id = ? AND deleted_at IS NULL AND DATE(created_at) BETWEEN ? AND ? $sm",
             [$organizationId, $qFrom, $to]);
         $quotesAll = $one("SELECT COUNT(*) n FROM quotations WHERE organization_id = ? AND deleted_at IS NULL $sm", [$organizationId]);
         $contractValue = "COALESCE(c.amount, s.contract_price * GREATEST(c.duration_years, 1), 0)";
@@ -60,6 +61,29 @@ final class DashboardStats
         $pay = $one("SELECT COUNT(*) n, SUM(payment_status = 'paid') p, COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN total END),0) pt,
                 COALESCE(SUM(CASE WHEN payment_status <> 'paid' THEN total END),0) ut
             FROM invoices WHERE $invWhere AND invoice_date >= ? $sm", [$organizationId, date('Y-m-01')]);
+
+        // Paid / unpaid invoices of the chosen period (the coloured boxes of the dashboard).
+        $payR = $one("SELECT COUNT(*) n, COALESCE(SUM(payment_status = 'paid'),0) p, COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN total END),0) pt,
+                COALESCE(SUM(CASE WHEN payment_status <> 'paid' THEN total END),0) ut
+            FROM invoices WHERE $invWhere AND invoice_date BETWEEN ? AND ? $sm", [$organizationId, $from, $to]);
+
+        // Salesmen who worked in the period: quotations, contract papers and invoices each made.
+        $team = [];
+        $addTeam = static function (array $rows, string $key) use (&$team): void {
+            foreach ($rows as $r) {
+                $id = (int) ($r['salesman_id'] ?? 0);
+                $team[$id] ??= ['id' => $id, 'q' => 0, 'c' => 0, 'i' => 0];
+                $team[$id][$key] = (int) $r['n'];
+            }
+        };
+        $grp = static function (string $sql, array $params) use ($pdo): array {
+            $st = $pdo->prepare($sql);
+            $st->execute($params);
+            return $st->fetchAll();
+        };
+        $addTeam($grp("SELECT salesman_id, COUNT(*) n FROM quotations WHERE organization_id = ? AND deleted_at IS NULL AND DATE(created_at) BETWEEN ? AND ? $sm GROUP BY salesman_id", [$organizationId, $from, $to]), 'q');
+        $addTeam($grp("SELECT c.salesman_id, COUNT(*) n FROM contracts c WHERE c.organization_id = ? AND c.deleted_at IS NULL AND DATE(c.created_at) BETWEEN ? AND ? $smC GROUP BY c.salesman_id", [$organizationId, $from, $to]), 'c');
+        $addTeam($grp("SELECT salesman_id, COUNT(*) n FROM invoices WHERE $invWhere AND invoice_date BETWEEN ? AND ? $sm GROUP BY salesman_id", [$organizationId, $from, $to]), 'i');
 
         // Contract papers ending in the next 10 days.
         $st = $pdo->prepare("SELECT c.id, c.contract_number, c.customer_name, c.end_date, s.name AS salesman_name
@@ -113,6 +137,11 @@ final class DashboardStats
             'unpaid' => (int) ($pay['n'] ?? 0) - (int) ($pay['p'] ?? 0),
             'paidTotal' => (float) ($pay['pt'] ?? 0),
             'unpaidTotal' => (float) ($pay['ut'] ?? 0),
+            'paidR' => (int) ($payR['p'] ?? 0),
+            'unpaidR' => (int) ($payR['n'] ?? 0) - (int) ($payR['p'] ?? 0),
+            'paidTotalR' => (float) ($payR['pt'] ?? 0),
+            'unpaidTotalR' => (float) ($payR['ut'] ?? 0),
+            'team' => $team,
             'expiring' => $expiring,
             'refills' => $refills,
             'people' => $people,

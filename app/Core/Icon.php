@@ -39,6 +39,9 @@ final class Icon
         'close' => '<path d="M6 6l12 12M18 6 6 18"/>',
         'chevron-right' => '<path d="m9 6 6 6-6 6"/>',
         'chevron-up' => '<path d="m6 15 6-6 6 6"/>',
+        'nav-cash' => '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>',
+        'nav-mail' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
+        'nav-ledger' => '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/><path d="M9 8h6"/>',
         'more' => '<circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/>',
     ];
 

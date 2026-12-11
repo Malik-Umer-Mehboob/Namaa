@@ -23,6 +23,7 @@ use App\Controllers\SalesmanController;
 use App\Controllers\SettingsController;
 use App\Controllers\ZatcaController;
 use App\Controllers\AdminController;
+use App\Controllers\AdminEmailController;
 use App\Controllers\ContractController;
 use App\Controllers\InvoiceLedgerController;
 use App\Controllers\LocaleController;
@@ -39,6 +40,7 @@ use App\Controllers\ShareController;
 use App\Controllers\StatementController;
 use App\Controllers\PurchaseController;
 use App\Controllers\SiteApiController;
+use App\Controllers\AdminPaymentController;
 
 $router = new Router();
 
@@ -144,6 +146,7 @@ $router->get('/purchases/scan-status', [PurchaseController::class, 'scanStatus']
 $router->get('/purchases/scan-file', [PurchaseController::class, 'scanFileGet']);
 $router->get('/scan', [PurchaseController::class, 'phonePage']);
 $router->post('/scan', [PurchaseController::class, 'phoneUpload']);
+$router->get('/auth/handoff', [LoginController::class, 'handoff']);
 $router->get('/share', [ShareController::class, 'show']);
 $router->post('/share/whatsapp', [ShareController::class, 'whatsapp']);
 $router->get('/letters', [LetterController::class, 'index']);
@@ -204,6 +207,24 @@ if (admin_enabled()) {
     $router->post(admin_path('/clients/account'), [AdminController::class, 'account']);
     $router->post(admin_path('/clients/toggle'), [AdminController::class, 'toggle']);
     $router->post(admin_path('/clients/features'), [AdminController::class, 'features']);
+    $router->post(admin_path('/clients/owner'), [AdminController::class, 'owner']);
+    $router->get(admin_path('/clients/backup'), [AdminController::class, 'backup']);
+    $router->post(admin_path('/clients/clear-data'), [AdminController::class, 'clearData']);
+    $router->post(admin_path('/clients/delete'), [AdminController::class, 'deleteClient']);
+    $router->get(admin_path('/emails'), [AdminEmailController::class, 'index']);
+    $router->post(admin_path('/emails'), [AdminEmailController::class, 'send']);
+    $router->get(admin_path('/emails/preview'), [AdminEmailController::class, 'preview']);
+    $router->post(admin_path('/emails/settings'), [AdminEmailController::class, 'saveSettings']);
+    $router->post(admin_path('/emails/test'), [AdminEmailController::class, 'test']);
+    $router->get(admin_path('/emails/ledger'), [AdminEmailController::class, 'ledger']);
+    $router->get(admin_path('/emails/ledger/view'), [AdminEmailController::class, 'ledgerView']);
+    $router->post(admin_path('/emails/resend'), [AdminEmailController::class, 'resend']);
+    $router->get(admin_path('/payments'), [AdminPaymentController::class, 'index']);
+    $router->post(admin_path('/payments'), [AdminPaymentController::class, 'store']);
+    $router->get(admin_path('/payments/client'), [AdminPaymentController::class, 'client']);
+    $router->post(admin_path('/payments/delete'), [AdminPaymentController::class, 'delete']);
+    $router->post(admin_path('/payments/auto'), [AdminPaymentController::class, 'auto']);
+    $router->post(admin_path('/payments/remind'), [AdminPaymentController::class, 'remind']);
     $router->post(admin_path('/clients/user-password'), [AdminController::class, 'userPassword']);
     $router->post(admin_path('/clients/impersonate'), [AdminController::class, 'impersonate']);
     $router->post(admin_path('/impersonate/stop'), [AdminController::class, 'stopImpersonate']);
@@ -211,7 +232,6 @@ if (admin_enabled()) {
     $router->get(admin_path('/documents'), [AdminController::class, 'documents']);
     $router->get(admin_path('/zatca'), [AdminController::class, 'zatca']);
     $router->post(admin_path('/clients/zatca-send'), [AdminController::class, 'zatcaSend']);
-    $router->get(admin_path('/activity'), [AdminController::class, 'activity']);
     $router->get(admin_path('/subscriptions'), [AdminController::class, 'subscriptions']);
     $router->get(admin_path('/plans'), [AdminController::class, 'plans']);
     $router->post(admin_path('/plans'), [AdminController::class, 'planSave']);
@@ -219,6 +239,7 @@ if (admin_enabled()) {
     $router->post(admin_path('/website'), [AdminController::class, 'websiteSave']);
     $router->get(admin_path('/settings'), [AdminController::class, 'settings']);
     $router->post(admin_path('/settings'), [AdminController::class, 'settingsSave']);
+    $router->post(admin_path('/settings/subdomains'), [AdminController::class, 'subdomains']);
     $router->post(admin_path('/clients/approval'), [AdminController::class, 'approval']);
     $router->get(admin_path('/clients/zatca'), [ZatcaController::class, 'show']);
     $router->post(admin_path('/clients/zatca'), [ZatcaController::class, 'save']);
@@ -243,6 +264,61 @@ $router->post('/memo-books/update', [MemoBookController::class, 'update']);
 $router->get('/media/footer-qr', [MediaController::class, 'footerQr']);
 $router->get('/settings/contract-footer', [ContractFooterController::class, 'edit']);
 $router->post('/settings/contract-footer', [ContractFooterController::class, 'update']);
+
+// Client subdomains (switched on in Super Admin → Settings): each company works at its own address.
+(static function (): void {
+    if (!\App\Services\Tenancy::enabled()) {
+        return;
+    }
+    $path = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
+    $base = rtrim((string) parse_url((string) \App\Core\Env::get('APP_URL', ''), PHP_URL_PATH), '/');
+    if ($base !== '' && str_starts_with($path, $base)) {
+        $path = substr($path, strlen($base)) ?: '/';
+    }
+    $adminBase = '/' . trim((string) admin_path(''), '/');
+    $isAdmin = $adminBase !== '/' && ($path === $adminBase || str_starts_with($path, $adminBase . '/'));
+    $tenant = \App\Services\Tenancy::tenant();
+    $public = ['/', '/login', '/logout', '/register', '/terms', '/privacy', '/refund', '/lang', '/share', '/scan', '/auth/handoff',
+        '/forgot-password', '/reset-password', '/password/forgot', '/password/reset', '/api/site', '/billing/webhook'];
+    $isPublic = in_array($path, $public, true) || str_starts_with($path, '/api/') || str_starts_with($path, '/assets/') || str_starts_with($path, '/site/');
+
+    if ($tenant !== null) {
+        // A company's address: no super admin, no sign-up, only this company's users.
+        if ($isAdmin) {
+            http_response_code(404);
+            echo 'Not found';
+            exit;
+        }
+        if ($path === '/register') {
+            header('Location: ' . \App\Services\Tenancy::mainUrl('/register'), true, 302);
+            exit;
+        }
+        if (\App\Core\Auth::check()) {
+            $org = \App\Core\Auth::organization();
+            if (!$org || (int) $org['id'] !== (int) $tenant['id']) {
+                \App\Core\Auth::forgetHere();
+                redirect('/login');
+            }
+        }
+        if ($path === '/') {
+            redirect(\App\Core\Auth::check() ? '/dashboard' : '/login');
+        }
+        return;
+    }
+
+    // Main address: a signed-in client is handed over to his company's own address.
+    if (!$isAdmin && !$isPublic && \App\Core\Auth::check()) {
+        $user = \App\Core\Auth::user();
+        $org = \App\Core\Auth::organization();
+        if ($user && $org) {
+            $query = (string) ($_SERVER['QUERY_STRING'] ?? '');
+            $target = \App\Services\Tenancy::handoffUrl((int) $user['id'], $org, $path . ($query !== '' ? '?' . $query : ''));
+            \App\Core\Auth::forgetHere();
+            header('Location: ' . $target, true, 302);
+            exit;
+        }
+    }
+})();
 
 // Package gate: pages of features that are not in the company's package (Basic / Premium / Advanced).
 (static function (): void {

@@ -14,6 +14,13 @@ function e(?string $value): string
 function url(string $path = ''): string
 {
     $base = rtrim((string) Env::get('APP_URL', 'http://localhost/Pos'), '/');
+    // Links use the address the page was opened with (main domain or a client's subdomain), so the
+    // software works on any domain without setting it; only the folder part comes from APP_URL.
+    $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
+    if ($host !== '' && PHP_SAPI !== 'cli' && preg_match('/^[a-z0-9.\-]+(:\d+)?$/i', $host)) {
+        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        $base = ($https ? 'https' : 'http') . '://' . strtolower($host) . rtrim((string) parse_url($base, PHP_URL_PATH), '/');
+    }
     $path = '/' . ltrim($path, '/');
     if ($path === '/') {
         return $base . '/';

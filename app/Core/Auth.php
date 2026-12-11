@@ -73,6 +73,25 @@ final class Auth
     /** Days a sign-in is kept on a browser without any use; every visit starts the count again. */
     private const REMEMBER_DAYS = 365;
 
+    /**
+     * Forget the client sign-in on this address only (the browser's remember cookie here and the
+     * session keys); other devices and a super admin session in the same browser stay signed in.
+     * Used after handing the sign-in over to the company's own subdomain.
+     */
+    public static function forgetHere(): void
+    {
+        $raw = (string) ($_COOKIE['pos_remember'] ?? '');
+        if ($raw !== '' && str_contains($raw, ':')) {
+            Database::pdo()->prepare('DELETE FROM remember_tokens WHERE selector = ?')->execute([explode(':', $raw, 2)[0]]);
+        }
+        if ($raw !== '') {
+            setcookie('pos_remember', '', time() - 3600, '/', '', false, true);
+            unset($_COOKIE['pos_remember']);
+        }
+        Session::forget('user_id');
+        Session::forget('organization_id');
+    }
+
     public static function logout(): void
     {
         $userId = self::id();

@@ -49,6 +49,18 @@ final class AuthService
             $v->fail('email', 'An account with this email already exists.');
         }
 
+        // Username: used to sign in and as the company's own web address (username.yourdomain), never changed.
+        $username = strtolower(trim((string) ($input['username'] ?? '')));
+        if ($username === '') {
+            $v->fail('username', 'Choose a username.');
+        } elseif (!\App\Services\Tenancy::validSlug($username)) {
+            $v->fail('username', in_array($username, \App\Services\Tenancy::RESERVED, true)
+                ? 'This username is reserved. Choose another one.'
+                : 'Username: 3 to 30 small letters (a–z), digits or dashes, starting and ending with a letter or digit.');
+        } elseif (User::findByUsername($username) || \App\Services\Tenancy::slugTaken($username)) {
+            $v->fail('username', 'This username is already taken. Choose another one.');
+        }
+
         return $v;
     }
 
@@ -69,7 +81,7 @@ final class AuthService
             $pdo->beginTransaction();
             $userId = User::create([
                 'contact_person_name' => trim((string) $input['contact_person_name']),
-                'username' => User::uniqueUsername($local),
+                'username' => strtolower(trim((string) $input['username'])),
                 'email' => $email,
                 'mobile_number' => $mobile,
                 'password_hash' => password_hash((string) $input['password'], PASSWORD_DEFAULT),
@@ -80,6 +92,8 @@ final class AuthService
                 'country_code' => 'SA',
             ]);
             Organization::attachUser($orgId, $userId, 'owner');
+            // The company's own address comes from the username chosen here and is never changed.
+            $pdo->prepare('UPDATE organizations SET subdomain = ? WHERE id = ?')->execute([strtolower(trim((string) $input['username'])), $orgId]);
             // Free trial (TRIAL_DAYS in .env, 0 = none), then the company subscribes on the Subscription page.
             $trial = \App\Models\Billing::trialDays();
             if ($trial > 0) {
@@ -100,7 +114,8 @@ final class AuthService
                 $pdo->rollBack();
             }
             if ((int) $e->errorInfo[1] === 1062) {
-                return ['ok' => false, 'errors' => ['email' => 'An account with this email already exists.']];
+                $which = str_contains((string) $e->getMessage(), 'username') || str_contains((string) $e->getMessage(), 'subdomain') ? 'username' : 'email';
+                return ['ok' => false, 'errors' => [$which => $which === 'username' ? 'This username is already taken. Choose another one.' : 'An account with this email already exists.']];
             }
             return ['ok' => false, 'errors' => ['_form' => 'Registration could not be completed. Please try again.']];
         }
@@ -111,6 +126,14 @@ final class AuthService
             return ['ok' => true, 'pending' => true, 'user' => $user, 'organization' => $org];
         }
         Auth::login($user, $orgId, true);   // stays signed in until Sign out
+        // Welcome e-mail to the new client (only when an e-mail account is set in Super Admin → Emails).
+        try {
+            if (\App\Core\Mailer::config()['host'] !== '') {
+                \App\Services\EmailTemplates::send($orgId, 'welcome', '', '');
+            }
+        } catch (\Throwable) {
+            // Sign-up never fails because of e-mail.
+        }
 
         return ['ok' => true, 'pending' => false, 'user' => $user, 'organization' => $org];
     }
@@ -139,6 +162,11 @@ final class AuthService
         $org = Organization::forUser((int) $user['id']);
         if (!$org) {
             return ['ok' => false, 'message' => 'Invalid credentials.'];
+        }
+        // On a company's own address only that company's users can sign in.
+        $here = \App\Services\Tenancy::tenant();
+        if ($here !== null && (int) $here['id'] !== (int) $org['id']) {
+            return ['ok' => false, 'message' => 'This account belongs to another company. Sign in at your company\'s own address.'];
         }
         $state = \App\Models\AdminClients::state($org);
         // An expired subscription may still sign in: it only reaches the subscription page to renew.

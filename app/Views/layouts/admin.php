@@ -36,7 +36,9 @@ $menu = [
     ['Subscriptions', admin_path('/subscriptions'), 'nav-contract', str_contains($p, admin_path('/subscriptions'))],
     ['Plans & payments', admin_path('/plans'), 'nav-invoices', str_contains($p, admin_path('/plans'))],
     ['Website', admin_path('/website'), 'nav-quotations', str_contains($p, admin_path('/website'))],
-    ['Activity', admin_path('/activity'), 'nav-reports', str_contains($p, admin_path('/activity'))],
+    ['Client payments', admin_path('/payments'), 'nav-cash', str_contains($p, admin_path('/payments'))],
+    ['Emails', admin_path('/emails'), 'nav-mail', str_ends_with($p, admin_path('/emails'))],
+    ['Email ledger', admin_path('/emails/ledger'), 'nav-ledger', str_contains($p, admin_path('/emails/ledger'))],
     ['New client', admin_path('/clients/create'), 'plus', str_contains($p, admin_path('/clients/create'))],
 ];
 ?>

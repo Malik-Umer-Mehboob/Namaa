@@ -12,6 +12,7 @@
                 ['company_name', 'Company name', 'text', 'organization'],
                 ['contact_person_name', 'Owner (contact person) name', 'text', 'name'],
                 ['email', 'Owner e-mail (sign-in)', 'email', 'off'],
+                ['username', 'Username (also the company web address, never changes)', 'text', 'off'],
                 ['mobile_number', 'Owner mobile (+9665XXXXXXXX)', 'tel', 'off'],
             ] as [$name, $label, $type, $ac]): ?>
                 <div class="field">

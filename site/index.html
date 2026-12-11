@@ -1,125 +1,620 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="en" data-site="v2">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Namaa · ZATCA e-invoicing for Saudi businesses</title>
-    <meta name="description" content="ZATCA-ready quotations and e-invoicing for Saudi businesses, in Arabic and English.">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="assets/site.css">
+<meta charset="utf-8">
+<meta name="description" content="Namaa: one simple software for fire alarm and fire fighting companies in Saudi Arabia. Quotations, ZATCA invoices, contracts, refills and memo books.">
+<meta name="theme-color" content="#4F46E5">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Namaa – Software for Fire Safety Companies</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&family=Poppins:wght@500;600;700&family=Inter:wght@400;500&display=swap">
+<style>
+:root{--bg:#F6F5FF;--card:#fff;--ink:#1E1B4B;--mute:#5F6B85;--line:#E4E3F5;--red:#6D4AE8;--teal:#4F46E5;--amber:#F2A93B;--soft:#EFEDFF;--pri:#4F46E5;--pri2:#7C6CF2;--sh:0 14px 34px -14px rgba(79,70,229,.35);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 Inter,system-ui,Arial,sans-serif}
+h1,h2,h3{font-family:Poppins,system-ui,Arial,sans-serif;line-height:1.15;margin:0}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+.hero{padding:48px 0 36px;text-align:center}
+.brand{display:inline-flex;align-items:center;gap:10px;font:700 22px Poppins,sans-serif;margin-bottom:22px}
+.brand-x{width:34px;height:34px;border-radius:9px;background:var(--red);display:grid;place-items:center;color:#fff;font-style:normal}
+.ar{font-weight:500;margin-inline-start:6px;color:var(--mute)}
+.shot{margin:8px 0 36px}.shot img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line)}.shot p{text-align:center;color:var(--mute);font-size:14px;margin:8px 0 0}
+h1{font-size:clamp(32px,6vw,56px);font-weight:700;max-width:760px;margin:0 auto 14px}
+.sub{color:var(--mute);font-size:19px;max-width:560px;margin:0 auto 30px}
+.swap{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:center}
+.old{background:var(--card);border:2px dashed var(--line);border-radius:14px;padding:14px 22px;font:600 20px Poppins,sans-serif;color:var(--mute);text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:3px}
+.arrow{font-size:30px;color:var(--teal)}
+.new{background:var(--teal);color:#fff;border-radius:14px;padding:14px 26px;font:700 24px Poppins,sans-serif}
+.row{display:grid;grid-template-columns:1fr 1.15fr;gap:34px;align-items:center;padding:40px 0;border-top:1px solid var(--line)}
+.row:nth-of-type(even) .pic{order:-1}
+.tag{display:inline-block;background:var(--soft);border-radius:99px;padding:4px 14px;font-weight:500;font-size:15px;margin-bottom:12px}
+h2{font-size:clamp(26px,4vw,38px);font-weight:700;margin-bottom:10px}
+.copy p{color:var(--mute);font-size:19px;margin:0}
+.pic{background:var(--soft);border-radius:22px;padding:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.grid{display:grid;gap:10px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
+.stat b{display:block;font:700 26px Poppins,sans-serif}.stat span{color:var(--mute);font-size:14px}
+.bar{height:14px;border-radius:7px;background:var(--line);overflow:hidden;display:flex;margin-top:8px}
+.bar i{display:block;height:100%}
+.line{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.line:last-child{border:0}
+.chip{border-radius:99px;padding:2px 10px;font-size:13px;font-weight:600;color:#fff;white-space:nowrap}
+.r{background:var(--red)}.t{background:var(--teal)}.a{background:var(--amber);color:#10243B}
+.q h3{font-size:15px;margin-bottom:8px}
+.q .line{font-size:13px}
+.ring{width:130px;height:130px;border-radius:50%;margin:4px auto 8px;display:grid;place-items:center;background:conic-gradient(var(--teal) 0 99%,var(--line) 0)}
+.ring div{width:100px;height:100px;border-radius:50%;background:var(--card);display:grid;place-items:center;text-align:center;font:700 34px/1 Poppins,sans-serif}
+.ring small{display:block;font:500 12px Inter,sans-serif;color:var(--mute)}
+.search{display:flex;gap:8px;margin-bottom:10px}
+.search span{flex:1;border:2px solid var(--teal);border-radius:10px;padding:10px 14px;background:var(--card);font-weight:600}
+.search b{background:var(--teal);color:#fff;border-radius:10px;padding:10px 16px}
+.paper{background:#fff;color:#10243B;border-radius:10px;border:1px solid #cfd8e0;padding:14px;font-size:13px}
+.paper .lh{border-bottom:3px solid var(--red);padding-bottom:6px;margin-bottom:10px;font:700 14px Poppins,sans-serif}
+.paper .ft{border-top:2px solid #10243B;margin-top:12px;padding-top:8px;display:flex;gap:10px;align-items:center;font-size:11px}
+.qr{width:44px;height:44px;flex:none;background:repeating-conic-gradient(#10243B 0 25%,#fff 0 50%) 0 0/12px 12px;border:3px solid #10243B}
+.wa{background:var(--teal);color:#fff;border-radius:10px;padding:9px 14px;font-weight:600;font-size:15px;text-align:center}
+.bub{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:14px}
+.bub .f{display:flex;gap:10px;align-items:center;background:var(--soft);border-radius:10px;padding:8px 10px;margin-top:8px;font-weight:600}
+.ph{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line)}
+.fhand{position:relative;height:370px;max-width:760px;margin:0 auto}
+.fc{position:absolute;left:50%;top:30px;width:236px;padding:0;border:1px solid var(--line);border-radius:20px;background:var(--card);box-shadow:var(--sh);text-align:left;font:inherit;color:inherit;cursor:pointer;overflow:hidden;transform-origin:50% 120%;transform:translateX(calc(-50% + var(--x))) rotate(var(--r));transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
+.fc.on{z-index:5;transform:translateX(calc(-50% + var(--x))) translateY(-22px) rotate(0deg) scale(1.07)}
+.fc:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+.fband{height:84px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;color:#fff}
+.fband svg{width:38px;height:38px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fband b{font:600 13px Inter,sans-serif;background:rgba(255,255,255,.22);border-radius:99px;padding:3px 12px}
+.fbody{padding:16px 18px 20px}
+.fbody h3{font:700 21px/1.2 Poppins,sans-serif;margin:0 0 6px}
+.fbody p{margin:0 0 14px;color:var(--mute);font-size:15px}
+.fdoc{background:var(--soft);border-radius:10px;padding:10px 12px}
+.fdoc i{display:block;height:7px;border-radius:4px;background:var(--line);margin:6px 0}
+.fdoc i:nth-child(2){width:70%}.fdoc i:nth-child(3){width:85%}
+.fdoc span{display:inline-block;margin-top:6px;font-size:13px;font-weight:600;border-radius:99px;padding:2px 12px;color:#fff}
+.fhint{color:var(--mute);font-size:14px;margin-top:6px}
+@media (max-width:640px){.fhand{height:350px}.fc{width:206px;--x:var(--xm)}}
+.flead{color:var(--mute);font-size:19px;margin:0 0 36px}
+.blk{padding:44px 0;border-top:1px solid var(--line)}.blk h2{text-align:center}.blk .lead{color:var(--mute);font-size:19px;margin:0 auto 24px;text-align:center;max-width:580px}
+.tabs{display:flex;gap:10px;justify-content:center;margin-bottom:26px;flex-wrap:wrap}
+.tab{font:600 16px Poppins,sans-serif;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:10px 22px;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--pri);color:#fff;border-color:var(--pri);box-shadow:0 8px 18px -8px rgba(79,70,229,.6)}
+.stage{display:grid;grid-template-columns:minmax(260px,400px) 1fr;gap:34px;align-items:center;justify-content:center}
+.paperbox{position:relative}
+.cpaper{position:relative;border-radius:6px;box-shadow:0 14px 36px rgba(16,36,59,.22);overflow:hidden;background:#fff}
+.cpaper img{display:block;width:100%;height:auto;cursor:zoom-in}
+.dot{position:absolute;z-index:3;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:var(--teal);color:#fff;font:700 15px Poppins,sans-serif;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);transition:transform .2s;font-style:normal}
+.dot.on{transform:scale(1.35);background:var(--red)}
+.legend{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.legend li{display:flex;gap:14px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;cursor:pointer;transition:border-color .2s}
+.legend li.on{border-color:var(--red)}
+.legend b{flex:none;width:30px;height:30px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font:700 15px Poppins,sans-serif}
+.legend li.on b{background:var(--red)}
+.legend strong{display:block;font:600 17px Poppins,sans-serif}
+.legend span{color:var(--mute);font-size:15px}
+.meta{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:26px}
+.meta span{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 16px;font-weight:500;font-size:15px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;margin-top:34px}
+.step{position:relative;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 18px 22px;box-shadow:0 8px 22px rgba(16,36,59,.08)}
+.step:not(:last-child):after{content:"➜";position:absolute;right:-24px;top:34%;font-size:26px;color:var(--teal);z-index:2}
+.num{position:absolute;top:-16px;left:-10px;width:38px;height:38px;border-radius:50%;background:var(--red);color:#fff;font:700 19px Poppins,sans-serif;display:grid;place-items:center;z-index:2;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+.mshot{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:4/3;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--soft);overflow:hidden;cursor:zoom-in}
+.mshot img{max-width:100%;max-height:100%;display:block}
+.step h3{font:700 21px/1.2 Poppins,sans-serif;margin:16px 0 6px}
+.step p{margin:0;color:var(--mute);font-size:16px}
+#lb{position:fixed;inset:0;z-index:50;background:rgba(5,12,20,.86);display:grid;place-items:center;padding:20px;cursor:zoom-out}
+#lb img{max-width:100%;max-height:100%;border-radius:8px;background:#fff}
+[hidden]{display:none!important}
+@media (max-width:820px){.stage{grid-template-columns:1fr}.paperbox{max-width:400px;margin:0 auto;width:100%}.steps{grid-template-columns:1fr;gap:34px}.step:not(:last-child):after{content:"▼";right:auto;left:50%;top:auto;bottom:-30px;margin-left:-10px}}
+
+.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 24px;border-radius:99px;font:600 16px Poppins,sans-serif;text-decoration:none;border:2px solid transparent;cursor:pointer;transition:transform .2s,box-shadow .2s;line-height:1.2}
+.btn:hover{transform:translateY(-2px)}.btn:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+.btn-wa{background:#1FAF5A;color:#fff;box-shadow:0 8px 20px rgba(31,175,90,.35)}.btn-wa:hover{box-shadow:0 12px 26px rgba(31,175,90,.45)}
+.btn-ghost{background:#fff;color:var(--pri);border-color:#D5D1FB}.btn-ghost:hover{border-color:var(--pri)}
+.btn-light{background:#fff;color:var(--pri)}
+.btn-soft{background:var(--card);color:var(--ink);border-color:var(--teal)}
+.hero-cta{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin-top:30px}
+.cta{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;border-radius:22px;padding:26px 30px;margin:8px 0 24px}
+.cta h3{font:700 22px/1.2 Poppins,sans-serif;margin:0 0 4px}.cta p{margin:0;font-size:16px;opacity:.85}
+.cta-a{background:linear-gradient(135deg,#7C6CF2,#4F46E5);color:#fff;box-shadow:var(--sh)}
+.cta-t{background:var(--teal);color:#fff}
+.cta-b{background:var(--soft);border:1px solid var(--line)}.cta-b p{color:var(--mute);opacity:1}
+.link-cta{display:block;text-align:center;margin:6px 0 28px;font:600 18px Poppins,sans-serif;color:var(--ink);text-decoration:none}
+.link-cta span{display:inline-block;color:var(--teal);transition:transform .2s;margin-left:6px}.link-cta:hover span{transform:translateX(6px)}
+.link-cta{background:linear-gradient(var(--teal),var(--teal)) 50% 100%/0 3px no-repeat;padding-bottom:6px;transition:background-size .3s}.link-cta:hover{background-size:210px 3px}
+.cta-d{text-align:center;margin:4px 0 26px}
+.fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:30;display:flex;align-items:center;gap:0;background:#1FAF5A;color:#fff;border-radius:99px;padding:15px;box-shadow:0 10px 26px rgba(0,0,0,.3);font:600 15px Poppins,sans-serif;text-decoration:none}
+.fab span{max-width:0;overflow:hidden;white-space:nowrap;transition:max-width .3s,margin .3s}.fab:hover span,.fab:focus-visible span{max-width:140px;margin-left:8px}
+.fab svg{width:26px;height:26px}
+.fm{max-width:640px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px;text-align:left;box-shadow:var(--sh)}
+.fm .g2{gap:14px}.fm label{display:block;font-weight:500;font-size:15px;margin-bottom:5px}
+.fm input,.fm select{width:100%;font:400 17px Inter,sans-serif;padding:13px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.fm input:focus,.fm select:focus{outline:3px solid var(--teal);outline-offset:1px;border-color:var(--teal)}
+.fm .btn{width:100%;justify-content:center;margin-top:18px;border:0;font-size:18px}
+.fs{margin:12px 0 0;font-size:15px;text-align:center;color:var(--teal);min-height:22px}
+@media (max-width:640px){.cta{padding:22px}.fm .g2{grid-template-columns:1fr}}
+
+.rf{display:flex;gap:16px;align-items:center}.ext{width:84px;flex:none;filter:drop-shadow(0 8px 10px rgba(0,0,0,.25))}
+.tbar{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:15px}.tbar b,.tbar i,.tbar u{font-style:normal;text-decoration:none;font-weight:700;width:24px;text-align:center}.tbar i{font-style:italic;font-weight:600}.tbar u{text-decoration:underline}.cd{width:16px;height:16px;border-radius:50%;display:inline-block}.tbar .lg{margin-inline-start:auto;font-weight:600;color:var(--mute);font-size:13px}.tbar .al{font-size:20px;line-height:1}
+.lp2{background:#fff;color:#10243B;border-radius:8px;box-shadow:0 12px 30px rgba(16,36,59,.2);padding:16px 18px 0;font-size:13px;line-height:1.5;direction:ltr;overflow:hidden}
+.lhd{display:flex;gap:10px;align-items:center;justify-content:space-between;border-bottom:3px solid #D6382F;padding-bottom:8px;margin-bottom:8px}.lt b{display:block;font-size:14px}.lt small{color:#5B6B7C;font-size:11px}.lt.rt{text-align:right;direction:rtl}.lgo{width:34px;height:34px;border-radius:50%;background:#D6382F;flex:none}
+.ld{display:flex;justify-content:space-between;font-weight:600;font-size:12px}.lp2 h4{margin:10px 0 4px;text-align:center;text-decoration:underline;font:700 14px Poppins,sans-serif}.lp2 p{margin:4px 0}.lp2 .ar{direction:rtl;text-align:right}
+.lsig{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-weight:600;font-size:12px}.stp{width:46px;height:46px;border-radius:50%;border:3px solid #3a63c8;opacity:.75}
+.lft{display:flex;gap:10px;align-items:center;background:#D6382F;color:#fff;margin:12px -18px 0;padding:8px 18px}.lft small{display:block;font-size:10.5px;opacity:.9}.qr2{width:30px;height:30px;flex:none;background:repeating-conic-gradient(#fff 0 25%,#10243B 0 50%) 0 0/7px 7px;border:2px solid #fff}
+[dir="rtl"] *{font-family:Cairo,Tajawal,system-ui,sans-serif}
+[dir="rtl"] .fab{right:auto;left:18px}[dir="rtl"] .fm,[dir="rtl"] .fc{text-align:right}
+[dir="rtl"] .step:not(:last-child):after{content:"⬅";right:auto;left:-24px}[dir="rtl"] .num{left:auto;right:-10px}
+[dir="rtl"] .link-cta span{margin-left:0;margin-right:6px}[dir="rtl"] .cpaper,[dir="rtl"] .lp2,[dir="rtl"] .tbar,[dir="rtl"] .ext{direction:ltr}
+@media (max-width:820px){[dir="rtl"] .step:not(:last-child):after{content:"▼";left:50%;right:auto}}
+.zt{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:8px 0 14px}.zb{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;box-shadow:var(--sh)}
+.zl{flex:none;width:58px;height:58px;border-radius:14px;background:var(--soft);display:grid;place-items:center;color:var(--pri)}
+.zb b{display:block;font:700 18px/1.2 Poppins,sans-serif}.zb small{display:block;color:var(--mute);font-size:14px;margin:2px 0 6px}.zb em{font-style:normal;font-weight:600;font-size:13px;background:#E3F6EB;color:#0f8a4b;border-radius:99px;padding:2px 12px}
+.btn-exp{background:linear-gradient(135deg,#7C6CF2,#4F46E5);color:#fff;box-shadow:0 10px 22px -8px rgba(79,70,229,.6)}.btn-dk{background:var(--pri);color:#fff}
+.cta-e{background:#FFF6E5;color:#5C3B05;border:1px solid #F7DFAE}.cta-e p{opacity:.85}
+@media (max-width:640px){.zt{grid-template-columns:1fr}}
+.also{padding:44px 0;border-top:1px solid var(--line);text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:22px}
+.chips div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 18px;font-weight:600;min-width:150px}
+.chips img{display:block;width:44px;height:44px;margin:0 auto 6px}
+.end{background:linear-gradient(135deg,#7C6CF2,#4F46E5);color:#fff;box-shadow:var(--sh);text-align:center;padding:48px 20px;border-radius:24px;margin:20px 0 40px}
+.end h2{color:#fff}
+.note{font-size:13px;color:var(--mute);margin-top:8px}
+@media (max-width:760px){.row{grid-template-columns:1fr}.row:nth-of-type(even) .pic{order:0}.g3{grid-template-columns:1fr}}
+
+.hs{position:relative;overflow:hidden;border-radius:26px;background:var(--card);border:1px solid var(--line);box-shadow:0 10px 28px rgba(16,36,59,.16);margin:8px 0 6px}
+.hs-tr{display:flex;transition:transform .6s ease}
+.hs-s{min-width:100%;padding:38px 26px 58px;text-align:center;display:flex;flex-direction:column;justify-content:center}
+.hs-s h1{margin-top:0}
+.hs-icons{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;margin-top:28px}
+.hs-ic{width:132px;padding:16px 8px 12px;border-radius:20px;background:var(--soft);border:1px solid var(--line);font-size:14px;font-weight:600}
+.hs-ic svg{display:block;margin:0 auto 8px}
+.hs-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:28px;text-align:left}
+.hs-cd{background:var(--soft);border:1px solid var(--line);border-radius:20px;padding:18px}
+.hs-cd b{display:block;font-size:16px;margin:8px 0 2px}
+.hs-cd span{color:var(--mute);font-size:14px;display:block}
+.hs-ring{width:74px;height:74px;border-radius:50%;border:7px solid var(--teal);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px;line-height:1;text-align:center}
+.hs-ring small{display:block;font-size:10px;color:var(--mute);font-weight:600}
+.hs-chip{display:inline-block;font-style:normal;font-size:13px;font-weight:600;padding:5px 12px;border-radius:99px;color:#fff;background:var(--red);margin-top:8px}
+.hs-chip.hs-t{background:var(--teal)}
+.hs-chip.hs-a{background:var(--amber);color:#10243B}
+.hs-nav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer}
+.hs-pv{left:12px}.hs-nx{right:12px}
+.hs-dots{position:absolute;bottom:20px;left:0;right:0;display:flex;gap:10px;justify-content:center}
+.hs-dots button{width:11px;height:11px;border-radius:99px;border:0;background:var(--line);cursor:pointer;padding:0;transition:width .3s}
+.hs-dots button.on{background:var(--teal);width:30px}
+@media (max-width:700px){.hs-cards{grid-template-columns:1fr}.hs-s{padding:32px 16px 58px}.hs-nav{display:none}.hs-ic{width:calc(50% - 9px)}}
+
+/* ---------- Namaa purple & white theme additions ---------- */
+body{background:var(--bg)}
+a{color:var(--pri)}
+.i3d{display:block;width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 8px 10px rgba(30,27,75,.18))}
+.top{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.86);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line);transition:box-shadow .25s}
+.top.is-scrolled{box-shadow:0 8px 24px -16px rgba(30,27,75,.35)}
+.top-in{display:flex;align-items:center;gap:22px;height:68px}
+.logo{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);flex:none}
+.logo-n{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:9px;background:var(--pri);color:#fff;font:800 19px/1 Inter,system-ui,sans-serif;letter-spacing:-.04em}
+.logo-t{font:700 22px/1 Inter,system-ui,sans-serif;letter-spacing:-.035em}
+.logo-ar{font:600 16px/1 Cairo,sans-serif;color:var(--mute)}
+.menu{display:flex;gap:4px;margin-inline-start:12px}
+.menu a{padding:8px 12px;border-radius:10px;color:var(--mute);font-weight:500;font-size:15px;text-decoration:none;transition:background .2s,color .2s}
+.menu a:hover{background:var(--soft);color:var(--pri)}
+.top-act{display:flex;align-items:center;gap:10px;margin-inline-start:auto}
+.lang{position:static;font:600 14px Poppins,Cairo,sans-serif;background:#fff;color:var(--ink);border:1.5px solid var(--line);border-radius:99px;padding:8px 16px;cursor:pointer}
+.lang:hover{border-color:var(--pri);color:var(--pri)}
+.btn-login{display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border-radius:99px;background:var(--pri);color:#fff;font:600 15px Poppins,sans-serif;text-decoration:none;box-shadow:0 8px 18px -8px rgba(79,70,229,.7);transition:transform .2s,box-shadow .2s,background .2s}
+.btn-login:hover{background:#4338CA;transform:translateY(-1px)}
+.burger{display:none;width:42px;height:42px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-size:20px;cursor:pointer}
+.hero{position:relative;padding:44px 0 30px;text-align:center;overflow:hidden;background:radial-gradient(900px 420px at 15% -10%,#E3DEFF 0,transparent 60%),radial-gradient(700px 380px at 100% 0,#E6F0FF 0,transparent 55%),linear-gradient(#FBFAFF,var(--bg))}
+.hero:before,.hero:after{content:"";position:absolute;border-radius:50%;filter:blur(2px);pointer-events:none}
+.hero:before{width:240px;height:240px;right:-80px;top:120px;background:radial-gradient(circle,#C9C1FF 0,transparent 70%);opacity:.6}
+.hero:after{width:200px;height:200px;left:-70px;bottom:60px;background:radial-gradient(circle,#D7E6FF 0,transparent 70%);opacity:.8}
+.hero>.wrap{position:relative;z-index:1}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;padding:6px 16px 6px 8px;border-radius:99px;background:#fff;border:1px solid var(--line);box-shadow:0 6px 16px -12px rgba(30,27,75,.5);font-weight:600;font-size:14px;color:var(--ink);margin-bottom:18px}
+.eyebrow img{width:28px;height:28px}
+.hs{background:rgba(255,255,255,.75);border:1px solid #fff;box-shadow:0 24px 50px -30px rgba(79,70,229,.45);backdrop-filter:blur(6px)}
+.hs-ic{width:150px;padding:18px 10px 14px;border-radius:20px;background:#fff;border:1px solid var(--line);box-shadow:0 10px 24px -18px rgba(30,27,75,.5);transition:transform .25s}
+.hs-ic:hover{transform:translateY(-4px)}
+.hs-ic .i3d{width:72px;height:72px;margin:0 auto 10px}
+.hs-cd{background:#fff}
+.hs-cd .i3d{width:62px;height:62px}
+.hs-ring{border-color:var(--pri)}
+.new{background:linear-gradient(135deg,#7C6CF2,#4F46E5);box-shadow:0 10px 22px -10px rgba(79,70,229,.7)}
+.arrow{color:var(--pri)}
+.hs-dots button.on{background:var(--pri)}
+.hs-nav:hover{border-color:var(--pri);color:var(--pri)}
+.mock{position:relative;max-width:960px;margin:34px auto 0}
+.mock-frame{border-radius:18px;background:#fff;border:1px solid var(--line);box-shadow:0 40px 80px -40px rgba(30,27,75,.55);overflow:hidden}
+.mock-bar{display:flex;align-items:center;gap:7px;padding:11px 14px;background:#F4F3FD;border-bottom:1px solid var(--line)}
+.mock-bar i{width:11px;height:11px;border-radius:50%;background:#D9D6F3}
+.mock-bar i:nth-child(1){background:#FF8A80}.mock-bar i:nth-child(2){background:#FFD180}.mock-bar i:nth-child(3){background:#9BE7B0}
+.mock-bar span{margin-inline-start:12px;flex:1;max-width:340px;height:24px;border-radius:8px;background:#fff;border:1px solid var(--line);font-size:12px;color:var(--mute);display:flex;align-items:center;padding:0 10px}
+.mock-frame img{display:block;width:100%;height:auto;cursor:zoom-in}
+.float{position:absolute;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:16px;background:#fff;border:1px solid var(--line);box-shadow:0 18px 36px -18px rgba(30,27,75,.5);text-align:start;font-size:13px;color:var(--mute);animation:bob 5s ease-in-out infinite}
+.float b{display:block;color:var(--ink);font-size:15px}
+.float img{width:40px;height:40px}
+.f1{left:-36px;top:28%}.f2{right:-36px;top:12%;animation-delay:1.2s}.f3{right:-20px;bottom:14%;animation-delay:2.4s}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.trust{display:flex;flex-wrap:wrap;gap:10px 18px;justify-content:center;margin-top:22px;color:var(--mute);font-size:14px;font-weight:500}
+.trust span{display:inline-flex;align-items:center;gap:6px}
+.trust svg{color:#16A34A}
+.tag{background:#EFEDFF;color:var(--pri);font-weight:600}
+.pic{background:linear-gradient(135deg,#F1EFFF,#F7F6FF);border:1px solid #fff;box-shadow:0 20px 40px -30px rgba(79,70,229,.5)}
+.row{border-top:0}.blk,.also{border-top:0}
+.zb{box-shadow:0 14px 30px -20px rgba(79,70,229,.45)}
+.zl img{width:44px;height:44px}
+.rf .ext{width:110px;height:auto}
+.step{box-shadow:0 14px 30px -22px rgba(79,70,229,.45)}
+.chips div{box-shadow:0 10px 24px -18px rgba(30,27,75,.4);transition:transform .2s}
+.chips div:hover{transform:translateY(-3px)}
+.fm input:focus,.fm select:focus{outline:3px solid rgba(79,70,229,.25);border-color:var(--pri)}
+.legend li.on{border-color:var(--pri)}
+.dot.on,.legend li.on b{background:var(--red)}
+.cta-t{background:#EFEDFF;color:var(--ink);border:1px solid #DDD8FF}
+.cta-t p{opacity:1;color:var(--mute)}
+.cta-b{background:#fff}
+.btn-soft{border-color:#D5D1FB;color:var(--pri)}
+.foot{padding:26px 0 40px;text-align:center;color:var(--mute);font-size:14px}
+.foot a{color:var(--mute);margin:0 8px}
+.also{overflow:hidden}
+.btn-login{white-space:nowrap}
+[dir="rtl"] .hs-tr{direction:ltr}[dir="rtl"] .hs-s{direction:rtl}
+.hs-tr{align-items:flex-start}.hs-s{justify-content:flex-start}.hs{transition:height .45s ease}
+.reveal{opacity:0;transform:translateY(16px);transition:opacity .6s ease,transform .6s ease}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.float{animation:none}}
+@media (max-width:980px){.menu{display:none;position:absolute;top:68px;left:0;right:0;flex-direction:column;gap:0;margin:0;padding:10px 16px 16px;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 18px 30px -20px rgba(30,27,75,.4)}.menu.open{display:flex}.menu a{padding:12px}.burger{display:grid;place-items:center}.f1{left:-8px}.f2{right:-8px}.f3{right:-6px}}
+@media (max-width:640px){.top-in{gap:10px;height:62px}.menu{top:62px}.logo-ar{display:none}.lang{padding:7px 12px}.btn-login{padding:9px 14px;font-size:14px}.hero{padding:26px 0 20px}.eyebrow{font-size:12.5px}.float{display:none}.mock{margin-top:22px}.mock-bar span{display:none}.hs-ic{width:calc(50% - 9px)}.hs-ic .i3d{width:56px;height:56px}.trust{font-size:13px}.wrap{padding:0 16px}h1{font-size:30px}.sub,.copy p,.flead,.blk .lead{font-size:17px}.cta{flex-direction:column;align-items:flex-start}.zt{grid-template-columns:1fr}}
+@media (max-width:380px){.lang{display:none}}
+[dir="rtl"] .f1{left:auto;right:-36px}[dir="rtl"] .f2,[dir="rtl"] .f3{right:auto;left:-36px}
+@media (max-width:980px){[dir="rtl"] .f1{right:-8px}[dir="rtl"] .f2,[dir="rtl"] .f3{left:-8px}}
+
+/* ---------- Update: banners in the slider, wider page, contact picture ---------- */
+.wrap{max-width:1180px;padding:0 24px}
+.hs-tr{align-items:stretch}
+.hs-s{justify-content:center}
+.hs-ban{padding:0!important;position:relative;background:#0b1430}
+.hs-ban a{position:absolute;inset:0;display:block;cursor:pointer}
+.hs-ban img{position:relative;display:block;width:100%;height:100%;object-fit:contain}
+.hs-ban img.hs-blur{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);max-width:none;object-fit:cover;filter:blur(22px) saturate(1.2) brightness(.85)}
+.hs-dots{z-index:2}
+.hs-dots button{box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.pic-mock{padding:18px 18px 10px;overflow:visible}
+.mock-in{margin:0}
+.mock-in .f1{left:-26px;top:30%}.mock-in .f2{right:-22px;top:6%}.mock-in .f3{right:-18px;bottom:10%}
+.ext-photo{width:120px;height:auto;mix-blend-mode:multiply;filter:none;border-radius:10px}
+.chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+.chips div{min-width:0;min-height:150px;padding:22px 12px 18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;line-height:1.3}
+.chips img{width:56px;height:56px;margin:0}
+.ct{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:36px;align-items:center;text-align:left}
+.ct-pic{position:relative;border-radius:26px;overflow:hidden;box-shadow:0 30px 60px -30px rgba(30,27,75,.55);aspect-ratio:4/5;background:#e9e7ff}
+.ct-pic img{width:100%;height:100%;object-fit:cover;object-position:50% 30%;display:block}
+.ct-badge{position:absolute;left:16px;right:16px;bottom:16px;display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:16px;background:rgba(255,255,255,.92);backdrop-filter:blur(6px);font-size:13px;color:var(--mute)}
+.ct-badge b{display:block;color:var(--ink);font-size:15px}
+.ct-dot{flex:none;width:12px;height:12px;border-radius:50%;background:#22C55E;box-shadow:0 0 0 5px rgba(34,197,94,.2)}
+.ct-form h2{margin-top:10px}.ct-form h2,.ct-form .lead{text-align:inherit;margin-left:0;margin-right:0}
+.ct-form .fm{max-width:none;margin:18px 0 0}
+[dir="rtl"] .ct{text-align:right}
+@media (max-width:980px){.chips{grid-template-columns:repeat(3,minmax(0,1fr))}.ct{grid-template-columns:1fr}.ct-pic{aspect-ratio:16/11;max-width:560px;width:100%;margin:0 auto}.ct-form{text-align:center}.ct-form .fm{text-align:left}[dir="rtl"] .ct-form .fm{text-align:right}}
+@media (max-width:640px){.wrap{padding:0 16px}.chips{grid-template-columns:repeat(2,minmax(0,1fr))}.chips div{min-height:130px}.mock-in .float{display:none}.pic-mock{padding:12px 12px 8px}}
+</style>
 </head>
-<body class="lp">
-<a class="lp-skip" href="#main" data-t="skip">Skip to content</a>
-<header class="lp-nav" data-lp-nav>
-    <div class="lp-wrap lp-nav-in">
-        <a class="lp-brand" href="index.html"><span class="lp-logo">N</span><span data-t="brand">Namaa</span></a>
-        <nav class="lp-links" aria-label="Main">
-            <a href="#features" data-t="nav_features">Features</a>
-            <a href="#pricing" data-t="nav_pricing">Pricing</a>
-            <a href="#faq" data-t="nav_faq">FAQ</a>
-            <a href="#contact" data-t="nav_contact">Contact</a>
-        </nav>
-        <div class="lp-nav-actions">
-            <button class="lp-lang" type="button" data-lang-toggle>عربي</button>
-            <a class="lp-btn lp-btn-ghost" data-app="/login" data-t="signin">Login</a>
-            <a class="lp-btn lp-btn-primary" data-app="/register" data-t="trial_btn">Start free trial</a>
-        </div>
+<body>
+<header class="top" id="top">
+  <div class="wrap top-in">
+    <a class="logo" href="#home" aria-label="Namaa"><span class="logo-n" aria-hidden="true">N</span><span class="logo-t">Namaa</span><span class="logo-ar">نماء</span></a>
+    <nav class="menu" id="menu" aria-label="Main">
+      <a href="#home">Home</a><a href="#features">Features</a><a href="#contract">Contracts</a><a href="#memo">Memo book</a><a href="#setup">How to start</a><a href="#contact">Contact</a>
+    </nav>
+    <div class="top-act">
+      <button class="lang" id="lang" type="button" aria-label="Language">عربي</button>
+      <a class="btn-login" id="loginBtn" href="login"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg><span>Login</span></a>
+      <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu">☰</button>
     </div>
+  </div>
 </header>
+<section class="hero" id="home">
+<div class="wrap">
+  <span class="eyebrow"><img class="i3d" src="assets/icons/fire_extinguisher_3d.png" alt="" width="80" height="80" loading="lazy">Made for fire safety companies in Saudi Arabia</span>
+  <div class="hs" id="hsSl"><div class="hs-tr" id="hsTr">
+<section class="hs-s">
+  <h1>No more Word. No more Excel. No more registers.</h1>
+  <p class="sub">One simple software for fire alarm and fire fighting companies.</p>
+  <div class="swap"><span class="old">Word</span><span class="old">Excel</span><span class="old">Registers</span><span class="arrow">➜</span><span class="new">Namaa</span></div>
+</section>
+<section class="hs-s hs-ban"><a data-wa="Hello, I want to see a Namaa demo." aria-label="Smart Fire Alarm and Firefighting ZATCA approved software. Chat on WhatsApp"><img class="hs-blur" src="assets/img/banner-2.jpg" alt="" aria-hidden="true" loading="lazy"><img src="assets/img/banner-2.jpg" alt="Smart Fire Alarm and Firefighting ZATCA approved software" width="1584" height="672" loading="lazy"></a></section>
+<section class="hs-s hs-ban" dir="rtl"><a data-wa="مرحبا، أريد أن أبدأ مع نماء." aria-label="ابدأ الآن"><img class="hs-blur" src="assets/img/banner-3.jpg" alt="" aria-hidden="true" loading="lazy"><img src="assets/img/banner-3.jpg" alt="تحوّل في عملياتك اليومية" width="1584" height="672" loading="lazy"></a></section>
+</div><button class="hs-nav hs-pv" id="hsPv" type="button" aria-label="Previous slide">&lsaquo;</button><button class="hs-nav hs-nx" id="hsNx" type="button" aria-label="Next slide">&rsaquo;</button><div class="hs-dots" id="hsDt"></div></div>
+  <div class="hero-cta"><a class="btn btn-wa" data-wa="Hello, I want to see a Namaa demo."><svg class="wi" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.2 1.1-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9.9-2.2c.2-.2.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.5 1.9 1 .9 1.9 1.2 2.2 1.3.3.1.4.1.6-.1l.8-1c.2-.2.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.1.1.6-.1 1.2z"/></svg>Chat on WhatsApp</a><a class="btn btn-ghost" href="#contact">Book a demo</a></div>
+  <a class="link-cta" data-wa="Hello, I want to talk to an expert about Namaa." style="margin-top:18px">Talk to an Expert <span>→</span></a>
+  <div class="trust"><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>ZATCA Phase 1 and Phase 2</span><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Arabic and English</span><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Works on phone and computer</span></div>
+</div>
+</section>
+<div class="wrap" id="features">
+<div class="zt">
+  <div class="zb"><span class="zl" title="ZATCA"><img class="i3d" src="assets/icons/shield_3d.png" alt="" width="80" height="80" loading="lazy"></span><div><b>ZATCA Phase 1</b><small>Generation phase</small><em class="ok">✔ Compliant</em></div></div>
+  <div class="zb"><span class="zl" title="ZATCA"><img class="i3d" src="assets/icons/shield_3d.png" alt="" width="80" height="80" loading="lazy"></span><div><b>ZATCA Phase 2 · Fatoora</b><small>Integration phase</small><em class="ok">✔ Compliant</em></div></div>
+</div>
+<div class="cta-d" style="margin-top:6px"><a class="btn btn-exp" data-wa="Hello, I want to talk to an expert about Namaa."><svg class="wi" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/><path d="M19 20c0 1.5-2 2-5 2"/></svg>Talk to an Expert</a></div>
 
-<main id="main">
-<section class="lp-hero">
-    <div class="lp-wrap lp-hero-grid">
-        <div class="lp-hero-text" data-reveal>
-            <span class="lp-chip"><span class="lp-dot"></span> <span data-t="chip">ZATCA Phase 1 &amp; Phase 2 ready</span></span>
-            <h1 data-t="hero_h1">Quotations and ZATCA invoicing for Saudi businesses</h1>
-            <p class="lp-lead" data-t="hero_lead">Create quotations, tax invoices, contracts and delivery notes in Arabic and English. Every invoice is signed and sent to ZATCA automatically.</p>
-            <div class="lp-cta">
-                <a class="lp-btn lp-btn-primary lp-btn-lg" data-app="/register" data-t="trial_btn">Start free trial</a>
-                <a class="lp-btn lp-btn-ghost lp-btn-lg" href="#pricing" data-t="see_pricing">See pricing</a>
-            </div>
-            <p class="lp-note" data-trial-note></p>
-        </div>
-        <div class="lp-hero-visual" data-reveal aria-hidden="true">
-            <div class="lp-doc">
-                <div class="lp-doc-head"><span class="lp-doc-logo"></span><div><b></b><i></i></div><span class="lp-doc-title">فاتورة ضريبية · Tax Invoice</span></div>
-                <div class="lp-doc-lines"><span></span><span></span><span></span><span></span></div>
-                <div class="lp-doc-foot">
-                    <div class="lp-qr"></div>
-                    <div class="lp-doc-totals"><p><span data-t="subtotal">Subtotal</span><b>20,095.80</b></p><p><span data-t="vat15">VAT 15%</span><b>3,014.37</b></p><p class="lp-total"><span data-t="total">Total</span><b>SAR 23,110.17</b></p></div>
-                </div>
-            </div>
-            <div class="lp-badge lp-badge-1"><span class="lp-ok">✓</span> <span data-t="badge1">Cleared by ZATCA</span></div>
-            <div class="lp-badge lp-badge-2"><span class="lp-ok">✓</span> <span data-t="badge2">Reported · QR valid</span></div>
-        </div>
-    </div>
+<section class="row reveal">
+  <div class="copy"><span class="tag">Dashboard</span><h2>See your whole business in one screen</h2><p>Today, this week, this month or this year. See your invoices, quotations and contracts. Click a salesman to open his own dashboard.</p></div>
+  <div class="pic pic-mock"><div class="mock mock-in">
+    <div class="mock-frame"><div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>namaa · dashboard</span></div><img src="assets/img/dashboard.jpg" alt="Namaa dashboard" data-zoom width="1400" height="940"></div>
+    <div class="float f1"><img class="i3d" src="assets/icons/spiral_calendar_3d.png" alt="" width="80" height="80" loading="lazy"><div><b>8 days left</b>Refill · Invoice 0987</div></div>
+    <div class="float f2"><img class="i3d" src="assets/icons/shield_3d.png" alt="" width="80" height="80" loading="lazy"><div><b>ZATCA</b>✔ Compliant</div></div>
+    <div class="float f3"><img class="i3d" src="assets/icons/check_mark_button_3d.png" alt="" width="80" height="80" loading="lazy"><div><b>Paid</b>SAR 19,550 today</div></div>
+  </div><p class="note">Real screen from Namaa</p></div>
 </section>
 
-<section class="lp-strip">
-    <div class="lp-wrap lp-strip-in">
-        <span data-t="s1">UBL 2.1 XML</span><span data-t="s2">Digital signature</span><span data-t="s3">QR code</span><span data-t="s4">Clearance &amp; reporting</span><span data-t="s5">Hijri dates</span><span data-t="s6">Arabic / English</span>
-    </div>
+
+<section class="row reveal">
+  <div class="copy"><span class="tag">Refill Tracker</span><h2>Every refill comes back in 6 months</h2><p>A 180 day countdown starts on every refill invoice. 10 days before the end, send a reminder to the salesman.</p></div>
+  <div class="pic"><div class="rf"><img class="ext ext-photo" src="assets/img/extinguisher.jpg" alt="Fire extinguisher" width="800" height="1091" loading="lazy"><div class="grid" style="flex:1;gap:10px;grid-template-columns:1fr">
+    <div class="card" style="text-align:center"><div class="ring"><div>179<small>days left</small></div></div><b>Invoice 1042</b></div>
+    <div class="card"><div class="line"><span>Invoice 0987</span><span class="chip r">8 days</span></div><div class="line"><span>Invoice 0991</span><span class="chip r">10 days</span></div><div class="line"><span>Ali</span><span class="chip t">Send reminder</span></div></div>
+  </div></div></div>
 </section>
 
-<section class="lp-section" id="features">
-    <div class="lp-wrap">
-        <div class="lp-head" data-reveal>
-            <h2 data-t="feat_h">Everything your sales team needs</h2>
-            <p data-t="feat_p">From the first quotation to the ZATCA-cleared invoice, in one simple workspace.</p>
-        </div>
-        <div class="lp-features" data-features></div>
-    </div>
+
+<section class="row reveal">
+  <div class="copy"><span class="tag">Alerts</span><h2>Never lose a contract renewal</h2><p>Namaa shows you which contracts end soon. Call the client before someone else does.</p></div>
+  <div class="pic"><div class="card">
+    <div class="line"><span>Al Noor Hotel</span><span class="chip r">3 days left</span></div>
+    <div class="line"><span>City Grocery</span><span class="chip r">6 days left</span></div>
+    <div class="line"><span>Star Warehouse</span><span class="chip a">9 days left</span></div>
+    <div class="line"><span>Fast Petrol</span><span class="chip t">25 days left</span></div>
+  </div><p class="note">Sample data</p></div>
 </section>
 
-<section class="lp-section lp-soft">
-    <div class="lp-wrap">
-        <div class="lp-head" data-reveal><h2 data-t="steps_h">Start in three steps</h2></div>
-        <ol class="lp-steps">
-            <li data-reveal><span>1</span><h3 data-t="st1_h">Create your account</h3><p data-t="st1_p">Sign up with your company name, email and mobile.</p></li>
-            <li data-reveal style="--d: 80ms"><span>2</span><h3 data-t="st2_h">Add your company details</h3><p data-t="st2_p">VAT number, CR, national address, logo and stamp.</p></li>
-            <li data-reveal style="--d: 160ms"><span>3</span><h3 data-t="st3_h">Issue your first invoice</h3><p data-t="st3_p">Finalize it and it goes to ZATCA automatically.</p></li>
-        </ol>
-    </div>
+
+<div class="reveal cta cta-b"><div><h3>Never lose a refill again</h3><p>Ask us how the 180 day count works.</p></div><a class="btn btn-soft" href="#contact">Ask for a demo <b>→</b></a></div>
+<section class="row reveal">
+  <div class="copy"><span class="tag">Quotation · Mode 1</span><h2>Full quotation</h2><p>Quantity, price and VAT on every line. Namaa works out the totals for you.</p><p style="margin-top:18px"><a class="btn btn-wa" data-wa="Hello, I want to get Namaa quotations for my company."><svg class="wi" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.2 1.1-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9.9-2.2c.2-.2.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.5 1.9 1 .9 1.9 1.2 2.2 1.3.3.1.4.1.6-.1l.8-1c.2-.2.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.1.1.6-.1 1.2z"/></svg>Get quotations on WhatsApp</a></p></div>
+  <div class="pic"><img class="ph" src="assets/img/quotation-mode-1.jpg" alt="Namaa quotation Mode 1 with quantity, price, VAT and totals"><p class="note">Real screen from Namaa (demo data)</p></div>
 </section>
 
-<section class="lp-section" id="pricing">
-    <div class="lp-wrap">
-        <div class="lp-head" data-reveal>
-            <h2 data-t="price_h">Simple pricing</h2>
-            <p data-t="price_p">Prices in Saudi riyals, VAT included. Pay with mada, Visa or Mastercard.</p>
-            <div class="lp-toggle" role="radiogroup" aria-label="Billing period" data-lp-period>
-                <button type="button" class="is-on" data-period="monthly" aria-pressed="true" data-t="monthly">Monthly</button>
-                <button type="button" data-period="yearly" aria-pressed="false"><span data-t="yearly">Yearly</span> <em data-t="free2">2 months free</em></button>
-            </div>
-        </div>
-        <div class="lp-plans" data-plans></div>
-        <p class="lp-note lp-center" data-t="price_note">Prices include 15% VAT. You receive a tax invoice for every payment.</p>
-    </div>
+
+<section class="row reveal">
+  <div class="copy"><span class="tag">Quotation · Mode 2</span><h2>No prices needed</h2><p>Only the customer is required. Leave the price and quantity empty and type one total. Write in English, press Translate, and the Arabic comes.</p></div>
+  <div class="pic"><img class="ph" src="assets/img/quotation-mode-2.jpg" alt="Namaa quotation Mode 2 editor with preview"><p class="note">Real screen from Namaa (demo data)</p></div>
 </section>
 
-<section class="lp-section lp-soft" id="faq">
-    <div class="lp-wrap lp-narrow">
-        <div class="lp-head" data-reveal><h2 data-t="faq_h">Questions</h2></div>
-        <div data-faq></div>
-    </div>
+
+<section class="row reveal">
+  <div class="copy"><span class="tag">Quotation · Mode 3</span><h2>Price list, no totals</h2><p>Just each item with its price and quantity. No total. Perfect for refilling rates.</p></div>
+  <div class="pic"><img class="ph" src="assets/img/quotation-mode-3.jpg" alt="Namaa quotation Mode 3 price list"><p class="note">Real screen from Namaa (demo data)</p></div>
 </section>
 
-<section class="lp-section">
-    <div class="lp-wrap">
-        <div class="lp-final" data-reveal>
-            <h2 data-t="final_h">Ready to issue ZATCA-compliant invoices?</h2>
-            <p data-t="final_p">Create your account in two minutes.</p>
-            <a class="lp-btn lp-btn-white lp-btn-lg" data-app="/register" data-t="trial_btn">Start free trial</a>
-        </div>
-    </div>
+
+<div class="reveal cta cta-a"><div><h3>Want quotations like this for your company?</h3><p>Send us a message. We will show you.</p></div><a class="btn btn-light" data-wa="Hello, please show me Namaa quotations."><svg class="wi" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.2 1.1-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9.9-2.2c.2-.2.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.5 1.9 1 .9 1.9 1.2 2.2 1.3.3.1.4.1.6-.1l.8-1c.2-.2.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.1.1.6-.1 1.2z"/></svg>Show me on WhatsApp</a></div>
+<section class="row reveal">
+  <div class="copy"><span class="tag">WhatsApp</span><h2>Send to your customer in one click</h2><p>Quotations, invoices and contracts go straight to the customer’s WhatsApp. No saving. No dragging files.</p></div>
+  <div class="pic"><div class="grid g2">
+    <div><img class="ph" src="assets/img/whatsapp-button.jpg" alt="Namaa WhatsApp button next to Edit and To invoice"></div>
+    <div class="bub">Hello Al Noor Hotel, your quotation Q-0125 is ready.<div class="f"><img src="assets/icons/page_facing_up_3d.png" alt="" width="26" height="26"><span>Quotation-Q-0125.pdf</span></div></div>
+  </div><p class="note">Sample data</p></div>
 </section>
-</main>
 
-<footer class="lp-footer" id="contact" data-footer></footer>
 
-<script src="assets/config.js"></script>
-<script src="assets/site.js"></script>
+<section class="blk reveal" id="contract">
+  <h2>Contract papers in a few clicks</h2>
+  <p class="lead">Add the contract details and the company name. Pick the years. Download the PDF.</p>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-t="1">Template 1 · Letter</button>
+    <button class="tab" role="tab" aria-selected="false" data-t="2">Template 2 · Table</button>
+  </div>
+  <div class="stage">
+    <div class="paperbox">
+      <div class="cpaper" data-t="1">
+        <img src="assets/img/contract-template-1.jpg" alt="Contract paper, template 1" data-zoom>
+        <i class="dot" style="left:91%;top:17%">1</i><i class="dot" style="left:50%;top:44%">2</i><i class="dot" style="left:76%;top:81%">3</i><i class="dot" style="left:50%;top:92%">4</i>
+      </div>
+      <div class="cpaper" data-t="2" hidden>
+        <img src="assets/img/contract-template-2.jpg" alt="Contract paper, template 2" data-zoom>
+        <i class="dot" style="left:93%;top:22%">1</i><i class="dot" style="left:93%;top:32%">2</i><i class="dot" style="left:50%;top:56%">3</i><i class="dot" style="left:76%;top:82%">4</i>
+      </div>
+    </div>
+    <ul class="legend" id="lg" data-noi18n></ul>
+  </div>
+  <div class="meta"><span>One click renew</span><span>Add contract details</span><span>Company name</span><span>English or Arabic</span><span>Your footer</span><span>Download PDF</span></div>
+</section>
+<a class="link-cta" data-wa="Hello, please send me a contract paper sample.">Get a contract sample on WhatsApp <span>→</span></a>
+<section class="blk reveal" id="memo">
+  <h2>Memo book: know who has every page</h2>
+  <p class="lead">Give a book to a salesman. Find any page in seconds.</p>
+  <div class="steps">
+    <div class="step"><div class="num">1</div><button class="mshot" data-zoom><img src="assets/img/memo-issue.jpg" alt="Issue new memo book form"></button><h3>Write the book details</h3><p>Pick the salesman. Write the book number and the first page. Press Issue book.</p></div>
+    <div class="step"><div class="num">2</div><button class="mshot" data-zoom><img src="assets/img/memo-voucher.jpg" alt="Memo book issue voucher"></button><h3>Get the voucher</h3><p>The voucher has the salesman name, the book number and the pages. Download the PDF.</p></div>
+    <div class="step"><div class="num">3</div><button class="mshot" data-zoom><img src="assets/img/memo-track.jpg" alt="Track a page"></button><h3>Find any page</h3><p>Type a page number. See who has the book. Press the green button to WhatsApp the salesman.</p></div>
+  </div>
+  <div class="meta"><span>Find any page in seconds</span><span>See who has the book</span><span>WhatsApp the salesman</span><span>Download the voucher</span></div>
+</section>
+<div class="reveal cta cta-t"><div><h3>Know who has every book</h3><p>Tell us how many salesmen you have.</p></div><a class="btn btn-wa" data-wa="Hello, I want to know more about the Namaa memo book."><svg class="wi" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.2 1.1-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9.9-2.2c.2-.2.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.5 1.9 1 .9 1.9 1.2 2.2 1.3.3.1.4.1.6-.1l.8-1c.2-.2.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.1.1.6-.1 1.2z"/></svg>Chat with us</a></div>
+<section class="row reveal">
+  <div class="copy"><span class="tag">Salesman Ledger</span><h2>See who has paid and who has not</h2><p>See what every salesman has to pay, what he paid and what is left. Every payment is saved with the date.</p></div>
+  <div class="pic"><img class="ph" src="assets/img/salesman-ledger.jpg" alt="Namaa salesman ledger with 10 salesmen" data-zoom style="cursor:zoom-in"><p class="note">Sample data</p></div>
+</section>
+<section class="blk reveal" id="setup">
+  <h2>Start in three easy steps</h2>
+  <p class="lead">Add your customers, your salesmen and what you sell. Then make your first invoice.</p>
+  <div class="steps">
+    <div class="step"><div class="num">1</div><button class="mshot" data-zoom><img src="assets/img/add-customer.jpg" alt="Add customer form"></button><h3>Add your customers</h3><p>Pick business or person. Write the name and the VAT number. The address is optional.</p></div>
+    <div class="step"><div class="num">2</div><button class="mshot" data-zoom><img src="assets/img/add-salesman.jpg" alt="Add salesman form"></button><h3>Add your salesmen</h3><p>Write the name. Namaa gives each salesman his own 4-digit number. Iqama and WhatsApp number are optional.</p></div>
+    <div class="step"><div class="num">3</div><div class="mshot" style="border-style:dashed"><span class="note">Add products screen coming</span></div><h3>Add your products and services</h3><p>Add what you sell. Use them in every quotation and invoice.</p></div>
+  </div>
+</section>
+<div class="reveal cta cta-e"><div><h3>Not sure where to start?</h3><p>An expert will help you set up Namaa.</p></div><a class="btn btn-dk" data-wa="Hello, I want to talk to an expert about Namaa."><svg class="wi" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/><path d="M19 20c0 1.5-2 2-5 2"/></svg>Talk to an Expert</a></div>
+
+
+<section class="row reveal">
+  <div class="copy"><span class="tag">Letterhead</span><h2>Write letters and reports on your own letterhead</h2><p>Write, colour, make bold and highlight. Arabic or English. Download the PDF. Add your bank details and QR code at the bottom.</p></div>
+  <div class="pic"><div class="tbar"><b>B</b><i>I</i><u>U</u><span class="cd" style="background:#D6382F"></span><span class="cd" style="background:#0B8A7A"></span><span class="al">≡</span><span class="lg">EN | عربي</span></div>
+    <div class="lp2">
+      <div class="lhd"><div class="lt"><b>Al Manar Fire &amp; Safety Est.</b><small>Fire alarm · Fire fighting · Maintenance</small></div><div class="lgo"></div><div class="lt rt"><b>مؤسسة المنار للسلامة</b><small>إنذار · إطفاء · صيانة</small></div></div>
+      <div class="ld"><span>Date: 03/12/2026</span><span>التاريخ: 2026/12/03</span></div>
+      <h4>Refill report · تقرير تعبئة</h4>
+      <p>We refilled 5 fire extinguishers (CO2 and powder). The next refill is in 6 months.</p>
+      <p class="ar">تمت إعادة تعبئة 5 طفايات حريق. موعد التعبئة القادم بعد 6 أشهر.</p>
+      <div class="lsig"><span>Stamp and signature · الختم والتوقيع</span><i class="stp"></i></div>
+      <div class="lft"><div class="qr2"></div><div><b>Bank · IBAN</b><small>www.example.com · info@example.com · 05X XXX XXXX</small></div></div>
+    </div><p class="note">Sample company</p></div>
+</section>
+
+<div class="cta-d"><a class="btn btn-exp" data-wa="Hello, I want to talk to an expert about Namaa."><svg class="wi" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/><path d="M19 20c0 1.5-2 2-5 2"/></svg>Talk to an Expert</a></div>
+
+
+<section class="also reveal">
+  <h2>Also inside Namaa</h2>
+  <p class="flead">Every paper your business needs.</p>
+  <div class="fhand" id="fan">
+    <button class="fc" style="--x:-190px;--xm:-96px;--r:-9deg" aria-label="Purchase order">
+      <div class="fband" style="background:var(--teal)"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="1.5"/><rect x="9" y="2.5" width="6" height="3.5" rx="1"/><path d="M9 14l2 2 4-4"/></svg><b>PO</b></div>
+      <div class="fbody"><h3>Purchase order</h3><p>Order from your suppliers in a few clicks.</p><div class="fdoc"><i></i><i></i><i></i><span style="background:var(--teal)">PO ready</span></div></div>
+    </button>
+    <button class="fc on" style="--x:0px;--xm:0px;--r:0deg" aria-label="Proforma invoice">
+      <div class="fband" style="background:var(--amber);color:#10243B"><svg viewBox="0 0 24 24" style="stroke:#10243B"><g stroke-dasharray="3 2.5"><path d="M6 3h8l4 4v14H6z"/></g><path d="M14 3v4h4M9 12h6M9 16h6"/></svg><b style="background:rgba(16,36,59,.12)">Before the invoice</b></div>
+      <div class="fbody"><h3>Proforma invoice</h3><p>Give the price first. The final invoice comes after, with the QR code.</p><div class="fdoc"><i></i><i></i><i></i><span style="background:var(--amber);color:#10243B">No QR yet</span></div></div>
+    </button>
+    <button class="fc" style="--x:190px;--xm:96px;--r:9deg" aria-label="Delivery note">
+      <div class="fband" style="background:var(--red)"><svg viewBox="0 0 24 24"><path d="M2 6h11v10H2zM13 9h4l4 4v3h-8"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><b>2 styles</b></div>
+      <div class="fbody"><h3>Delivery note</h3><p>With amounts, or only items and quantity. You choose.</p><div class="fdoc"><i></i><i></i><i></i><span style="background:var(--red)">Qty only</span></div></div>
+    </button>
+  </div>
+  
+  <p class="fhint">Touch or hover a card to bring it forward.</p>
+  <div class="chips">
+    <div><img class="i3d" src="assets/icons/receipt_3d.png" alt="" width="80" height="80" loading="lazy">Invoices with QR code</div>
+    <div><img class="i3d" src="assets/icons/dollar_banknote_3d.png" alt="" width="80" height="80" loading="lazy">Cash voucher</div>
+    <div><img class="i3d" src="assets/icons/label_3d.png" alt="" width="80" height="80" loading="lazy">Different stamp for each document</div>
+    <div><img class="i3d" src="assets/icons/globe_with_meridians_3d.png" alt="" width="80" height="80" loading="lazy">Arabic and English</div>
+    <div><img class="i3d" src="assets/icons/bar_chart_3d.png" alt="" width="80" height="80" loading="lazy">Dashboard for each salesman</div>
+  </div>
+</section>
+<section class="blk reveal" id="contact">
+  <div class="ct">
+    <div class="ct-pic">
+      <img src="assets/img/support.jpg" alt="Namaa support team" width="768" height="1376" loading="lazy">
+      <div class="ct-badge"><span class="ct-dot"></span><div><b>We reply on WhatsApp</b>Saudi team · Arabic and English</div></div>
+    </div>
+    <div class="ct-form">
+      <span class="tag">Contact</span>
+      <h2>Tell us about your company</h2>
+      <p class="lead">Fill this form. We will message you on WhatsApp.</p>
+  <form class="fm" id="fm" novalidate>
+    <div class="grid g2">
+      <div><label for="f1">Your name</label><input id="f1" name="name" autocomplete="name" required></div>
+      <div><label for="f2">Company name</label><input id="f2" name="company" autocomplete="organization"></div>
+      <div><label for="f3">City</label><input id="f3" name="city" autocomplete="address-level2"></div>
+      <div><label for="f4">Your WhatsApp number</label><input id="f4" name="phone" type="tel" inputmode="tel" autocomplete="tel" required></div>
+    </div>
+    <div style="margin-top:14px"><label for="f5">What do you want?</label><select id="f5" name="want"><option>See a demo</option><option>Know the price</option><option>Ask a question</option></select></div>
+    <button class="btn btn-wa" type="submit">Send my details</button>
+    <p class="fs" id="fs" role="status"></p>
+  </form>
+    </div>
+  </div>
+</section>
+<section class="end">
+  <h2>Namaa is ready</h2>
+  <p>Made by Encoders DEN for fire safety companies in Saudi Arabia.</p>
+  <p style="margin-top:18px"><a class="btn btn-wa" data-wa="Hello, I have a question about Namaa."><svg class="wi" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.2 1.1-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9.9-2.2c.2-.2.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.5 1.9 1 .9 1.9 1.2 2.2 1.3.3.1.4.1.6-.1l.8-1c.2-.2.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.1.1.6-.1 1.2z"/></svg>Chat on WhatsApp</a></p>
+</section>
+<footer class="foot">© <span id="yr"></span> Namaa · <a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="refund.html">Refund</a></footer>
+</div>
+<script>
+(function(){var cards=[].slice.call(document.querySelectorAll('#fan .fc'));
+function pick(el){cards.forEach(function(c){c.classList.toggle('on',c===el)})}
+cards.forEach(function(c){['mouseenter','focus','click'].forEach(function(e){c.addEventListener(e,function(){pick(c)})})});})();
+</script>
+<a class="fab" data-wa="Hello, I want to know about Namaa." aria-label="WhatsApp us"><svg class="wi" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.2 1.1-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9.9-2.2c.2-.2.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.5 1.9 1 .9 1.9 1.2 2.2 1.3.3.1.4.1.6-.1l.8-1c.2-.2.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.1.1.6-.1 1.2z"/></svg><span>WhatsApp us</span></a>
+<div id="lb" hidden><img alt=""></div>
+<script>
+(function(){
+  var L={1:[["Dates","Both dates come on the paper."],["Your words","Write in English or Arabic. Namaa puts them on every contract."],["Stamp and signature","Space for both sides."],["Your footer","Your own details come at the bottom."]],
+         2:[["Start and end date","Both dates are in one table."],["Both sides","Your company and the client in one box."],["Visits and payment","Each point has its own heading."],["Stamp and footer","Stamp, signature and your details at the bottom."]]};
+  var LAR={"1": [["التواريخ", "يظهر التاريخان على الورقة."], ["عباراتك", "اكتب بالإنجليزية أو بالعربية. ونماء تضعها في كل عقد."], ["الختم والتوقيع", "مكان لكلا الطرفين."], ["تذييل شركتك", "تظهر بيانات شركتك في أسفل الورقة."]], "2": [["تاريخ البدء والانتهاء", "التاريخان معًا في جدول واحد."], ["الطرفان", "شركتك والعميل في إطار واحد."], ["الزيارات والدفع", "لكل بند عنوان مستقل."], ["الختم والتذييل", "الختم والتوقيع وبيانات شركتك في الأسفل."]]};var cur=1,lg=document.getElementById('lg');
+  function dots(){return document.querySelectorAll('.cpaper[data-t="'+cur+'"] .dot')}
+  function hi(i){[].forEach.call(dots(),function(x,k){x.classList.toggle('on',k===i)});[].forEach.call(lg.children,function(x,k){x.classList.toggle('on',k===i)})}
+  function show(t){cur=t;
+    [].forEach.call(document.querySelectorAll('.cpaper'),function(p){p.hidden=p.getAttribute('data-t')!=t});
+    [].forEach.call(document.querySelectorAll('.tab'),function(b){b.setAttribute('aria-selected',b.getAttribute('data-t')==t)});
+    lg.innerHTML='';(document.documentElement.lang==='ar'?LAR:L)[t].forEach(function(r,i){var li=document.createElement('li');li.innerHTML='<b>'+(i+1)+'</b><div><strong>'+r[0]+'</strong><span>'+r[1]+'</span></div>';['mouseenter','click'].forEach(function(e){li.addEventListener(e,function(){hi(i)})});lg.appendChild(li)});
+    [].forEach.call(dots(),function(d,i){d.addEventListener('mouseenter',function(){hi(i)});d.addEventListener('click',function(){hi(i)})});hi(0)}
+  [].forEach.call(document.querySelectorAll('.tab'),function(b){b.addEventListener('click',function(){show(b.getAttribute('data-t'))})});
+  show(1);window.__cref=function(){show(cur)};
+  var lb=document.getElementById('lb'),li=lb.querySelector('img');
+  [].forEach.call(document.querySelectorAll('[data-zoom]'),function(el){el.addEventListener('click',function(){var im=el.tagName==='IMG'?el:el.querySelector('img');li.src=im.src;lb.hidden=false})});
+  lb.addEventListener('click',function(){lb.hidden=true});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')lb.hidden=true});
+})();
+</script>
+<script>
+(function(){
+  var ENABLE_AR=true; /* Arabic is off until a native Arabic reader checks it */ var CFG={whatsapp:"966570207438",endpoint:""}; /* whatsapp: number with country code, no plus, example 9665XXXXXXXX. endpoint: optional web address that receives the form. */
+  var AR={"Home": "الرئيسية", "We reply on WhatsApp": "نرد عليك عبر واتساب", "Saudi team · Arabic and English": "فريق سعودي · عربي وإنجليزي", "Features": "المزايا", "Contracts": "العقود", "Memo book": "دفتر السندات", "How to start": "كيف تبدأ", "Contact": "تواصل معنا", "Login": "دخول", "Go to dashboard": "لوحة التحكم", "Made for fire safety companies in Saudi Arabia": "مصمم لشركات السلامة من الحريق في السعودية", "ZATCA Phase 1 and Phase 2": "زاتكا المرحلة الأولى والثانية", "Works on phone and computer": "يعمل على الجوال والكمبيوتر", "8 days left": "باقي 8 أيام", "Refill · Invoice 0987": "تعبئة · فاتورة 0987", "ZATCA": "زاتكا", "✔ Compliant": "✔ متوافق", "Paid": "مدفوع", "SAR 19,550 today": "19,550 ر.س اليوم", "Terms": "الشروط", "Privacy": "الخصوصية", "Refund": "الاسترجاع", "Made only for fire alarm and fire fighting companies": "مصمم فقط لشركات إنذار الحريق ومكافحة الحريق", "This is not a general software. Every screen is made for your work.": "ليس برنامجًا عامًا. كل شاشة مصممة لعملك.", "Fire extinguisher refill": "تعبئة الطفايات", "Fire alarm systems": "أنظمة إنذار الحريق", "Alarm and bell service": "صيانة الإنذار والأجراس", "Fire fighting systems": "أنظمة مكافحة الحريق", "Your daily work is already inside": "عملك اليومي موجود بالفعل", "Refills, contracts and memo books. Made the way your company works.": "التعبئة والعقود ودفاتر السندات. كما تعمل شركتك.", "Refill every 6 months": "تعبئة كل 6 أشهر", "A countdown starts on every refill invoice.": "يبدأ عدّ تنازلي مع كل فاتورة تعبئة.", "8 days left ": "باقي 8 أيام", "Maintenance contracts": "عقود الصيانة", "Renew in one click. Get a reminder before it ends.": "جدّد بنقرة واحدة. واحصل على تذكير قبل انتهائه.", "Renew": "تجديد", "Memo books": "دفاتر السندات", "Type a page number. See who has the book.": "اكتب رقم الصفحة. واعرف من لديه الدفتر.", "Found": "تم العثور", "Talk to an Expert": "تحدث مع خبير", "ZATCA Phase 1": "زاتكا المرحلة الأولى", "Generation phase": "مرحلة الإصدار", "ZATCA Phase 2 · Fatoora": "زاتكا المرحلة الثانية · فاتورة", "Integration phase": "مرحلة الربط", "Get quotations on WhatsApp": "احصل على عروض الأسعار عبر واتساب", "Start in three easy steps": "ابدأ في ثلاث خطوات سهلة", "Add your customers, your salesmen and what you sell. Then make your first invoice.": "أضف عملاءك ومندوبيك وما تبيعه. ثم أنشئ فاتورتك الأولى.", "Add your customers": "أضف عملاءك", "Pick business or person. Write the name and the VAT number. The address is optional.": "اختر منشأة أو فردًا. اكتب الاسم والرقم الضريبي. العنوان اختياري.", "Add your salesmen": "أضف مندوبيك", "Write the name. Namaa gives each salesman his own 4-digit number. Iqama and WhatsApp number are optional.": "اكتب الاسم. ونماء تعطي كل مندوب رقمًا من 4 أرقام. الإقامة ورقم واتساب اختياريان.", "Add products screen coming": "شاشة المنتجات قريبًا", "Add your products and services": "أضف منتجاتك وخدماتك", "Add what you sell. Use them in every quotation and invoice.": "أضف ما تبيعه. واستخدمه في كل عرض سعر وفاتورة.", "Not sure where to start?": "لا تعرف من أين تبدأ؟", "An expert will help you set up Namaa.": "سيساعدك خبير في إعداد نماء.", "✔ Compliant ": "✔ متوافق", "No more Word. No more Excel. No more registers.": "لا مزيد من وورد. لا مزيد من إكسل. لا مزيد من الدفاتر.", "One simple software for fire alarm and fire fighting companies.": "برنامج واحد بسيط لشركات إنذار الحريق ومكافحة الحريق.", "➜": "⬅", "Registers": "الدفاتر", "Chat on WhatsApp": "تواصل عبر واتساب", "Book a demo": "احجز عرضًا تجريبيًا", "A real screen from Namaa (demo data)": "شاشة حقيقية من نماء (بيانات تجريبية)", "WhatsApp": "واتساب", "Send to your customer in one click": "أرسل لعميلك بضغطة واحدة", "Quotations, invoices and contracts go straight to the customer’s WhatsApp. No saving. No dragging files.": "عروض الأسعار والفواتير والعقود تصل مباشرة إلى واتساب العميل. بدون حفظ وبدون سحب الملفات.", "Hello Al Noor Hotel, your quotation Q-0125 is ready.": "مرحبًا فندق النور، عرض السعر Q-0125 جاهز.", "Sample data": "بيانات تجريبية", "Dashboard": "لوحة التحكم", "See your whole business in one screen": "شاهد عملك كله في شاشة واحدة", "Today, this week, this month or this year. See your invoices, quotations and contracts. Click a salesman to open his own dashboard.": "اليوم أو هذا الأسبوع أو هذا الشهر أو هذه السنة. شاهد فواتيرك وعروض الأسعار وعقودك. اضغط على المندوب لتفتح لوحته الخاصة.", "Real screen from Namaa": "شاشة حقيقية من نماء", "Quotation · Mode 1": "عرض السعر · النمط 1", "Full quotation": "عرض سعر كامل", "Quantity, price and VAT on every line. Namaa works out the totals for you.": "الكمية والسعر والضريبة في كل سطر. ونماء تحسب لك الإجماليات.", "Real screen from Namaa (demo data)": "شاشة حقيقية من نماء (بيانات تجريبية)", "Quotation · Mode 2": "عرض السعر · النمط 2", "No prices needed": "بدون حاجة للأسعار", "Only the customer is required. Leave the price and quantity empty and type one total. Write in English, press Translate, and the Arabic comes.": "اسم العميل فقط مطلوب. اترك السعر والكمية فارغين واكتب إجماليًا واحدًا. اكتب بالإنجليزية واضغط «ترجمة» ليظهر النص بالعربية.", "Quotation · Mode 3": "عرض السعر · النمط 3", "Price list, no totals": "قائمة أسعار بدون إجماليات", "Just each item with its price and quantity. No total. Perfect for refilling rates.": "كل بند مع سعره وكميته فقط، بدون إجمالي. مناسب لأسعار التعبئة.", "Want quotations like this for your company?": "تريد عروض أسعار مثل هذه لشركتك؟", "Send us a message. We will show you.": "راسلنا وسنعرضها لك.", "Show me on WhatsApp": "أرني عبر واتساب", "Alerts": "التنبيهات", "Never lose a contract renewal": "لا تفوّت تجديد أي عقد", "Namaa shows you which contracts end soon. Call the client before someone else does.": "نماء تعرض لك العقود التي ستنتهي قريبًا. اتصل بالعميل قبل أن يسبقك غيرك.", "Al Noor Hotel": "فندق النور", "City Grocery": "بقالة المدينة", "Star Warehouse": "مستودع النجمة", "Fast Petrol": "محطة فاست للوقود", "3 days left": "باقي 3 أيام", "6 days left": "باقي 6 أيام", "9 days left": "باقي 9 أيام", "25 days left": "باقي 25 يومًا", "Refill Tracker": "متابعة التعبئة", "Every refill comes back in 6 months": "كل تعبئة تعود بعد 6 أشهر", "A 180 day countdown starts on every refill invoice. 10 days before the end, send a reminder to the salesman.": "يبدأ عدّ تنازلي لمدة 180 يومًا مع كل فاتورة تعبئة. وقبل 10 أيام من النهاية أرسل تذكيرًا للمندوب.", "days left": "يومًا متبقيًا", "Invoice 1042": "فاتورة 1042", "Invoice 0987": "فاتورة 0987", "8 days": "8 أيام", "Invoice 0991": "فاتورة 0991", "10 days": "10 أيام", "Ali": "علي", "Send reminder": "أرسل تذكيرًا", "Never lose a refill again": "لا تفوّت أي تعبئة بعد اليوم", "Ask us how the 180 day count works.": "اسألنا كيف يعمل عدّ الـ 180 يومًا.", "Ask for a demo": "اطلب عرضًا تجريبيًا", "→": "←", "Contract papers in a few clicks": "أوراق العقود ببضع نقرات", "Add the contract details and the company name. Pick the years. Download the PDF.": "أضف تفاصيل العقد واسم الشركة. اختر عدد السنوات. ثم حمّل ملف PDF.", "Template 1 · Letter": "القالب 1 · خطاب", "Template 2 · Table": "القالب 2 · جدول", "One click renew": "تجديد بنقرة واحدة", "Add contract details": "أضف تفاصيل العقد", "Company name": "اسم الشركة", "English or Arabic": "إنجليزي أو عربي", "Your footer": "تذييل شركتك", "Download PDF": "تحميل PDF", "Know who has every book": "اعرف من لديه كل دفتر", "Tell us how many salesmen you have.": "أخبرنا كم مندوبًا لديك.", "Chat with us": "تحدث معنا", "Salesman Ledger": "كشف حساب المندوبين", "See who has paid and who has not": "اعرف من سدّد ومن لم يسدّد", "See what every salesman has to pay, what he paid and what is left. Every payment is saved with the date.": "شاهد ما على كل مندوب، وما سدّده، وما تبقى عليه. وكل دفعة تُحفظ مع تاريخها.", "Get a contract sample on WhatsApp": "احصل على نموذج عقد عبر واتساب", "Memo book: know who has every page": "دفتر السندات: اعرف من لديه كل صفحة", "Give a book to a salesman. Find any page in seconds.": "سلّم دفترًا لمندوب. وابحث عن أي صفحة في ثوانٍ.", "Write the book details": "اكتب بيانات الدفتر", "Pick the salesman. Write the book number and the first page. Press Issue book.": "اختر المندوب. اكتب رقم الدفتر وأول صفحة. ثم اضغط «إصدار الدفتر».", "Get the voucher": "احصل على السند", "The voucher has the salesman name, the book number and the pages. Download the PDF.": "يحتوي السند على اسم المندوب ورقم الدفتر والصفحات. حمّل ملف PDF.", "Find any page": "ابحث عن أي صفحة", "Type a page number. See who has the book. Press the green button to WhatsApp the salesman.": "اكتب رقم الصفحة. اعرف من لديه الدفتر. واضغط الزر الأخضر لمراسلة المندوب على واتساب.", "Find any page in seconds": "ابحث عن أي صفحة في ثوانٍ", "See who has the book": "اعرف من لديه الدفتر", "WhatsApp the salesman": "راسل المندوب عبر واتساب", "Download the voucher": "حمّل السند", "Send us your questions": "أرسل لنا أسئلتك", "Letterhead": "الورق الرسمي", "Write letters and reports on your own letterhead": "اكتب الخطابات والتقارير على ورق شركتك الرسمي", "Write, colour, make bold and highlight. Arabic or English. Download the PDF. Add your bank details and QR code at the bottom.": "اكتب ولوّن واجعل الخط عريضًا. بالعربية أو الإنجليزية. حمّل ملف PDF. وأضف بيانات حسابك البنكي ورمز QR في أسفل الورقة.", "Sample company": "شركة تجريبية", "Also inside Namaa": "وأيضًا داخل نماء", "Every paper your business needs.": "كل الأوراق التي يحتاجها عملك.", "Purchase order": "أمر شراء", "Order from your suppliers in a few clicks.": "اطلب من مورّديك ببضع نقرات.", "PO ready": "أمر الشراء جاهز", "Before the invoice": "قبل الفاتورة", "Proforma invoice": "فاتورة مبدئية", "Give the price first. The final invoice comes after, with the QR code.": "أعطِ السعر أولًا. وتأتي الفاتورة النهائية بعدها مع رمز QR.", "No QR yet": "بدون رمز QR الآن", "2 styles": "نمطان", "Delivery note": "سند تسليم", "With amounts, or only items and quantity. You choose.": "مع المبالغ، أو البنود والكمية فقط. أنت تختار.", "Qty only": "الكمية فقط", "Touch or hover a card to bring it forward.": "المس البطاقة أو مرّر المؤشر عليها لتظهر في المقدمة.", "Invoices with QR code": "فواتير برمز QR", "Cash voucher": "سند قبض", "Different stamp for each document": "ختم مختلف لكل مستند", "Arabic and English": "عربي وإنجليزي", "Dashboard for each salesman": "لوحة تحكم لكل مندوب", "Tell us about your company": "حدثنا عن شركتك", "Fill this form. We will message you on WhatsApp.": "املأ هذا النموذج وسنراسلك عبر واتساب.", "Your name": "اسمك", "City": "المدينة", "Your WhatsApp number": "رقم واتساب الخاص بك", "What do you want?": "ماذا تريد؟", "See a demo": "مشاهدة عرض تجريبي", "Know the price": "معرفة السعر", "Ask a question": "طرح سؤال", "Send my details": "أرسل بياناتي", "Namaa is ready": "نماء جاهز", "Made by Encoders DEN for fire safety companies in Saudi Arabia.": "من تطوير Encoders DEN لشركات السلامة من الحريق في المملكة العربية السعودية.", "WhatsApp us": "راسلنا على واتساب"}, MSG={"Hello, I want to see a Namaa demo.": "مرحبًا، أريد مشاهدة عرض تجريبي لنظام نماء.", "Hello, please show me Namaa quotations.": "مرحبًا، أرجو أن تعرضوا لي عروض الأسعار في نماء.", "Hello, please send me a contract paper sample.": "مرحبًا، أرجو إرسال نموذج ورقة عقد.", "Hello, I want to know more about the Namaa memo book.": "مرحبًا، أريد معرفة المزيد عن دفتر السندات في نماء.", "Hello, I have a question about Namaa.": "مرحبًا، لدي سؤال عن نماء.", "Hello, I want to know about Namaa.": "مرحبًا، أريد أن أعرف عن نماء."}, T_EN=document.title, T_AR='نماء – برنامج لشركات السلامة من الحريق';
+  var btn=document.getElementById('lang'),nodes=[],lang='en';
+  function link(m){var t=(lang==='ar'&&MSG[m])?MSG[m]:m;return CFG.whatsapp?'https://wa.me/'+CFG.whatsapp+'?text='+encodeURIComponent(t):'#contact'}
+  function rewire(){[].forEach.call(document.querySelectorAll('[data-wa]'),function(a){a.href=link(a.getAttribute('data-wa'));if(CFG.whatsapp){a.target='_blank';a.rel='noopener'}})}
+  var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n;
+  while(n=w.nextNode()){var p=n.parentElement;if(!p||p.closest('script,style,[data-noi18n]'))continue;var v=n.nodeValue.trim();if(v&&AR[v])nodes.push({n:n,en:n.nodeValue,k:v})}
+  function setLang(l){lang=l;var ar=l==='ar';document.documentElement.lang=l;document.documentElement.dir=ar?'rtl':'ltr';
+    nodes.forEach(function(o){o.n.nodeValue=ar?o.en.replace(o.k,function(){return AR[o.k]}):o.en});
+    btn.textContent=ar?'English':'عربي';document.title=ar?T_AR:T_EN;if(window.__cref)window.__cref();rewire();
+    try{localStorage.setItem('lang',l)}catch(e){}}
+  btn.addEventListener('click',function(){setLang(lang==='ar'?'en':'ar')});
+  var st0=null;try{st0=localStorage.getItem('lang')}catch(e){}
+  btn.hidden=!ENABLE_AR;setLang(ENABLE_AR?(st0||((navigator.language||'').slice(0,2)==='ar'?'ar':'en')):'en');
+  var f=document.getElementById('fm'),st=document.getElementById('fs');
+  f.addEventListener('submit',function(e){e.preventDefault();var ar=lang==='ar';
+    var d={name:f.name.value.trim(),company:f.company.value.trim(),city:f.city.value.trim(),phone:f.phone.value.trim(),want:f.want.value};
+    if(!d.name||!d.phone){st.style.color='var(--red)';st.textContent=ar?'من فضلك اكتب اسمك ورقم واتساب.':'Please write your name and WhatsApp number.';return}
+    var m=ar?('مرحبًا، اسمي '+d.name+(d.company?' من '+d.company:'')+(d.city?' ('+d.city+')':'')+'. أريد: '+d.want+'. رقم واتساب: '+d.phone+'.'):('Hello, my name is '+d.name+(d.company?' from '+d.company:'')+(d.city?' ('+d.city+')':'')+'. I want to: '+d.want+'. My WhatsApp number: '+d.phone+'.');
+    var ok=ar?'شكرًا لك. سنراسلك قريبًا.':'Thank you. We will message you soon.';st.style.color='var(--teal)';
+    if(CFG.endpoint){fetch(CFG.endpoint,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(d)}).catch(function(){})}
+    if(CFG.whatsapp){window.open(CFG.whatsapp?'https://wa.me/'+CFG.whatsapp+'?text='+encodeURIComponent(m):'#contact','_blank');st.textContent=ok}
+    else if(CFG.endpoint){st.textContent=ok}
+    else{st.style.color='var(--red)';st.textContent=ar?'النموذج غير مربوط بعد.':'This form is not connected yet.'}
+  });
+})();
+</script>
+<script>
+(function(){var tr=document.getElementById('hsTr'),dt=document.getElementById('hsDt'),sl=document.getElementById('hsSl');if(!tr)return;
+var n=tr.children.length,i=0,t=null,x0=null,b=[];
+for(var k=0;k<n;k++){(function(k){var d=document.createElement('button');d.type='button';d.setAttribute('aria-label','Slide '+(k+1));d.onclick=function(){go(k)};dt.appendChild(d);b.push(d)})(k)}
+function fit(){
+  /* All slides have the same size: the banner's shape (1584 x 672), or more if the first slide needs more room. */
+  var kids=[].slice.call(tr.children);kids.forEach(function(c){c.style.height='auto'});
+  var need=0;kids.forEach(function(c){if(!c.classList.contains('hs-ban'))need=Math.max(need,c.offsetHeight)});
+  var h=Math.max(Math.round(sl.clientWidth*672/1584),need);
+  sl.style.height=h+'px';kids.forEach(function(c){c.style.height=h+'px'})}
+window.addEventListener("resize",fit);window.addEventListener("load",fit);document.getElementById('lang').addEventListener('click',function(){setTimeout(fit,30)});
+function go(k){i=(k+n)%n;tr.style.transform='translateX(-'+(i*100)+'%)';fit();b.forEach(function(d,j){d.className=j===i?'on':''});clearInterval(t);t=setInterval(function(){go(i+1)},5500)}
+document.getElementById('hsPv').onclick=function(){go(i-1)};
+document.getElementById('hsNx').onclick=function(){go(i+1)};
+sl.addEventListener('touchstart',function(e){x0=e.touches[0].clientX},{passive:true});
+sl.addEventListener('touchend',function(e){if(x0===null)return;var d=e.changedTouches[0].clientX-x0;if(Math.abs(d)>40)go(d<0?i+1:i-1);x0=null});
+go(0)})();
+</script>
+
+<script>
+(function(){
+  var S=window.SITE||{}, base=(S.APP_URL||'').replace(/\/$/,''), a=document.getElementById('loginBtn');
+  function cur(){return document.documentElement.lang==='ar'?'ar':'en'}
+  if(a){
+    var path=S.SIGNED_IN?'/dashboard':'/login';
+    if(S.SIGNED_IN){a.querySelector('span').textContent=cur()==='ar'?'لوحة التحكم':'Go to dashboard'}
+    a.href=base+path;
+    a.addEventListener('click',function(e){if(!base)return;e.preventDefault();window.location.href=base+'/lang?to='+cur()+'&back='+encodeURIComponent(path)});
+  }
+  var top=document.getElementById('top'),bg=document.getElementById('burger'),menu=document.getElementById('menu');
+  window.addEventListener('scroll',function(){top.classList.toggle('is-scrolled',window.scrollY>8)},{passive:true});
+  if(bg){bg.addEventListener('click',function(){var o=menu.classList.toggle('open');bg.setAttribute('aria-expanded',o?'true':'false')});
+    menu.addEventListener('click',function(e){if(e.target.closest('a')){menu.classList.remove('open');bg.setAttribute('aria-expanded','false')}})}
+  var lb=document.getElementById('lang');
+  if(lb&&S.SIGNED_IN)lb.addEventListener('click',function(){setTimeout(function(){a.querySelector('span').textContent=cur()==='ar'?'لوحة التحكم':'Go to dashboard'},0)});
+  var y=document.getElementById('yr');if(y)y.textContent=new Date().getFullYear();
+  var els=[].slice.call(document.querySelectorAll('.reveal'));
+  if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(x){if(x.isIntersecting){x.target.classList.add('in');io.unobserve(x.target)}})},{rootMargin:'0px 0px -8% 0px'});els.forEach(function(el){io.observe(el)})}else{els.forEach(function(el){el.classList.add('in')})}
+})();
+</script>
 </body>
 </html>

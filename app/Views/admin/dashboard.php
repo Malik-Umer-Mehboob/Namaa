@@ -70,6 +70,18 @@ $diff = $rv['lastMonth']['t'] > 0 ? round(($rv['month']['t'] - $rv['lastMonth'][
     </aside>
 </div>
 
+<?php if (!empty($cash)): ?>
+<section class="db2-card cp-dash">
+    <header><h2>Client payments</h2><span class="db2-muted">Cash and bank, kept by you</span><a class="cp-dash-link" href="<?= e(url(admin_path('/payments'))) ?>">Open client payments →</a></header>
+    <div class="cp-tiles cp-tiles-dash">
+        <a class="cp-tile cp-red" href="<?= e(url(admin_path('/payments?status=unpaid'))) ?>"><small>Unpaid clients</small><strong><?= (int) $cash['unpaid'] ?></strong><em><?= riyal() ?> <?= e($money($cash['outstanding'])) ?> to receive</em></a>
+        <a class="cp-tile cp-amber" href="<?= e(url(admin_path('/payments?status=overdue'))) ?>"><small>Overdue</small><strong><?= (int) $cash['overdue'] ?></strong><em>Due date passed</em></a>
+        <a class="cp-tile cp-green" href="<?= e(url(admin_path('/payments?status=paid'))) ?>"><small>Paid clients</small><strong><?= (int) $cash['paid'] ?></strong><em>Nothing left to pay</em></a>
+        <div class="cp-tile cp-blue"><small>Received this month</small><strong><?= riyal() ?> <?= e($money($cash['monthCash'] + $cash['monthBank'] + $cash['monthOther'])) ?></strong><em>Cash <?= e($money($cash['monthCash'])) ?> · Bank <?= e($money($cash['monthBank'])) ?></em></div>
+    </div>
+</section>
+<?php endif; ?>
+
 <div class="db2-row db2-row-top">
     <section class="db2-card db2-perf">
         <header><h2>Revenue</h2><span class="db2-muted">Payments received · last 12 months</span><strong class="db2-perf-total"><?= riyal() ?> <?= e($money(array_sum($rv['months']))) ?></strong></header>
@@ -161,6 +173,7 @@ $diff = $rv['lastMonth']['t'] > 0 ? round(($rv['month']['t'] - $rv['lastMonth'][
                         <td>
                             <a href="<?= e(url(admin_path('/clients/view?id=') . (int) $c['id'])) ?>"><strong dir="auto"><?= e(AdminClients::name($c)) ?></strong></a>
                             <div class="muted">VAT <?= e((string) ($c['vat_number'] ?: '—')) ?></div>
+                            <?php if (\App\Services\Tenancy::enabled() && !empty($c['subdomain'])): ?><div class="muted" dir="ltr">🌐 <?= e((string) $c['subdomain']) ?>.<?= e(\App\Services\Tenancy::mainHost()) ?></div><?php endif; ?>
                         </td>
                         <td><?= e((string) ($c['owner_name'] ?? '')) ?><div class="muted"><?= e((string) ($c['owner_email'] ?? '')) ?></div></td>
                         <td class="num"><?= (int) $c['users_count'] ?></td>
@@ -208,26 +221,4 @@ $diff = $rv['lastMonth']['t'] > 0 ? round(($rv['month']['t'] - $rv['lastMonth'][
     <?php endif; ?>
 </section>
 
-<section class="card">
-    <h2>Recent super admin activity</h2>
-    <?php if (!$log): ?>
-        <p class="section-copy">Nothing yet.</p>
-    <?php else: ?>
-        <div class="table-wrap">
-            <table class="data-table">
-                <thead><tr><th>Time</th><th>Action</th><th>Client</th><th>Details</th><th>IP</th></tr></thead>
-                <tbody>
-                <?php foreach ($log as $l): ?>
-                    <tr>
-                        <td><?= e((string) $l['created_at']) ?></td>
-                        <td><?= e(str_replace(['.', '_'], [' · ', ' '], (string) $l['action'])) ?></td>
-                        <td dir="auto"><?= e((string) ($l['company_name_en'] ?: ($l['signup_company_name'] ?? ''))) ?></td>
-                        <td dir="auto"><?= e((string) $l['details']) ?></td>
-                        <td><?= e((string) $l['ip_address']) ?></td>
-                    </tr>
-                <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    <?php endif; ?>
-</section>
+<?php // The super admin activity list was removed (it is still recorded for safety). ?>

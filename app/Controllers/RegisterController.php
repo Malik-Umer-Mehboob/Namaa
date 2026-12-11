@@ -26,6 +26,7 @@ final class RegisterController
         $input = [
             'company_name' => $request->string('company_name'),
             'contact_person_name' => $request->string('contact_person_name'),
+            'username' => strtolower($request->string('username')),
             'email' => $request->string('email'),
             'mobile_country' => $request->string('mobile_country') ?: '+966',
             'mobile_number' => $request->string('mobile_number'),

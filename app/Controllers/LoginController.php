@@ -54,4 +54,18 @@ final class LoginController
         }
         redirect('/dashboard');
     }
+
+    /** Arrival on the company's own address with a one-time sign-in from the main address. */
+    public function handoff(Request $request): void
+    {
+        $tenant = \App\Services\Tenancy::tenant();
+        $got = $tenant ? \App\Services\Tenancy::takeHandoff($request->string('t'), (int) $tenant['id']) : null;
+        $user = $got ? \App\Models\User::find($got['user_id']) : null;
+        if (!$tenant || !$got || !$user) {
+            Session::toast('error', 'This sign-in link has expired. Please sign in again.');
+            redirect('/login');
+        }
+        \App\Core\Auth::login($user, (int) $tenant['id'], true);
+        redirect($got['next']);
+    }
 }
