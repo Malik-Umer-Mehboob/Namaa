@@ -17,28 +17,6 @@ reports and a full Super Admin panel to run it as a multi-company SaaS.
 
 ---
 
-## Table of contents
-
-1. [Features](#1-features)
-2. [Packages and feature control](#2-packages-and-feature-control)
-3. [Super Admin panel](#3-super-admin-panel)
-4. [Tech stack](#4-tech-stack)
-5. [Project structure](#5-project-structure)
-6. [Requirements](#6-requirements)
-7. [Installation (local, XAMPP)](#7-installation-local-xampp)
-8. [Configuration (.env)](#8-configuration-env)
-9. [Deployment (Hostinger / live server)](#9-deployment-hostinger--live-server)
-10. [Company subdomains](#10-company-subdomains)
-11. [Scheduled jobs (cron)](#11-scheduled-jobs-cron)
-12. [Database and migrations](#12-database-and-migrations)
-13. [ZATCA e-invoicing](#13-zatca-e-invoicing)
-14. [Security](#14-security)
-15. [Updating the software](#15-updating-the-software)
-16. [Backups](#16-backups)
-17. [Troubleshooting](#17-troubleshooting)
-
----
-
 ## 1. Features
 
 ### Dashboard
@@ -223,31 +201,7 @@ Pos/
 └── tools/set_superadmin.php  Create or reset the Super Admin login
 ```
 
-### How a request works
-
-1. `index.php` loads `app/bootstrap.php` (settings, session, migrations).
-2. The subdomain gate finds the company from the address (when subdomains are on).
-3. The package gate blocks features the company does not have.
-4. The `Router` calls the controller method; the controller uses models / services.
-5. `View::render()` prints the page inside a layout, translates it to Arabic when needed and
-   writes every date as dd-mm-yyyy.
-
----
-
-## 6. Requirements
-
-- **PHP 8.2 or newer** with extensions: `pdo_mysql`, `mbstring`, `openssl`, `curl`, `dom`, `json`, `zip`, `gd`
-- OpenSSL with the **secp256k1** curve (normal XAMPP and Linux builds have it)
-- **MySQL 5.7+** or **MariaDB 10.4+**
-- Apache with `mod_rewrite` (or any server that sends every request to `index.php`)
-- HTTPS on the live server
-- Time zone **Asia/Riyadh** and a correct server clock
-- Outbound HTTPS to `gw-fatoora.zatca.gov.sa` (ZATCA) and `api.moyasar.com` (payments)
-- A scheduler for the cron jobs (cron on Linux, Task Scheduler on Windows)
-
----
-
-## 7. Installation (local, XAMPP)
+## 6. Installation (local, XAMPP)
 
 1. Install **XAMPP** (PHP 8.2+) and start **Apache** and **MySQL**.
 2. Copy the `Pos` folder to `C:\xampp\htdocs\Pos`.
@@ -290,109 +244,7 @@ If logo uploads fail at 2 MB, raise `upload_max_filesize` and `post_max_size` in
 
 ---
 
-## 8. Configuration (.env)
-
-| Key | What it does |
-|---|---|
-| `APP_NAME` | Name shown in the app (Namaa) |
-| `APP_ENV` / `APP_DEBUG` | `production` and `false` on the live server |
-| `APP_URL` | Full address of the app, without a trailing slash |
-| `APP_KEY` | Secret key: encrypts ZATCA private keys and SMTP password, signs share links. **Set once, never change it.** |
-| `DB_*` | Database host, port, name, user, password |
-| `ADMIN_PATH` | Secret path of the Super Admin panel (empty = panel off) |
-| `ADMIN_ALLOWED_IPS` | Optional: only these IPs may open the panel |
-| `SESSION_LIFETIME` | Session length in minutes |
-| `LOGIN_MAX_ATTEMPTS` / `LOGIN_DECAY_MINUTES` | Sign-in rate limit |
-| `MAIL_*` | Fallback e-mail settings (the Super Admin → Emails settings are used first) |
-| `ZATCA_URL_*` | Optional FATOORA gateway overrides |
-| `TRIAL_DAYS` / `SUBSCRIPTION_GRACE_DAYS` | Free trial and grace period |
-| `MOYASAR_*` | Moyasar keys for card payments and the webhook secret |
-
-> ⚠️ **Never change or lose `APP_KEY`.** Saved ZATCA keys, the SMTP password and share links depend on it.
-> Keep a safe copy of `.env`.
-
----
-
-## 9. Deployment (Hostinger / live server)
-
-1. **hPanel → Databases → MySQL:** create a database and user; note the name, user and password.
-2. **hPanel → File Manager:** upload the project zip to the domain folder (e.g. `public_html`) and extract it.
-3. Create `.env` from `.env.example` with `APP_ENV=production`, `APP_DEBUG=false`,
-   `APP_URL=https://yourdomain.com`, a new `APP_KEY`, the database details and a secret `ADMIN_PATH`.
-4. Make `storage/` writable (755 or 775).
-5. **hPanel → Security → SSL:** turn on SSL (HTTPS).
-6. Open the site once: migrations run automatically.
-7. Create the Super Admin with `tools/set_superadmin.php` (hPanel → Advanced → SSH, or a one-time PHP run).
-8. **Super Admin → Emails → E-mail settings:** `smtp.hostinger.com`, port `465`, `SSL`,
-   full mailbox address as username and its password. Send a test e-mail.
-9. Add the **cron jobs** (section 11).
-10. For ZATCA Phase 2, follow `docs/ZATCA-SETUP.md`.
-
-The domain is detected automatically from the address, so the same files work on any domain.
-
----
-
-## 10. Company subdomains
-
-Each company can work on its own address, e.g. `https://mandili.yourdomain.com`.
-
-- The **username** typed at sign-up becomes the company's subdomain. It **never changes**.
-- One folder and one database serve all companies (data is separated by `organization_id`).
-- The Super Admin panel works **only on the main domain**.
-- A user can only sign in on his own company's subdomain; signing in on the main domain sends him there.
-
-**To turn it on:**
-1. In hPanel add a **wildcard subdomain** `*.yourdomain.com` pointing to the same folder.
-2. Add a **wildcard SSL** certificate for `*.yourdomain.com`.
-3. **Super Admin → Settings → Client addresses:** press **Check**, then **Switch on**.
-
-Subdomains are **off** by default; everything works on the main domain until you switch them on.
-
----
-
-## 11. Scheduled jobs (cron)
-
-| Job | How often | Purpose |
-|---|---|---|
-| `cron/zatca_retry.php` | Every 10–15 minutes | Sends ZATCA documents that are pending or failed (e.g. internet down). Simplified invoices must reach ZATCA within 24 hours. |
-| `cron/billing_renew.php` | Once a day | Renews subscriptions with the saved card (Moyasar). |
-
-Linux / Hostinger (hPanel → Advanced → Cron Jobs):
-
-```
-*/10 * * * * php /home/<user>/public_html/cron/zatca_retry.php
-0 3 * * *    php /home/<user>/public_html/cron/billing_renew.php
-```
-
-Windows (Task Scheduler): `C:\xampp\php\php.exe C:\xampp\htdocs\Pos\cron\zatca_retry.php`
-
-The automatic monthly charges of **Client payments** need no cron job: they are added when the
-Super Admin opens the panel (missed months are caught up, each month only once).
-
----
-
-## 12. Database and migrations
-
-- SQL files in `database/migrations/` (`001` … `054`) run **automatically** on page load, in order,
-  each one only once (recorded in the `migrations` table).
-- To run them by hand: `php database/migrate.php`
-- New changes are always added as a **new numbered file**; old files are never edited.
-
-Main tables:
-
-| Area | Tables |
-|---|---|
-| Companies and users | `organizations`, `users`, `organization_users`, `remember_tokens`, `password_resets`, `login_attempts`, `login_handoffs`, `organization_audit_logs` |
-| Sales documents | `quotations`, `quotation_items`, `invoices`, `invoice_items`, `delivery_notes`, `delivery_note_items`, `organization_counters` |
-| ZATCA | `zatca_devices`, `zatca_documents`, `zatca_events` |
-| Contracts | `contract_contents`, `contracts` |
-| Operations | `customers`, `salesmen`, `salesman_rule_history`, `salesman_price_history`, `items`, `memo_books`, `cash_vouchers`, `letters` |
-| Purchases and imports | `purchase_invoices`, `purchase_invoice_items`, `purchase_scans`, `imported_invoices`, `import_batches` |
-| SaaS and Super Admin | `subscription_plans`, `payments`, `client_billing`, `email_log`, `site_settings`, `app_settings`, `super_admins`, `super_admin_audit` |
-
----
-
-## 13. ZATCA e-invoicing
+## 7. ZATCA e-invoicing
 
 | Phase | In Namaa |
 |---|---|
@@ -405,7 +257,7 @@ Main tables:
 
 ---
 
-## 14. Security
+## 8. Security
 
 - Passwords hashed with `password_hash()`; at least 8 characters with a letter and a number.
 - CSRF token on every form; prepared statements everywhere (no SQL injection).
@@ -417,38 +269,6 @@ Main tables:
 - Super Admin actions are written to an audit log.
 
 Keep `.env` private, use HTTPS, and set `APP_DEBUG=false` on the live server.
-
----
-
-## 15. Updating the software
-
-1. Take a backup (section 16).
-2. Upload the update zip and **replace** the files. **Do not replace or delete `.env`.**
-3. Open any page: new migrations run automatically.
-4. Press **Ctrl + F5** in the browser to load the new CSS / JS.
-
----
-
-## 16. Backups
-
-- **Database:** hPanel → Databases → phpMyAdmin → Export (or the automatic Hostinger backups).
-- **Files:** `storage/uploads/` (logos, stamps, attachments) and `.env`.
-- **One client:** Super Admin → Clients → the client → **Data & delete → Back up**.
-
----
-
-## 17. Troubleshooting
-
-| Problem | Fix |
-|---|---|
-| Blank page or error 500 | Set `APP_DEBUG=true` for a moment and check `storage/logs/`; check PHP version (8.2+) |
-| "Database connection failed" | Check `DB_HOST`, `DB_PORT`, `DB_DATABASE`, user and password in `.env` |
-| Logo / stamp upload fails | Raise `upload_max_filesize` and `post_max_size`; make `storage/` writable |
-| E-mails not sent | Super Admin → Emails → check SMTP settings → Send test e-mail; see the Email ledger for the error |
-| Old design after an update | Ctrl + F5 (hard refresh) |
-| Subdomain shows "not found" | Wildcard DNS and SSL must exist; turn subdomains on only after **Check** passes |
-| ZATCA document stays Pending | Check internet / ZATCA status; make sure `cron/zatca_retry.php` runs |
-| Dashboard "Today" looks wrong | Check the server time zone (Asia/Riyadh) and clock |
 
 ---
 
